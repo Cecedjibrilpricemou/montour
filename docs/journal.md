@@ -97,7 +97,20 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
   Désactivé par défaut pour l'installation et les démonstrations ; à activer en production.
 - Vérification : `npm test` → **37/37** et **70/70**.
 
+### Lot 1.9 — Tableau de bord et rapports (tests écrits avant le code)
+- `ReportsService` : indicateurs calculés en SQL à partir des étapes (`ticket_steps`) et du
+  journal (`ticket_events`) : arrivées, servis, absents, annulés, transférés, attente et durée
+  moyennes ; par agent : servis, rejets, **propositions ignorées 30 s**, absents (slide 18).
+- Exports : Excel (`exceljs`, feuilles Services et Agents) et PDF A4 (`pdfkit`, sans navigateur
+  embarqué : léger pour le mini-PC). Moyennes au format français (24,0).
+- Incident : `npm install <paquet> -w` plante (bug npm « reading 'location' ») ; contourné en
+  déclarant les dépendances dans `package.json` puis `npm install`.
+- Test de recette ajouté : redémarrage du serveur sans perte, numérotation continue.
+- Vérification : `npm test` → **37/37** et **80/80**. Rendu PDF contrôlé visuellement.
+
+### Bilan du lot 1
+Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette dans [lots.md](lots.md).
+
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
-- Lot 1 : 1.7 gestion des utilisateurs et journal d'audit, 1.8 équipements, 1.9 tableau de bord et rapports.
 - Lot 2 : interfaces Angular (borne, poste agent, grand écran, écran de guichet, administration).

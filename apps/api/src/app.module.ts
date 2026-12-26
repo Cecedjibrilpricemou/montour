@@ -10,6 +10,7 @@ import { HealthController } from './health/health.controller.js';
 import { OrgModule } from './org/org.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     OrgModule,
     QueueModule,
     DevicesModule,
+    ReportsModule,
     RealtimeModule,
   ],
   controllers: [HealthController],

@@ -75,6 +75,16 @@ io('http://serveur:3004', { auth: { agencyId } });
    `auth: { deviceToken }`). À activer en production une fois les équipements appairés.
 6. Retirer un équipement (`DELETE /api/devices/{deviceId}`) invalide son jeton.
 
+## Tableau de bord et rapports (slides 6 et 18)
+
+| Route | Contenu |
+|-------|---------|
+| `GET /api/agencies/{agencyId}/dashboard` | Journée en cours : en attente, en cours, servis, absents, annulés, attente et durée moyennes, guichets ouverts / en pause / fermés, détail par service et **par agent** (servis, rejets, tickets ignorés 30 s, absents) |
+| `GET /api/agencies/{agencyId}/reports?from=AAAA-MM-JJ&to=AAAA-MM-JJ&format=json\|xlsx\|pdf` | Rapport d'activité par jour et service, et par agent. 366 jours maximum ; par défaut la journée en cours |
+
+Accès : `SUPERVISOR`, `ADMIN`, `AUDITOR` de l'agence ou de l'organisation. Les durées sont
+calculées par étape : un patient qui passe par trois services compte trois passages.
+
 ## Erreurs
 
 Format Nest standard : `{ statusCode, message, error }`, messages en français.

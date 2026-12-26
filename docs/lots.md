@@ -17,10 +17,19 @@ Branche : `lot1/backend`
 | 1.6 | Passerelle temps réel Socket.IO (alerte agent < 2 s, appels grand écran) | 3, 6 | ✅ 4 tests |
 | 1.7 | Authentification JWT + rôles, gestion des utilisateurs, paramétrage (services, guichets, motifs), journal d'audit | 6, 11, 14 | ✅ 13 + 16 tests |
 | 1.8 | Équipements : enregistrement, jeton d'appairage, signes de vie, alertes (papier, bourrage), borne verrouillée | 12 | ✅ 5 + 10 tests |
-| 1.9 | Tableau de bord en direct et rapports Excel / PDF | 6 | ⏳ |
+| 1.9 | Tableau de bord en direct, rapport par agent (rejets, tickets ignorés), rapports Excel / PDF | 6, 18 | ✅ 9 tests |
 
 **Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle
 sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger complet.
+
+| Critère de recette | Résultat |
+|--------------------|----------|
+| Tests verts | ✅ 37 (paquet partagé) + 80 (API, sur PostgreSQL) |
+| 500 tickets simultanés sans perte ni doublon | ✅ ~10 s |
+| Redémarrage sans ticket perdu, numérotation continue | ✅ `test/restart.e2e-spec.ts` |
+| Alerte agent < 2 s | ✅ `test/realtime.e2e-spec.ts` |
+| Swagger complet | ✅ toutes les routes, `/api/docs` |
+| Fonctionnement sans Internet | ✅ par conception : aucune dépendance externe ; synchronisation cloud (outbox) à brancher en phase 2 |
 
 ## Lot 2 — Interfaces (Angular + borne Electron)
 
