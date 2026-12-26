@@ -69,6 +69,18 @@ describe('Routes et accès par rôle', () => {
     expect(url()).toBe('/supervision');
   });
 
+  it("le chef d'agence n'accède pas à l'administration", async () => {
+    as(['SUPERVISOR']);
+    await harness.navigateByUrl('/admin');
+    expect(url()).toBe('/supervision');
+  });
+
+  it("l'administrateur accède à l'administration", async () => {
+    as(['ADMIN']);
+    await harness.navigateByUrl('/admin');
+    expect(url()).toBe('/admin');
+  });
+
   it('une adresse inconnue ramène à la connexion', async () => {
     await harness.navigateByUrl('/nimporte-quoi');
     expect(url()).toBe('/connexion');

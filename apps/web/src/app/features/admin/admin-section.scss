@@ -1,0 +1,31 @@
+/* Styles communs aux sections de l'administration. */
+:host { display: grid; gap: 1.25rem; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.head h2 { font-size: var(--t2); }
+.hint { color: var(--ink-2); margin: 0; max-width: 70ch; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 1.1rem 1.25rem; overflow-x: auto; }
+.panel h3 { font-size: var(--t1); margin-bottom: 0.75rem; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: var(--t-1); color: var(--ink-2); font-weight: 700; padding: 0.4rem 0.6rem; border-bottom: 2px solid var(--line); white-space: nowrap; }
+td { padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.inactive td { color: var(--ink-2); }
+.num { text-align: right; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
+.btn.small { padding: 0.3rem 0.7rem; font-size: var(--t-1); }
+.prefix { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: var(--r-s); background: var(--ink); color: #fff; font-weight: 800; }
+.tag { display: inline-block; padding: 0.05rem 0.5rem; margin: 0.1rem 0.25rem 0.1rem 0; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: var(--t-1); }
+.tag.off { color: var(--alert); border-color: #f3c2c9; background: #fdecee; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; align-items: end; }
+.form .wide { grid-column: 1 / -1; }
+.form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
+.form legend { font-size: var(--t-1); font-weight: 700; margin-bottom: 0.4rem; }
+.choice { display: inline-flex; align-items: center; gap: 0.4rem; }
+.choice input { width: 1.1rem; height: 1.1rem; accent-color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.inline { display: flex; gap: 0.5rem; align-items: center; }
+input.cell { width: 6rem; font: inherit; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: var(--r-s); text-align: right; }
+input.cell.text { width: 100%; min-width: 10rem; text-align: left; }
+.ok { color: var(--ok); font-weight: 700; margin: 0; }
+.banner { padding: 0.7rem 1rem; border-radius: var(--r-s); background: #fdecee; margin: 0; }
+.quiet { color: var(--ink-2); margin: 0; }

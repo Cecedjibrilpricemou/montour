@@ -74,7 +74,10 @@ export class Api {
   updateService = (id: string, body: Partial<Omit<ServiceAdmin, 'id' | 'agencyId' | 'prefix'>>) =>
     this.patch<ServiceAdmin>(`/api/services/${id}`, body);
   setCounterServices = (id: string, serviceIds: string[]) => this.put<Counter>(`/api/counters/${id}/services`, { serviceIds });
-  updateAgency = (id: string, body: { name?: string; kioskLocked?: boolean }) => this.patch(`/api/agencies/${id}`, body);
+  addRejectReason = (organizationId: string, label: string) =>
+    this.post<RejectReason>(`/api/organizations/${organizationId}/reject-reasons`, { label });
+  updateAgency = (id: string, body: { name?: string; kioskLocked?: boolean }) =>
+    this.patch<{ id: string; name: string; kioskLocked: boolean }>(`/api/agencies/${id}`, body);
   registerDevice = (agencyId: string, type: string, name: string) =>
     this.post<{ device: Device; token: string }>(`/api/agencies/${agencyId}/devices`, { type, name });
   removeDevice = (id: string) => this.del(`/api/devices/${id}`);

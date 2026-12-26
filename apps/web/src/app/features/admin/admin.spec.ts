@@ -1,0 +1,240 @@
+import { renderPage } from '../../../testing/render-page';
+import { AdminPage } from './admin.page';
+import { AdminUsers } from './admin-users';
+import { AdminServices } from './admin-services';
+import { AdminCounters } from './admin-counters';
+import { AdminReasons } from './admin-reasons';
+import { AdminDevices } from './admin-devices';
+import { AGENCY, COUNTERS, SERVICES, user } from './admin-fixtures';
+import type { HttpTestingController } from '@angular/common/http/testing';
+
+let http: HttpTestingController;
+afterEach(() => http?.verify());
+
+describe('Administration (slides 6 et 11)', () => {
+  describe('Utilisateurs', () => {
+    const USERS = [
+      user('u2', 'Mamadou Camara'),
+      user('u3', 'Aïssatou Bah', { roles: ['SUPERVISOR'] }),
+      user('u4', 'Autre agence', { agencyId: 'a9' }),
+      user('u-admin', 'Kadiatou Barry', { roles: ['ADMIN'], agencyId: null }),
+    ];
+    const setup = async () => {
+      const p = await renderPage(AdminUsers, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/users').flush(USERS);
+      await p.flush();
+      return p;
+    };
+
+    it("liste le personnel de l'agence et les comptes du client, avec leurs rôles", async () => {
+      const { el } = await setup();
+      const text = el.textContent!;
+      expect(text).toContain('Mamadou Camara');
+      expect(text).toContain("Chef d'agence");
+      expect(text).toContain('Toutes les agences');
+      expect(text).not.toContain('Autre agence');
+    });
+
+    it("crée un agent dans l'agence", async () => {
+      const p = await setup();
+      await p.click('Ajouter un utilisateur');
+      await p.type('#u-email', 'mariama@banque.demo');
+      await p.type('#u-name', 'Mariama Diallo');
+      await p.type('#u-password', 'MotDePasse#2026');
+      await p.check('input[name=role][value=AGENT]', true);
+      await p.click('Créer le compte');
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/users');
+      expect(req.request.body).toEqual({
+        email: 'mariama@banque.demo',
+        fullName: 'Mariama Diallo',
+        password: 'MotDePasse#2026',
+        roles: ['AGENT'],
+        agencyId: 'a1',
+      });
+      req.flush(user('u5', 'Mariama Diallo'));
+      await p.flush();
+      expect(p.el.textContent).toContain('Mariama Diallo');
+    });
+
+    it('mot de passe trop court : création impossible', async () => {
+      const p = await setup();
+      await p.click('Ajouter un utilisateur');
+      await p.type('#u-email', 'x@banque.demo');
+      await p.type('#u-name', 'Xavier');
+      await p.type('#u-password', 'court');
+      await p.check('input[name=role][value=AGENT]', true);
+      expect(p.button('Créer le compte')!.disabled).toBe(true);
+    });
+
+    it('désactive un compte et réinitialise un mot de passe', async () => {
+      const p = await setup();
+      await p.click('Désactiver', p.row('Mamadou Camara'));
+      const patch = http.expectOne('/api/users/u2');
+      expect(patch.request.body).toEqual({ active: false });
+      patch.flush(user('u2', 'Mamadou Camara', { active: false }));
+      await p.flush();
+      expect(p.row('Mamadou Camara')!.textContent).toContain('Désactivé');
+
+      await p.click('Nouveau mot de passe', p.row('Aïssatou Bah'));
+      await p.type('input[name=newPassword]', 'Nouveau#2026');
+      await p.click('Enregistrer le mot de passe');
+      const reset = http.expectOne('/api/users/u3/reset-password');
+      expect(reset.request.body).toEqual({ password: 'Nouveau#2026' });
+      reset.flush({});
+      await p.flush();
+      expect(p.el.textContent).toContain('Mot de passe modifié');
+    });
+
+    it("on ne désactive pas son propre compte", async () => {
+      const p = await setup();
+      expect(p.button('Désactiver', p.row('Kadiatou Barry'))).toBeUndefined();
+    });
+  });
+
+  describe('Services', () => {
+    const setup = async () => {
+      const p = await renderPage(AdminServices, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      return p;
+    };
+
+    it('retirer un service de la borne', async () => {
+      const p = await setup();
+      await p.check('input[name=active]', false, p.row('Crédit'));
+      const req = http.expectOne('/api/services/s-k');
+      expect(req.request.body).toEqual({ active: false });
+      req.flush({ ...SERVICES[1], active: false });
+      await p.flush();
+    });
+
+    it('modifier la durée moyenne et le quota', async () => {
+      const p = await setup();
+      await p.type('input[name=avg]', '25', p.row('Crédit'));
+      const avg = http.expectOne('/api/services/s-k');
+      expect(avg.request.body).toEqual({ avgServiceMinutes: 25 });
+      avg.flush({ ...SERVICES[1], avgServiceMinutes: 25 });
+      await p.flush();
+      await p.type('input[name=quota]', '', p.row('Caisse'));
+      expect(http.match('/api/services/s-c')).toHaveLength(0);
+      await p.type('input[name=quota]', '120', p.row('Caisse'));
+      expect(http.expectOne('/api/services/s-c').request.body).toEqual({ dailyQuota: 120 });
+    });
+  });
+
+  describe('Guichets', () => {
+    it('choisir les services traités par un guichet', async () => {
+      const p = await renderPage(AdminCounters, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      await p.check('input[value=s-k]', true, p.row('Guichet 1'));
+      const req = http.expectOne('/api/counters/c1/services');
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ serviceIds: ['s-c', 's-k'] });
+      req.flush({ ...COUNTERS[0], serviceIds: ['s-c', 's-k'] });
+      await p.flush();
+    });
+
+    it('un guichet garde au moins un service', async () => {
+      const p = await renderPage(AdminCounters, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      const only = p.row('Guichet 1')!.querySelector<HTMLInputElement>('input[value=s-c]')!;
+      expect(only.disabled).toBe(true);
+    });
+  });
+
+  describe('Motifs de rejet', () => {
+    it('ajouter un motif', async () => {
+      const p = await renderPage(AdminReasons, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/reject-reasons').flush([{ id: 'r1', label: 'Dossier incomplet' }]);
+      await p.flush();
+      expect(p.el.textContent).toContain('Dossier incomplet');
+      await p.type('input[name=label]', 'Système bancaire indisponible');
+      await p.click('Ajouter le motif');
+      const req = http.expectOne('/api/organizations/o1/reject-reasons');
+      expect(req.request.body).toEqual({ label: 'Système bancaire indisponible' });
+      req.flush({ id: 'r2', label: 'Système bancaire indisponible' });
+      await p.flush();
+      expect(p.el.textContent).toContain('Système bancaire indisponible');
+      expect(p.el.querySelector<HTMLInputElement>('input[name=label]')!.value).toBe('');
+    });
+  });
+
+  describe('Équipements', () => {
+    const DEVICES = [
+      { id: 'd1', agencyId: 'a1', type: 'KIOSK', name: 'Borne entrée', lastSeenAt: null, state: null, online: false, problems: [] },
+    ];
+    const setup = async () => {
+      const p = await renderPage(AdminDevices, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/devices').flush(DEVICES);
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      await p.flush();
+      return p;
+    };
+
+    it("enregistrer un écran de guichet : jeton affiché une fois, avec l'adresse d'appairage", async () => {
+      const p = await setup();
+      await p.type('select[name=type]', 'COUNTER_DISPLAY');
+      await p.type('select[name=counter]', 'c2');
+      await p.type('input[name=name]', 'Écran guichet 2');
+      await p.click('Enregistrer l’équipement');
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/agencies/a1/devices');
+      expect(req.request.body).toEqual({ type: 'COUNTER_DISPLAY', name: 'Écran guichet 2' });
+      req.flush({
+        device: { id: 'd2', agencyId: 'a1', type: 'COUNTER_DISPLAY', name: 'Écran guichet 2', lastSeenAt: null, state: null, online: false, problems: [] },
+        token: 'JETON-SECRET',
+      });
+      await p.flush();
+      const once = p.el.querySelector('[data-testid="token"]')!.textContent!;
+      expect(once).toContain('JETON-SECRET');
+      expect(once).toContain('/ecran/a1/guichet/c2?jeton=JETON-SECRET');
+      await p.click('J’ai noté le jeton');
+      expect(p.el.textContent).not.toContain('JETON-SECRET');
+      expect(p.el.textContent).toContain('Écran guichet 2');
+    });
+
+    it('retirer un équipement après confirmation', async () => {
+      const p = await setup();
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await p.click('Retirer', p.row('Borne entrée'));
+      expect(confirm).toHaveBeenCalled();
+      http.expectOne('/api/devices/d1').flush({});
+      await p.flush();
+      expect(p.el.textContent).not.toContain('Borne entrée');
+      confirm.mockRestore();
+    });
+
+    it('verrouiller la borne et les écrans', async () => {
+      const p = await setup();
+      await p.check('input[name=kioskLocked]', true);
+      const req = http.expectOne('/api/agencies/a1');
+      expect(req.request.body).toEqual({ kioskLocked: true });
+      req.flush({ ...AGENCY, kioskLocked: true });
+      await p.flush();
+    });
+  });
+
+  describe('Page', () => {
+    it('onglets : utilisateurs par défaut, puis services', async () => {
+      const p = await renderPage(AdminPage);
+      http = p.http;
+      http.expectOne('/api/agencies').flush([AGENCY]);
+      await p.flush();
+      http.expectOne('/api/users').flush([]);
+      await p.flush();
+      await p.click('Services');
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      expect(p.el.textContent).toContain('Crédit');
+    });
+  });
+});

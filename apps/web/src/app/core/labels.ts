@@ -55,6 +55,16 @@ export const ROLE_LABELS: Record<string, string> = {
   AUDITOR: 'Audit',
 };
 
+export const DEVICE_TYPE_LABELS: Record<string, string> = {
+  KIOSK: 'Borne tactile',
+  PRINTER: 'Imprimante',
+  MAIN_DISPLAY: 'Grand écran d’appel',
+  COUNTER_DISPLAY: 'Écran de guichet',
+  SUPERVISION_DISPLAY: 'Écran de supervision',
+  LED_DISPLAY: 'Afficheur LED',
+  QR_READER: 'Lecteur QR',
+};
+
 /** Libellé dans la langue choisie, ou en français à défaut. */
 export function tr(text: I18nText, lang: Language): string {
   return (lang !== 'fr' && text[lang]) || text.fr;

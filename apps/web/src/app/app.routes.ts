@@ -29,5 +29,11 @@ export const routes: Routes = [
     canActivate: [roleGuard('SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR', 'SUPER_ADMIN')],
     loadComponent: () => import('./features/supervision/supervision.page').then((m) => m.SupervisionPage),
   },
+  {
+    path: 'admin',
+    title: 'Administration',
+    canActivate: [roleGuard('ADMIN', 'SUPER_ADMIN')],
+    loadComponent: () => import('./features/admin/admin.page').then((m) => m.AdminPage),
+  },
   { path: '**', redirectTo: 'connexion' },
 ];

@@ -159,6 +159,21 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   les tests attendent réellement le regroupement de 500 ms.
 - Vérification : `npm test` → API **85/85**, web **52/52**.
 
+### Lot 2.5 — Administration (tests écrits avant le code)
+- Page `/admin`, une section par onglet :
+  - **Utilisateurs** : personnel de l'agence et comptes du client ; création (rôles, rattachement
+    à l'agence ou au client, mot de passe provisoire de 8 caractères au moins), désactivation,
+    nouveau mot de passe. On ne peut pas désactiver son propre compte.
+  - **Services** : nom affiché, durée moyenne (sert à l'estimation d'attente), quota journalier,
+    présence à la borne ; enregistrement dès qu'on quitte le champ.
+  - **Guichets** : services traités ; un guichet garde au moins un service.
+  - **Motifs de rejet** : communs aux agences du client ; ajout.
+  - **Équipements** : enregistrement, **jeton affiché une seule fois** avec l'adresse
+    d'appairage (`/borne/…?jeton=`, `/ecran/…?jeton=`, `/ecran/…/guichet/…?jeton=`), retrait
+    après confirmation, verrouillage de la borne et des écrans.
+- Utilitaire de test commun `src/testing/render-page.ts` (utilisateur connecté, faux serveur).
+- Vérification : `npm test` → API **85/85**, web **68/68**.
+
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
-- Lot 2 : administration (2.5), application Electron de la borne (2.7).
+- Lot 2 : application Electron de la borne (2.7).
