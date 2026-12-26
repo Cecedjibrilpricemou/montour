@@ -30,6 +30,7 @@ type Tab = 'users' | 'services' | 'counters' | 'reasons' | 'devices';
         }
       </div>
       <div class="who">
+        @if (isSuperAdmin()) { <a routerLink="/clients">Clients</a> }
         <a routerLink="/supervision">Supervision</a>
         <span class="name">{{ user()?.fullName }}</span>
         <button class="btn link" type="button" (click)="logout()">Déconnexion</button>
@@ -79,6 +80,7 @@ export class AdminPage implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly user = this.auth.user;
+  protected readonly isSuperAdmin = computed(() => !!this.user()?.roles.includes('SUPER_ADMIN'));
   protected readonly agencies = signal<Agency[]>([]);
   protected readonly agencyId = signal<string | null>(null);
   protected readonly agency = computed(() => this.agencies().find((a) => a.id === this.agencyId()) ?? null);

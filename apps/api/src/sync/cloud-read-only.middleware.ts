@@ -2,8 +2,8 @@ import { ConflictException, Injectable, type NestMiddleware } from '@nestjs/comm
 import { ConfigService } from '@nestjs/config';
 import type { NextFunction, Request, Response } from 'express';
 
-/** Écritures permises sur le serveur central : connexion, réception des agences, comptes du cloud, clients. */
-const CLOUD_WRITABLE = /^\/api\/(auth|sync|users|organizations)(\/|$)/;
+/** Écritures permises sur le serveur central : connexion, réception des agences, comptes du cloud. Les clients viennent des agences. */
+const CLOUD_WRITABLE = /^\/api\/(auth|sync|users)(\/|$)/;
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**

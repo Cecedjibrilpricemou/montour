@@ -268,6 +268,25 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   jeton compris (journal local du poste seulement).
 - Vérification : `npm test` → partagé **37/37**, API **114/114**, web **76/76**, borne **30/30**.
 
+### Écran du super-administrateur : créer un client (tests écrits avant le code)
+- **API** : `GET /api/organizations` (clients, agences, guichets, administrateurs actifs) ;
+  `POST /api/organizations/provision` crée désormais aussi le **premier administrateur** du client,
+  dans la même transaction (e-mail pris → `409`, rien n'est créé) ; `POST /api/organizations/{id}/agencies`
+  ajoute une agence avec les services du secteur. Audit sans mot de passe.
+- **Choix** : un client se crée sur le serveur de l'agence (maître de ses données) ; le cloud refuse
+  la création (`409`) et sert à relier l'agence. Le super-administrateur arrive sur `/clients` après
+  connexion ; lien « Clients » dans l'administration.
+- **Écran** : formulaire en trois parties, aperçu des services du modèle choisi, mot de passe proposé
+  (sans caractères ambigus), récapitulatif à transmettre montré une fois ; ajout d'agence par client ;
+  client sans administrateur signalé. Dans le cloud : relier une agence (jeton montré une fois, lignes
+  `CLOUD_URL` / `SYNC_TOKEN` prêtes à copier), agences reliées et dernier contact.
+- **Essai dans le navigateur** : client « Hôpital d'essai de Donka » créé (secteur hôpital, 6 services,
+  8 guichets), son administrateur se connecte aussitôt ; agence « Hôpital Ignace Deen » ajoutée. Défauts
+  trouvés et corrigés : champs Code / Nom de l'agence qui se chevauchaient ; dans le cloud, « Aucun
+  administrateur » inquiétait à tort (devenu « Aucun compte sur le serveur central ») ; la date du
+  dernier envoi ne bougeait pas pour une agence calme : le cloud note désormais chaque contact.
+- Vérification : `npm test` → partagé **37/37**, API **123/123**, web **86/86**, borne **30/30**.
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

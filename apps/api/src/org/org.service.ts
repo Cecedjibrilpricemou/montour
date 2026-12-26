@@ -1,6 +1,13 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { SECTOR_TEMPLATES, type Sector } from '@qms/shared';
-import { InjectDb, type Db } from '../db/db.module.js';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { UsersService, type PublicUser } from '../auth/users.service.js';
+import { InjectDb, type Db, type DbOrTx } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
 import {
   agencies,
@@ -9,14 +16,20 @@ import {
   organizations,
   rejectReasons,
   services,
+  users,
 } from '../db/schema.js';
 
-export interface ProvisionInput {
-  organizationName: string;
-  sector: Sector;
+export interface AgencyInput {
   agencyCode: string;
   agencyName: string;
   counterCount: number;
+}
+
+export interface ProvisionInput extends AgencyInput {
+  organizationName: string;
+  sector: Sector;
+  /** Premier administrateur du client (toutes ses agences). */
+  admin?: { email: string; fullName: string; password: string };
 }
 
 /** Motifs de rejet proposés par défaut à l'agent ; modifiables par l'administrateur. */
@@ -28,101 +41,194 @@ export const DEFAULT_REJECT_REASONS = [
   'Autre',
 ];
 
+type Organization = typeof organizations.$inferSelect;
+
+/** Violation d'unicité PostgreSQL, même enveloppée par Drizzle. */
+function isUniqueViolation(e: unknown): boolean {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return err?.code === '23505' || err?.cause?.code === '23505';
+}
+
 @Injectable()
 export class OrgService {
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly users: UsersService,
+  ) {}
+
+  private template(sector: Sector) {
+    const template = SECTOR_TEMPLATES[sector];
+    if (!template)
+      throw new BadRequestException(`Aucun modèle pour le secteur ${sector}`);
+    return template;
+  }
 
   /**
    * Paramètre un nouveau client en une opération (objectif : moins d'un jour, slide 2) :
-   * organisation, agence, services du modèle de secteur, guichets, motifs de rejet.
+   * organisation, agence, services du modèle de secteur, guichets, motifs de rejet et, si fourni,
+   * son premier administrateur. Tout ou rien : en cas d'erreur, rien n'est créé.
    */
   async provisionFromTemplate(input: ProvisionInput) {
-    const template = SECTOR_TEMPLATES[input.sector];
-    if (!template)
-      throw new BadRequestException(
-        `Aucun modèle pour le secteur ${input.sector}`,
-      );
-
-    return this.db.transaction(async (tx) => {
-      const [organization] = await tx
-        .insert(organizations)
-        .values({
-          id: newId(),
-          name: input.organizationName,
-          sector: input.sector,
-          rules: structuredClone(template.rules),
-        })
-        .returning();
-
-      const [agency] = await tx
-        .insert(agencies)
-        .values({
-          id: newId(),
-          organizationId: organization.id,
-          code: input.agencyCode,
-          name: input.agencyName,
-        })
-        .returning();
-
-      const createdServices = await tx
-        .insert(services)
-        .values(
-          template.services.map((s, i) => ({
+    const template = this.template(input.sector);
+    try {
+      return await this.db.transaction(async (tx) => {
+        const [organization] = await tx
+          .insert(organizations)
+          .values({
             id: newId(),
-            agencyId: agency.id,
-            prefix: s.prefix,
-            name: s.name,
-            icon: s.icon,
-            color: s.color,
-            avgServiceMinutes: s.avgServiceMinutes,
-            dailyQuota: s.dailyQuota ?? null,
-            sortOrder: i,
-          })),
-        )
-        .returning();
+            name: input.organizationName.trim(),
+            sector: input.sector,
+            rules: structuredClone(template.rules),
+          })
+          .returning();
 
-      const createdCounters = await tx
-        .insert(counters)
-        .values(
-          Array.from({ length: input.counterCount }, (_, i) => ({
-            id: newId(),
-            agencyId: agency.id,
-            label: `Guichet ${i + 1}`,
-          })),
-        )
-        .returning();
+        const created = await this.createAgency(tx, organization, input);
 
-      if (createdCounters.length && createdServices.length) {
-        await tx
-          .insert(counterServices)
+        const reasons = await tx
+          .insert(rejectReasons)
           .values(
-            createdCounters.flatMap((c) =>
-              createdServices.map((s) => ({
-                counterId: c.id,
-                serviceId: s.id,
-              })),
-            ),
+            DEFAULT_REJECT_REASONS.map((label) => ({
+              id: newId(),
+              organizationId: organization.id,
+              label,
+            })),
+          )
+          .returning();
+
+        let admin: PublicUser | null = null;
+        if (input.admin) {
+          admin = await this.users.create(
+            {
+              ...input.admin,
+              roles: ['ADMIN'],
+              organizationId: organization.id,
+              agencyId: null,
+            },
+            tx,
           );
-      }
+        }
 
-      const reasons = await tx
-        .insert(rejectReasons)
-        .values(
-          DEFAULT_REJECT_REASONS.map((label) => ({
-            id: newId(),
-            organizationId: organization.id,
-            label,
-          })),
-        )
-        .returning();
+        return { organization, ...created, rejectReasons: reasons, admin };
+      });
+    } catch (e) {
+      if (isUniqueViolation(e))
+        throw new ConflictException('Un compte existe déjà avec cet e-mail');
+      throw e;
+    }
+  }
 
-      return {
+  /** Nouvelle agence d'un client existant, avec les services du modèle de son secteur. */
+  async addAgency(organizationId: string, input: AgencyInput) {
+    const [organization] = await this.db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.id, organizationId));
+    if (!organization) throw new NotFoundException('Client introuvable');
+    const code = input.agencyCode.trim();
+    const [taken] = await this.db
+      .select({ id: agencies.id })
+      .from(agencies)
+      .where(and(eq(agencies.organizationId, organizationId), eq(agencies.code, code)));
+    const conflict = () =>
+      new ConflictException(`Le code d’agence ${code} est déjà utilisé chez ce client`);
+    if (taken) throw conflict();
+    try {
+      return await this.db.transaction(async (tx) => ({
         organization,
-        agency,
-        services: createdServices,
-        counters: createdCounters,
-        rejectReasons: reasons,
-      };
-    });
+        ...(await this.createAgency(tx, organization, input)),
+      }));
+    } catch (e) {
+      if (isUniqueViolation(e)) throw conflict();
+      throw e;
+    }
+  }
+
+  /** Clients, du plus récent au plus ancien, avec leurs agences et leurs administrateurs actifs. */
+  async listClients() {
+    const orgs = await this.db
+      .select()
+      .from(organizations)
+      .orderBy(desc(organizations.createdAt), desc(organizations.id));
+    const agencyRows = await this.db
+      .select({
+        id: agencies.id,
+        organizationId: agencies.organizationId,
+        code: agencies.code,
+        name: agencies.name,
+      })
+      .from(agencies)
+      .orderBy(agencies.createdAt, agencies.code);
+    const counterRows = await this.db
+      .select({ agencyId: counters.agencyId, n: sql<number>`count(*)::int` })
+      .from(counters)
+      .groupBy(counters.agencyId);
+    const counterCount = new Map(counterRows.map((r) => [r.agencyId, r.n]));
+    const adminRows = await this.db
+      .select({ organizationId: users.organizationId, n: sql<number>`count(*)::int` })
+      .from(users)
+      .where(and(eq(users.active, true), sql`'ADMIN' = any(${users.roles})`))
+      .groupBy(users.organizationId);
+    const admins = new Map(adminRows.map((r) => [r.organizationId, r.n]));
+    return orgs.map((o) => ({
+      id: o.id,
+      name: o.name,
+      sector: o.sector,
+      createdAt: o.createdAt,
+      agencies: agencyRows
+        .filter((a) => a.organizationId === o.id)
+        .map(({ organizationId: _o, ...a }) => ({ ...a, counters: counterCount.get(a.id) ?? 0 })),
+      admins: admins.get(o.id) ?? 0,
+    }));
+  }
+
+  private async createAgency(tx: DbOrTx, organization: Organization, input: AgencyInput) {
+    const template = this.template(organization.sector);
+    const [agency] = await tx
+      .insert(agencies)
+      .values({
+        id: newId(),
+        organizationId: organization.id,
+        code: input.agencyCode.trim(),
+        name: input.agencyName.trim(),
+      })
+      .returning();
+
+    const createdServices = await tx
+      .insert(services)
+      .values(
+        template.services.map((s, i) => ({
+          id: newId(),
+          agencyId: agency.id,
+          prefix: s.prefix,
+          name: s.name,
+          icon: s.icon,
+          color: s.color,
+          avgServiceMinutes: s.avgServiceMinutes,
+          dailyQuota: s.dailyQuota ?? null,
+          sortOrder: i,
+        })),
+      )
+      .returning();
+
+    const createdCounters = await tx
+      .insert(counters)
+      .values(
+        Array.from({ length: input.counterCount }, (_, i) => ({
+          id: newId(),
+          agencyId: agency.id,
+          label: `Guichet ${i + 1}`,
+        })),
+      )
+      .returning();
+
+    // Par défaut, chaque guichet traite tous les services.
+    if (createdCounters.length && createdServices.length) {
+      await tx.insert(counterServices).values(
+        createdCounters.flatMap((c) =>
+          createdServices.map((s) => ({ counterId: c.id, serviceId: s.id })),
+        ),
+      );
+    }
+    return { agency, services: createdServices, counters: createdCounters };
   }
 }

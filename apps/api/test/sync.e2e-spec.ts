@@ -112,6 +112,9 @@ describe('Synchronisation agence → cloud', () => {
         .set(SYNC_TOKEN_HEADER, res.body.token)
         .expect(200);
       expect(who.body).toEqual({ organizationId: bank.organization.id, agencyId: bank.agency.id });
+      // Chaque contact compte, même sans données : une agence calme n'a pas l'air hors service.
+      const list = await cloudHttp.get('/api/sync/agencies').set('Authorization', superAdmin).expect(200);
+      expect(list.body[0].lastSyncAt).toEqual(expect.any(String));
 
       // Un nouveau jeton remplace l'ancien.
       await cloudHttp
@@ -343,6 +346,12 @@ describe('Synchronisation agence → cloud', () => {
         .send({ serviceId: service(bank, 'C').id })
         .expect(409);
       expect(res.body.message).toMatch(/serveur central/i);
+      // Les clients se créent sur le serveur de l'agence ; le cloud les reçoit par la synchronisation.
+      await cloudHttp
+        .post('/api/organizations/provision')
+        .set('Authorization', superAdmin)
+        .send({ organizationName: 'X', sector: 'BANK', agencyCode: 'X', agencyName: 'X', counterCount: 1 })
+        .expect(409);
     });
 
     it('les rapports du cloud reprennent l’activité de l’agence', async () => {

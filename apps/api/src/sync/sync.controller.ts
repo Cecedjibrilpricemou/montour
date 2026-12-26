@@ -50,7 +50,8 @@ class SyncAgencyDto {
   @ApiProperty() organizationId: string;
   @ApiPropertyOptional({ nullable: true, description: 'Connu après le premier envoi' })
   agencyName: string | null;
-  @ApiPropertyOptional({ nullable: true }) lastSyncAt: Date | null;
+  @ApiPropertyOptional({ nullable: true, description: 'Dernier contact de l’agence (envoi ou simple vérification)' })
+  lastSyncAt: Date | null;
 }
 
 class SyncStatusDto {
@@ -135,9 +136,11 @@ export class SyncController {
   @tokenHeader
   @ApiOperation({ summary: 'Agence correspondant au jeton (cloud)' })
   @ApiOkResponse({ type: SyncIdentityDto })
-  whoami(@Headers(SYNC_TOKEN_HEADER) token?: string) {
+  async whoami(@Headers(SYNC_TOKEN_HEADER) token?: string) {
     this.cloudOnly();
-    return this.sync.authenticate(token);
+    const who = await this.sync.authenticate(token);
+    await this.sync.touch(who.agencyId);
+    return who;
   }
 
   @Post('batch')

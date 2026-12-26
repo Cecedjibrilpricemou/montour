@@ -55,6 +55,7 @@ describe('AuthStore', () => {
     expect(AuthStore.homeFor(['AGENT'])).toBe('/agent');
     expect(AuthStore.homeFor(['ADMIN'])).toBe('/admin');
     expect(AuthStore.homeFor(['RECEPTION'])).toBe('/supervision');
+    expect(AuthStore.homeFor(['SUPER_ADMIN'])).toBe('/clients');
   });
 
   it('déconnexion : tout est effacé', async () => {

@@ -20,7 +20,7 @@ cliquer sur **Authorize** et coller le jeton.
 | Équipements | Administrateur (appairage), équipements (signes de vie) | Jeton utilisateur / `X-Device-Token` |
 | Poste agent | Agents (et accueil / chef pour transfert, attente, annulation) | Jeton, rôle `AGENT` |
 | Supervision | Chef d'agence, accueil, administrateur, audit | Jeton + accès à l'agence |
-| Administration | Éditeur du logiciel | Jeton, rôle `SUPER_ADMIN` |
+| Clients | Éditeur du logiciel (super-administrateur) | Jeton, rôle `SUPER_ADMIN` |
 
 ## Parcours type (slide 3)
 
@@ -103,6 +103,7 @@ Adresses de l'application web (port **4204** en développement, `npm run dev:web
 | `/agent` | Poste agent | Rôle `AGENT` |
 | `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
 | `/admin` | Utilisateurs, services, guichets, motifs de rejet, équipements, verrouillage | Administrateur |
+| `/clients` | Créer un client et ses agences ; dans le cloud, relier une agence (jeton) | Super-administrateur (page d'accueil après connexion) |
 
 En production, **l'API sert aussi l'application web** (build Angular `apps/web/dist/web/browser`,
 ou le dossier indiqué par `WEB_DIST`) : borne, écrans et postes s'ouvrent sur
@@ -122,6 +123,24 @@ Le jeton est rangé dans le navigateur de l'équipement puis retiré de la barre
 Accès : `SUPERVISOR`, `ADMIN`, `AUDITOR` de l'agence ou de l'organisation. Les durées sont
 calculées par étape : un patient qui passe par trois services compte trois passages.
 
+## Clients (super-administrateur, slide 2)
+
+| Route | Rôle |
+|-------|------|
+| `GET /api/organizations` | Clients, du plus récent au plus ancien : secteur, agences (code, nom, nombre de guichets), nombre d'administrateurs actifs |
+| `POST /api/organizations/provision` | Crée en une opération le client, sa première agence (services du modèle du secteur, guichets, motifs de rejet) et son **premier administrateur** `{email, fullName, password}`. Tout ou rien : e-mail déjà pris → `409`, rien n'est créé |
+| `POST /api/organizations/{id}/agencies` `{agencyCode, agencyName, counterCount}` | Ajoute une agence au client, avec les services du modèle de son secteur. Code déjà utilisé chez ce client → `409` |
+
+Chaque création est inscrite au journal d'audit (`organization.provision`, `agency.create`), sans
+mot de passe. Les clients se créent **sur le serveur de l'agence** ; le cloud les reçoit par la
+synchronisation et refuse leur création (`409`).
+
+Écran `/clients` : formulaire en trois parties (client et secteur, avec l'aperçu des services créés ;
+première agence ; premier administrateur, avec un mot de passe proposé), puis un récapitulatif à
+transmettre (adresse de connexion, identifiant, mot de passe montré une seule fois, identifiants du
+client et de l'agence pour la synchronisation). Dans le cloud, le même écran sert à relier une agence
+et à suivre le dernier contact de chacune.
+
 ## Synchronisation avec le serveur central
 
 Le même programme tourne en agence (`APP_MODE=agency`) et dans le cloud (`APP_MODE=cloud`).
@@ -129,7 +148,7 @@ Le même programme tourne en agence (`APP_MODE=agency`) et dans le cloud (`APP_M
 | Route | Serveur | Accès | Rôle |
 |-------|---------|-------|------|
 | `POST /api/sync/credentials` `{organizationId, agencyId}` | cloud | `SUPER_ADMIN` | Délivre le jeton de l'agence (montré une fois ; remplace l'ancien) |
-| `GET /api/sync/agencies` | cloud | `ADMIN`, `SUPERVISOR`, `AUDITOR` | Agences reliées et date de leur dernier envoi |
+| `GET /api/sync/agencies` | cloud | `ADMIN`, `SUPERVISOR`, `AUDITOR` | Agences reliées et date de leur dernier contact (envoi ou vérification) |
 | `GET /api/sync/whoami` | cloud | en-tête `X-Sync-Token` | Agence correspondant au jeton |
 | `POST /api/sync/batch` | cloud | en-tête `X-Sync-Token` | Reçoit un lot (2 Mo maximum) |
 | `GET /api/sync/status` | agence | `ADMIN`, `SUPERVISOR` | `{enabled, pending, lastAttemptAt, lastSuccessAt, lastError}` |
@@ -141,8 +160,8 @@ Le même programme tourne en agence (`APP_MODE=agency`) et dans le cloud (`APP_M
    redémarrer l'API. Le journal affiche « Synchronisation vers … toutes les 30 s ».
 3. La supervision de l'agence indique « Envoi au cloud à jour » ou le nombre d'événements en attente.
 
-Dans le cloud, les écritures ne sont permises que sur `/api/auth`, `/api/sync`, `/api/users`
-(comptes du cloud) et `/api/organizations` ; ailleurs, `409` « Serveur central : la file et le
+Dans le cloud, les écritures ne sont permises que sur `/api/auth`, `/api/sync` et `/api/users`
+(comptes du cloud) ; ailleurs, y compris pour créer un client, `409` « Serveur central : la file et le
 paramétrage se gèrent depuis le serveur de l'agence ». Les tableaux de bord et rapports Excel / PDF
 du cloud portent sur la copie reçue, pour toutes les agences du client.
 

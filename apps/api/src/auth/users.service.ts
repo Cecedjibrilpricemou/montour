@@ -2,7 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import argon2 from 'argon2';
 import type { Role } from '@qms/shared';
-import { InjectDb, type Db } from '../db/db.module.js';
+import { InjectDb, type Db, type DbOrTx } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
 import { users } from '../db/schema.js';
 
@@ -26,11 +26,12 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
 export class UsersService {
   constructor(@InjectDb() private readonly db: Db) {}
 
-  async create(input: CreateUserInput): Promise<PublicUser> {
+  /** `tx` : pour créer le compte dans une transaction plus large (création d'un client). */
+  async create(input: CreateUserInput, tx: DbOrTx = this.db): Promise<PublicUser> {
     const email = input.email.trim().toLowerCase();
     if (await this.findByEmail(email))
       throw new ConflictException('Un compte existe déjà avec cet e-mail');
-    const [u] = await this.db
+    const [u] = await tx
       .insert(users)
       .values({
         id: newId(),

@@ -5,7 +5,7 @@ import { roleGuard } from './core/role.guard';
  * Adresses de l'application :
  * - /borne/:agencyId, /ecran/:agencyId, /ecran/:agencyId/guichet/:counterId : équipements
  *   (appairés par `?jeton=…`, voir docs/api.md) ;
- * - /connexion, /agent, /supervision, /admin : personnel connecté, selon son rôle.
+ * - /connexion, /agent, /supervision, /admin, /clients : personnel connecté, selon son rôle.
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
@@ -34,6 +34,12 @@ export const routes: Routes = [
     title: 'Administration',
     canActivate: [roleGuard('ADMIN', 'SUPER_ADMIN')],
     loadComponent: () => import('./features/admin/admin.page').then((m) => m.AdminPage),
+  },
+  {
+    path: 'clients',
+    title: 'Clients',
+    canActivate: [roleGuard('SUPER_ADMIN')],
+    loadComponent: () => import('./features/clients/clients.page').then((m) => m.ClientsPage),
   },
   { path: '**', redirectTo: 'connexion' },
 ];

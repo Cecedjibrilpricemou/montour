@@ -44,6 +44,12 @@ export const PROBLEM_LABELS: Record<string, string> = {
   PRINTER_OFFLINE: 'Imprimante déconnectée',
 };
 
+export const SECTOR_LABELS: Record<string, string> = {
+  BANK: 'Banque',
+  HOSPITAL: 'Hôpital',
+  CLINIC: 'Clinique',
+};
+
 export const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'Super-administrateur',
   ADMIN: 'Administrateur',

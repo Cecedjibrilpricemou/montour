@@ -21,6 +21,46 @@ export interface Agency {
   kioskLocked: boolean;
 }
 
+/** Client vu par le super-administrateur : agences, guichets, administrateurs actifs. */
+export interface Client {
+  id: string;
+  name: string;
+  sector: Agency['sector'];
+  createdAt: string;
+  agencies: { id: string; code: string; name: string; counters: number }[];
+  admins: number;
+}
+
+export interface ProvisionRequest {
+  organizationName: string;
+  sector: Agency['sector'];
+  agencyCode: string;
+  agencyName: string;
+  counterCount: number;
+  admin: { email: string; fullName: string; password: string };
+}
+
+export interface ProvisionResult {
+  organization: { id: string; name: string; sector: Agency['sector'] };
+  agency: { id: string; organizationId: string; code: string; name: string };
+  admin: { id: string; email: string; fullName: string } | null;
+}
+
+/** Agence reliée au serveur central ; son nom n'est connu qu'après le premier envoi. */
+export interface SyncedAgency {
+  agencyId: string;
+  organizationId: string;
+  agencyName: string | null;
+  lastSyncAt: string | null;
+}
+
+export interface Health {
+  status: string;
+  database: string;
+  mode: 'agency' | 'cloud';
+  time: string;
+}
+
 export interface KioskService {
   id: string;
   prefix: string;

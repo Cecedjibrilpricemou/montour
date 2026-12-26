@@ -247,6 +247,17 @@ describe('Administration (slides 6 et 11)', () => {
       http.expectOne('/api/agencies/a1/services').flush(SERVICES);
       await p.flush();
       expect(p.el.textContent).toContain('Crédit');
+      expect(p.el.querySelector('a[href="/clients"]')).toBeNull();
+    });
+
+    it('super-administrateur : lien vers les clients', async () => {
+      const p = await renderPage(AdminPage, { roles: ['SUPER_ADMIN'] });
+      http = p.http;
+      http.expectOne('/api/agencies').flush([AGENCY]);
+      await p.flush();
+      http.expectOne('/api/users').flush([]);
+      await p.flush();
+      expect(p.el.querySelector('a[href="/clients"]')!.textContent).toContain('Clients');
     });
   });
 });

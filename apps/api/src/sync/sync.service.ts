@@ -93,7 +93,15 @@ export class SyncService {
     throw new UnauthorizedException('Jeton de synchronisation invalide');
   }
 
-  /** Agences autorisées et date de leur dernier envoi (tous les clients pour le super-administrateur). */
+  /** Dernier contact de l'agence (elle se présente avant chaque envoi, même sans données). */
+  async touch(agencyId: string) {
+    await this.db
+      .update(syncCredentials)
+      .set({ lastSyncAt: new Date() })
+      .where(eq(syncCredentials.agencyId, agencyId));
+  }
+
+  /** Agences autorisées et date de leur dernier contact (tous les clients pour le super-administrateur). */
   async listAgencies(user: AuthUser) {
     const rows = await this.db
       .select({

@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type { Agency, Counter, CounterDisplayState, Dashboard, Device, DisplayState, KioskConfig, RejectReason, ServiceAdmin, SyncStatus, Ticket, TicketReceipt, User } from './models';
+import type { Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -53,6 +53,16 @@ export class Api {
     `/api/agencies/${agencyId}/reports?from=${from}&to=${to}&format=${format}`;
   reportFile = (agencyId: string, from: string, to: string, format: 'xlsx' | 'pdf') =>
     firstValueFrom(this.http.get(this.reportUrl(agencyId, from, to, format), { responseType: 'blob' }));
+
+  // Clients (super-administrateur)
+  health = () => this.get<Health>('/api/health');
+  clients = () => this.get<Client[]>('/api/organizations');
+  provisionClient = (body: ProvisionRequest) => this.post<ProvisionResult>('/api/organizations/provision', body);
+  addAgency = (organizationId: string, body: { agencyCode: string; agencyName: string; counterCount: number }) =>
+    this.post<{ agency: ProvisionResult['agency'] }>(`/api/organizations/${organizationId}/agencies`, body);
+  syncAgencies = () => this.get<SyncedAgency[]>('/api/sync/agencies');
+  issueSyncToken = (organizationId: string, agencyId: string) =>
+    this.post<{ token: string }>('/api/sync/credentials', { organizationId, agencyId });
 
   // Administration
   users = () => this.get<User[]>('/api/users');

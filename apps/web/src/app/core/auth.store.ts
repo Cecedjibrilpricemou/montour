@@ -34,6 +34,7 @@ export class AuthStore {
   readonly homePath = computed(() => AuthStore.homeFor(this.user()?.roles ?? []));
 
   static homeFor(roles: Role[]): string {
+    if (roles.includes('SUPER_ADMIN')) return '/clients';
     if (roles.includes('AGENT')) return '/agent';
     if (roles.includes('ADMIN') || roles.includes('SUPER_ADMIN')) return '/admin';
     return '/supervision';

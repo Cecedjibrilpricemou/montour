@@ -81,6 +81,15 @@ describe('Routes et accès par rôle', () => {
     expect(url()).toBe('/admin');
   });
 
+  it('l’écran des clients est réservé au super-administrateur', async () => {
+    as(['ADMIN']);
+    await harness.navigateByUrl('/clients');
+    expect(url()).toBe('/admin');
+    as(['SUPER_ADMIN']);
+    await harness.navigateByUrl('/clients');
+    expect(url()).toBe('/clients');
+  });
+
   it('une adresse inconnue ramène à la connexion', async () => {
     await harness.navigateByUrl('/nimporte-quoi');
     expect(url()).toBe('/connexion');
