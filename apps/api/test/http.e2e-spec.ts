@@ -1,0 +1,175 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { createTestApp, getDb, resetDb } from './helpers.js';
+import { provisionAgency, service, type Agency } from './fixtures.js';
+import { UsersService } from '../src/auth/users.service.js';
+import type { Db } from '../src/db/db.module.js';
+
+describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () => {
+  let app: INestApplication;
+  let db: Db;
+  let bank: Agency;
+  let http: ReturnType<typeof request>;
+  const password = 'MotDePasse#2026';
+
+  const login = async (email: string) => {
+    const res = await http.post('/api/auth/login').send({ email, password }).expect(201);
+    return `Bearer ${res.body.accessToken}`;
+  };
+
+  const newUser = (agency: Agency, email: string, roles: Parameters<UsersService['create']>[0]['roles']) =>
+    app.get(UsersService).create({
+      email,
+      fullName: email.split('@')[0],
+      password,
+      roles,
+      organizationId: agency.organization.id,
+      agencyId: agency.agency.id,
+    });
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    db = getDb(app);
+    http = request(app.getHttpServer());
+  });
+  afterAll(() => app.close());
+
+  beforeEach(async () => {
+    await resetDb(db);
+    bank = await provisionAgency(app, 'BANK', 2);
+    await newUser(bank, 'agent1@banque.test', ['AGENT']);
+    await newUser(bank, 'chef@banque.test', ['SUPERVISOR']);
+  });
+
+  describe('Santé et documentation', () => {
+    it('GET /api/health : base joignable', async () => {
+      const res = await http.get('/api/health').expect(200);
+      expect(res.body).toMatchObject({ status: 'ok', database: 'up', mode: 'agency' });
+    });
+
+    it('Swagger décrit les routes de la borne, de l\'agent et de la supervision', async () => {
+      const res = await http.get('/api/docs-json').expect(200);
+      const paths = Object.keys(res.body.paths);
+      for (const p of [
+        '/api/auth/login',
+        '/api/agencies/{agencyId}/kiosk',
+        '/api/agencies/{agencyId}/tickets',
+        '/api/agencies/{agencyId}/display',
+        '/api/agencies/{agencyId}/queue',
+        '/api/counters/{counterId}/open',
+        '/api/tickets/{ticketId}/accept',
+        '/api/tickets/{ticketId}/reject',
+        '/api/tickets/{ticketId}/close',
+        '/api/organizations/provision',
+      ]) {
+        expect(paths).toContain(p);
+      }
+      expect(res.body.components.securitySchemes).toHaveProperty('bearer');
+    });
+  });
+
+  describe('Authentification', () => {
+    it('connexion réussie : jeton et rôles', async () => {
+      const res = await http.post('/api/auth/login').send({ email: 'agent1@banque.test', password }).expect(201);
+      expect(res.body.accessToken).toEqual(expect.any(String));
+      expect(res.body.user).toMatchObject({ roles: ['AGENT'], agencyId: bank.agency.id });
+      expect(res.body.user).not.toHaveProperty('passwordHash');
+    });
+
+    it('mauvais mot de passe : 401, sans dire si le compte existe', async () => {
+      const bad = await http.post('/api/auth/login').send({ email: 'agent1@banque.test', password: 'faux-faux' }).expect(401);
+      const unknown = await http.post('/api/auth/login').send({ email: 'inconnu@banque.test', password }).expect(401);
+      expect(bad.body.message).toBe(unknown.body.message);
+    });
+
+    it('route agent sans jeton : 401', async () => {
+      await http.post(`/api/counters/${bank.counters[0].id}/open`).expect(401);
+    });
+
+    it('rôle insuffisant : un agent ne peut pas créer de client (403)', async () => {
+      const token = await login('agent1@banque.test');
+      await http
+        .post('/api/organizations/provision')
+        .set('Authorization', token)
+        .send({ organizationName: 'X', sector: 'BANK', agencyCode: 'X', agencyName: 'X', counterCount: 1 })
+        .expect(403);
+    });
+  });
+
+  describe('Borne', () => {
+    it('liste les services actifs de l\'agence et les priorités du secteur', async () => {
+      const res = await http.get(`/api/agencies/${bank.agency.id}/kiosk`).expect(200);
+      expect(res.body.services.map((s: { prefix: string }) => s.prefix)).toEqual(['C', 'O', 'K', 'R']);
+      expect(res.body.priorities).toContain('VIP');
+      expect(res.body.languages).toEqual(['fr', 'sus', 'emk', 'fuf']);
+    });
+
+    it('prend un ticket : numéro, service, personnes devant, attente (slide 1)', async () => {
+      const res = await http
+        .post(`/api/agencies/${bank.agency.id}/tickets`)
+        .send({ serviceId: service(bank, 'C').id, language: 'sus' })
+        .expect(201);
+      expect(res.body).toMatchObject({
+        number: 'C-001',
+        serviceName: 'Caisse',
+        peopleAhead: 0,
+        estimatedWaitMinutes: 0,
+      });
+      expect(res.body).not.toHaveProperty('phone');
+    });
+
+    it('requête invalide : 400 (priorité inconnue)', async () => {
+      await http
+        .post(`/api/agencies/${bank.agency.id}/tickets`)
+        .send({ serviceId: service(bank, 'C').id, priority: 'ROI' })
+        .expect(400);
+    });
+  });
+
+  describe('Poste agent → grand écran', () => {
+    it('ouvrir le guichet, recevoir le ticket, l\'accepter : il apparaît au grand écran', async () => {
+      const token = await login('agent1@banque.test');
+      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Authorization', token).expect(201);
+
+      const { body: t } = await http
+        .post(`/api/agencies/${bank.agency.id}/tickets`)
+        .send({ serviceId: service(bank, 'C').id })
+        .expect(201);
+
+      const cur = await http.get('/api/agent/current').set('Authorization', token).expect(200);
+      expect(cur.body).toMatchObject({ id: t.id, status: 'OFFERED' });
+
+      await http.post(`/api/tickets/${t.id}/accept`).set('Authorization', token).expect(201);
+
+      const display = await http.get(`/api/agencies/${bank.agency.id}/display`).expect(200);
+      expect(display.body.recent[0]).toMatchObject({ number: 'C-001', counterLabel: 'Guichet 1', serviceName: 'Caisse' });
+      expect(display.body.recent.length).toBeLessThanOrEqual(5);
+    });
+
+    it('rejeter sans commentaire : 400', async () => {
+      const token = await login('agent1@banque.test');
+      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Authorization', token).expect(201);
+      const { body: t } = await http
+        .post(`/api/agencies/${bank.agency.id}/tickets`)
+        .send({ serviceId: service(bank, 'C').id })
+        .expect(201);
+      await http.post(`/api/tickets/${t.id}/reject`).set('Authorization', token).send({}).expect(400);
+    });
+  });
+
+  describe('Supervision', () => {
+    it('le chef d\'agence voit la file', async () => {
+      const token = await login('chef@banque.test');
+      await http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, 'C').id }).expect(201);
+      const res = await http.get(`/api/agencies/${bank.agency.id}/queue`).set('Authorization', token).expect(200);
+      expect(res.body).toHaveLength(1);
+    });
+
+    it("un chef d'une autre banque n'a pas accès à cette agence (403)", async () => {
+      const other = await provisionAgency(app, 'BANK', 1);
+      await newUser(other, 'chef@autre.test', ['SUPERVISOR']);
+      const token = await login('chef@autre.test');
+      await http.get(`/api/agencies/${bank.agency.id}/queue`).set('Authorization', token).expect(403);
+    });
+  });
+});

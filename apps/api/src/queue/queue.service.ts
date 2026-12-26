@@ -5,9 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, count, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
 import {
   InvalidTransitionError,
+  LANGUAGES,
   TicketAction,
   estimateWaitMinutes,
   nextStatus,
@@ -445,6 +446,76 @@ export class QueueService {
       );
     const active = rows.filter((t) => t.status !== 'WAITING');
     return [...active, ...sortQueue(rows.filter((t) => t.status === 'WAITING'), new Date(), rules.priorityBonus)];
+  }
+
+  /** Configuration de la borne : services actifs, priorités du secteur, langues. */
+  async kioskConfig(agencyId: string) {
+    const [agency] = await this.db.select().from(agencies).where(eq(agencies.id, agencyId));
+    if (!agency) throw new NotFoundException('Agence introuvable');
+    const rules = await this.rulesOf(this.db, agencyId);
+    const list = await this.db
+      .select()
+      .from(services)
+      .where(and(eq(services.agencyId, agencyId), eq(services.active, true)))
+      .orderBy(asc(services.sortOrder));
+    return {
+      agencyId,
+      agencyName: agency.name,
+      services: list.map((s) => ({ id: s.id, prefix: s.prefix, name: s.name, icon: s.icon, color: s.color })),
+      priorities: rules.priorities,
+      languages: [...LANGUAGES],
+    };
+  }
+
+  /** Derniers appels pour le grand écran : numéro, guichet, service. Jamais de nom. */
+  async recentCalls(agencyId: string, limit = 5) {
+    const rows = await this.db
+      .select({
+        ticketId: tickets.id,
+        number: tickets.number,
+        counterLabel: counters.label,
+        serviceName: services.name,
+        calledAt: ticketEvents.at,
+      })
+      .from(ticketEvents)
+      .innerJoin(tickets, eq(tickets.id, ticketEvents.ticketId))
+      .innerJoin(counters, eq(counters.id, ticketEvents.counterId))
+      .innerJoin(services, eq(services.id, tickets.serviceId))
+      .where(and(eq(tickets.agencyId, agencyId), inArray(ticketEvents.type, ['ACCEPT', 'RECALL'])))
+      .orderBy(desc(ticketEvents.id))
+      .limit(limit);
+    const recent = rows.map((r) => ({ ...r, serviceName: r.serviceName.fr }));
+    return { current: recent[0] ?? null, recent };
+  }
+
+  /** Ticket proposé à l'agent ou en cours à son guichet. */
+  async currentForAgent(agentId: string): Promise<TicketRow | null> {
+    const [t] = await this.db
+      .select()
+      .from(tickets)
+      .where(
+        or(
+          and(eq(tickets.status, 'OFFERED'), eq(tickets.offeredToUserId, agentId)),
+          and(eq(tickets.agentId, agentId), inArray(tickets.status, ['CALLED', 'SERVING'])),
+        ),
+      )
+      .limit(1);
+    return t ?? null;
+  }
+
+  /** Reçu imprimé et renvoyé à la borne. */
+  async toReceipt(r: TakeTicketResult) {
+    const [s] = await this.db.select().from(services).where(eq(services.id, r.ticket.serviceId));
+    return {
+      id: r.ticket.id,
+      number: r.ticket.number,
+      serviceId: r.ticket.serviceId,
+      serviceName: s.name.fr,
+      priority: r.ticket.priority,
+      peopleAhead: r.peopleAhead,
+      estimatedWaitMinutes: r.estimatedWaitMinutes,
+      createdAt: r.ticket.createdAt,
+    };
   }
 
   listSteps(ticketId: string) {

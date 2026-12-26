@@ -10,12 +10,12 @@ Branche : `lot1/backend`
 | # | Livrable | Slides | Statut |
 |---|----------|--------|--------|
 | 1.1 | Paquet partagé `@qms/shared` : vocabulaire métier, machine à états du ticket, ordre de passage, estimation d'attente, modèles banque / hôpital / clinique | 3, 4 | ✅ 32 tests |
-| 1.2 | Schéma PostgreSQL (Drizzle) : organisations, agences, services, guichets, utilisateurs, tickets, étapes, événements, équipements, audit, outbox | 3, 11, 14 | ⏳ |
-| 1.3 | API NestJS documentée avec **Swagger** (`/api/docs`) | — | ⏳ |
-| 1.4 | Module `org` : paramétrage d'une agence à partir d'un modèle de secteur (< 1 jour) | 2, 4 | ⏳ |
-| 1.5 | Module `queue` : prise de ticket, numérotation sans doublon, dispatch à l'agent, accepter / rejeter avec motif, relance 30 s, rappel ×3, transfert, clôture | 3, 6 | ⏳ |
-| 1.6 | Passerelle temps réel Socket.IO (alerte agent < 2 s, appels grand écran) | 3, 6 | ⏳ |
-| 1.7 | Authentification JWT + rôles, journal d'audit | 11, 14 | ⏳ |
+| 1.2 | Schéma PostgreSQL (Drizzle) : organisations, agences, services, guichets, utilisateurs, tickets, étapes, événements, équipements, audit, outbox | 3, 11, 14 | ✅ 14 tables |
+| 1.3 | API NestJS documentée avec **Swagger** (`/api/docs`) | — | ✅ 26 routes |
+| 1.4 | Module `org` : paramétrage d'une agence à partir d'un modèle de secteur (< 1 jour) | 2, 4 | ✅ 4 tests |
+| 1.5 | Module `queue` : prise de ticket, numérotation sans doublon, dispatch à l'agent, accepter / rejeter avec motif, relance 30 s, rappel ×3, transfert, clôture | 3, 6 | ✅ 23 tests |
+| 1.6 | Passerelle temps réel Socket.IO (alerte agent < 2 s, appels grand écran) | 3, 6 | ✅ 4 tests |
+| 1.7 | Authentification JWT + rôles, journal d'audit | 11, 14 | 🟡 JWT, rôles, cloisonnement faits (13 tests HTTP) ; journal d'audit admin et gestion des utilisateurs à faire |
 | 1.8 | Équipements : enregistrement, heartbeat, alertes (papier, bourrage) | 12 | ⏳ |
 | 1.9 | Tableau de bord en direct et rapports Excel / PDF | 6 | ⏳ |
 

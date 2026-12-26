@@ -2,12 +2,13 @@ import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/bootstrap.js';
 import { DB, type Db } from '../src/db/db.module.js';
 
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication({ logger: false });
-  app.setGlobalPrefix('api');
+  configureApp(app);
   await app.init();
   return app;
 }

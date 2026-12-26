@@ -30,3 +30,29 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
   10 tests.
 - `templates/` : modèles banque, hôpital, clinique. 12 tests.
 - Vérification : `npm test -w @qms/shared` → **32 tests, 32 réussis**.
+
+### Lot 1.2 à 1.6 — API (tests écrits avant le code)
+- **Schéma** (`apps/api/src/db/schema.ts`) : 14 tables, migration `drizzle/0000_init.sql`.
+  Numérotation par `daily_sequences` (upsert sous verrou de ligne) ; journal `ticket_events` ;
+  `outbox` pour la synchronisation cloud (le téléphone n'y figure jamais).
+- **Paramétrage** (`OrgService.provisionFromTemplate`) : un client complet en une opération.
+- **File** (`QueueService`) : prise de ticket, proposition à l'agent libre (verrou consultatif
+  par agence), accepter / rejeter (commentaire obligatoire ; retour en file, transfert ou
+  annulation), relance après 30 s (`OfferExpiryScheduler`, toutes les 5 s), 3 appels maximum,
+  début, clôture, absence, mise en attente, transfert avec étapes, annulation.
+- **Règles métier fixées pendant les tests :**
+  - un agent qui refuse ou ignore un ticket ne se le voit plus reproposer à cette étape ;
+  - un ticket transféré par un agent ne lui est pas reproposé ;
+  - un agent n'ouvre qu'un guichet à la fois ; il ne peut quitter son guichet avec un ticket
+    appelé ou en cours ; fermer ou mettre en pause rend à la file le ticket qui lui était proposé.
+- **Guichets** (`CounterService`) : ouverture, pause, fermeture.
+- **Authentification** : JWT, garde globale « tout est protégé sauf `@Public()` », rôles,
+  cloisonnement par agence / organisation, argon2id, message identique que le compte existe ou non.
+- **HTTP + Swagger** : 26 routes documentées, DTO validés (`class-validator`). Voir [api.md](api.md).
+- **Temps réel** : passerelle Socket.IO, salles agent / agence / affichage ; aucun téléphone
+  ni donnée personnelle dans les messages.
+- **Démonstration** : `npm run db:seed` crée banque, hôpital et clinique avec leurs comptes.
+- Base de développement sur le port **5433** (le 5432 était déjà occupé sur le poste).
+- Vérification : `npm test` → paquet partagé **32/32**, API **44/44** (dont 500 tickets
+  simultanés sans doublon, alerte agent < 2 s). `tsc --noEmit` sans erreur. Serveur réel
+  démarré : `/api/health` OK, Swagger servi, connexion OK.
