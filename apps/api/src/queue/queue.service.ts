@@ -1,0 +1,640 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { and, asc, count, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import {
+  InvalidTransitionError,
+  TicketAction,
+  estimateWaitMinutes,
+  nextStatus,
+  sortQueue,
+  type SectorRules,
+} from '@qms/shared';
+import { InjectDb, type Db, type DbOrTx } from '../db/db.module.js';
+import { newId } from '../db/ids.js';
+import {
+  agencies,
+  counterServices,
+  counters,
+  dailySequences,
+  organizations,
+  outbox,
+  services,
+  ticketEvents,
+  ticketSteps,
+  tickets,
+} from '../db/schema.js';
+import { QueueEvents, type QueueEvent } from './queue-events.js';
+import type { RejectInput, TakeTicketInput, TakeTicketResult, TicketRow } from './queue.types.js';
+
+type Tx = DbOrTx;
+
+interface EventMeta {
+  actorUserId?: string | null;
+  counterId?: string | null;
+  reasonId?: string | null;
+  comment?: string | null;
+  payload?: Record<string, unknown>;
+}
+
+/** Jour de service dans le fuseau de l'agence (AAAA-MM-JJ) : la numérotation repart à 1 chaque jour. */
+export function serviceDayOf(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+export const formatNumber = (prefix: string, seq: number) => `${prefix}-${String(seq).padStart(3, '0')}`;
+
+/**
+ * Cœur de la file d'attente (slide 3).
+ * Règle : chaque changement est écrit en base dans une transaction ; les événements temps réel
+ * ne partent qu'après validation. Un redémarrage ne perd donc aucun ticket.
+ */
+@Injectable()
+export class QueueService {
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly events: QueueEvents,
+  ) {}
+
+  // ───────────────────────────── Prise de ticket ─────────────────────────────
+
+  async takeTicket(input: TakeTicketInput): Promise<TakeTicketResult> {
+    const out: QueueEvent[] = [];
+    const ticket = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ service: services, timezone: agencies.timezone })
+        .from(services)
+        .innerJoin(agencies, eq(agencies.id, services.agencyId))
+        .where(and(eq(services.id, input.serviceId), eq(services.agencyId, input.agencyId), eq(services.active, true)));
+      if (!row) throw new BadRequestException("Ce service n'existe pas dans cette agence");
+      const { service, timezone } = row;
+
+      const now = new Date();
+      const serviceDay = serviceDayOf(now, timezone);
+
+      // Numérotation sous verrou de ligne : la transaction annulée (quota…) ne consomme aucun numéro.
+      const [{ seq }] = await tx
+        .insert(dailySequences)
+        .values({ agencyId: input.agencyId, serviceDay, prefix: service.prefix, lastValue: 1 })
+        .onConflictDoUpdate({
+          target: [dailySequences.agencyId, dailySequences.serviceDay, dailySequences.prefix],
+          set: { lastValue: sql`${dailySequences.lastValue} + 1` },
+        })
+        .returning({ seq: dailySequences.lastValue });
+
+      if (service.dailyQuota != null && seq > service.dailyQuota) {
+        throw new ConflictException(`Quota quotidien atteint pour ce service (${service.dailyQuota} tickets)`);
+      }
+
+      const [t] = await tx
+        .insert(tickets)
+        .values({
+          id: newId(),
+          agencyId: input.agencyId,
+          number: formatNumber(service.prefix, seq),
+          prefix: service.prefix,
+          seq,
+          serviceDay,
+          serviceId: service.id,
+          priority: input.priority ?? 'NORMAL',
+          channel: input.channel ?? 'KIOSK',
+          language: input.language ?? 'fr',
+          phone: input.phone ?? null,
+          createdAt: now,
+        })
+        .returning();
+
+      await tx.insert(ticketSteps).values({ id: newId(), ticketId: t.id, serviceId: service.id, stepOrder: 1, enteredAt: now });
+      await this.record(tx, t, 'CREATE', null, {});
+      out.push({ type: 'ticket.updated', agencyId: t.agencyId, ticket: t }, { type: 'queue.changed', agencyId: t.agencyId });
+      return t;
+    });
+    this.events.emit(out);
+
+    await this.dispatch(input.agencyId);
+    return this.withPosition(ticket.id);
+  }
+
+  /** Personnes devant et attente estimée, recalculées à partir de l'état réel de la file. */
+  async withPosition(ticketId: string): Promise<TakeTicketResult> {
+    const ticket = await this.getTicket(ticketId);
+    const service = (await this.db.select().from(services).where(eq(services.id, ticket.serviceId)))[0];
+    const rules = await this.rulesOf(this.db, ticket.agencyId);
+
+    const inService = await this.db
+      .select()
+      .from(tickets)
+      .where(and(eq(tickets.serviceId, ticket.serviceId), inArray(tickets.status, ['WAITING', 'OFFERED'])));
+
+    let peopleAhead = 0;
+    if (ticket.status === 'WAITING') {
+      const offered = inService.filter((t) => t.status === 'OFFERED').length;
+      const waiting = sortQueue(inService.filter((t) => t.status === 'WAITING'), new Date(), rules.priorityBonus);
+      peopleAhead = offered + waiting.findIndex((t) => t.id === ticket.id);
+    }
+
+    const [{ open }] = await this.db
+      .select({ open: count() })
+      .from(counters)
+      .innerJoin(counterServices, eq(counterServices.counterId, counters.id))
+      .where(and(eq(counterServices.serviceId, ticket.serviceId), eq(counters.status, 'OPEN')));
+
+    return {
+      ticket,
+      peopleAhead,
+      estimatedWaitMinutes: estimateWaitMinutes(peopleAhead, service.avgServiceMinutes, Number(open)),
+    };
+  }
+
+  // ─────────────────────────── Proposition aux agents ───────────────────────────
+
+  /**
+   * Propose les tickets en attente aux agents libres des guichets ouverts.
+   * Un verrou consultatif par agence évite que deux propositions simultanées choisissent le même ticket.
+   */
+  async dispatch(agencyId: string): Promise<TicketRow[]> {
+    const out: QueueEvent[] = [];
+    const offered = await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${agencyId}))`);
+      const rules = await this.rulesOf(tx, agencyId);
+      const now = new Date();
+
+      const openCounters = await tx
+        .select()
+        .from(counters)
+        .where(and(eq(counters.agencyId, agencyId), eq(counters.status, 'OPEN')))
+        .orderBy(asc(counters.updatedAt));
+
+      const busy = await tx
+        .select({ offeredTo: tickets.offeredToUserId, agent: tickets.agentId })
+        .from(tickets)
+        .where(
+          and(
+            eq(tickets.agencyId, agencyId),
+            or(eq(tickets.status, 'OFFERED'), inArray(tickets.status, ['CALLED', 'SERVING'])),
+          ),
+        );
+      const busyAgents = new Set(busy.flatMap((b) => [b.offeredTo, b.agent]).filter(Boolean) as string[]);
+
+      const result: TicketRow[] = [];
+      for (const counter of openCounters) {
+        const agentId = counter.currentAgentId;
+        if (!agentId || busyAgents.has(agentId)) continue;
+
+        const serviceIds = (
+          await tx.select({ id: counterServices.serviceId }).from(counterServices).where(eq(counterServices.counterId, counter.id))
+        ).map((s) => s.id);
+        if (!serviceIds.length) continue;
+
+        const waiting = await tx
+          .select()
+          .from(tickets)
+          .where(
+            and(
+              eq(tickets.agencyId, agencyId),
+              eq(tickets.status, 'WAITING'),
+              inArray(tickets.serviceId, serviceIds),
+              sql`not (${agentId}::uuid = any(${tickets.declinedBy}))`,
+            ),
+          );
+        const next = sortQueue(waiting, now, rules.priorityBonus)[0];
+        if (!next) continue;
+
+        const row = await this.transition(
+          tx,
+          next,
+          TicketAction.OFFER,
+          {
+            offeredToUserId: agentId,
+            counterId: counter.id,
+            offerExpiresAt: new Date(now.getTime() + rules.offerTimeoutSeconds * 1000),
+          },
+          { counterId: counter.id, payload: { agentId } },
+        );
+        busyAgents.add(agentId);
+        result.push(row);
+        out.push({ type: 'ticket.offered', agencyId, ticket: row, agentId }, { type: 'ticket.updated', agencyId, ticket: row });
+      }
+      if (result.length) out.push({ type: 'queue.changed', agencyId });
+      return result;
+    });
+    this.events.emit(out);
+    return offered;
+  }
+
+  /** Propositions restées sans réponse (30 s) : rendues à la file et proposées à un autre agent. */
+  async expireOffers(now: Date = new Date()): Promise<number> {
+    const expired = await this.db
+      .select()
+      .from(tickets)
+      .where(and(eq(tickets.status, 'OFFERED'), lt(tickets.offerExpiresAt, now)));
+
+    const agenciesTouched = new Set<string>();
+    let released = 0;
+    for (const t of expired) {
+      await this.mutate(t.id, async (tx, cur) => {
+        // Accepté ou rejeté entre-temps : rien à faire.
+        if (cur.status !== 'OFFERED' || !cur.offerExpiresAt || cur.offerExpiresAt >= now) return cur;
+        agenciesTouched.add(cur.agencyId);
+        released++;
+        return this.releaseOffer(tx, cur, true, 'TIMEOUT');
+      });
+    }
+    for (const agencyId of agenciesTouched) await this.dispatch(agencyId);
+    return released;
+  }
+
+  // ───────────────────────────── Décision de l'agent ─────────────────────────────
+
+  async accept(ticketId: string, agentId: string): Promise<TicketRow> {
+    const row = await this.mutate(ticketId, async (tx, t) => {
+      this.assertOfferedTo(t, agentId);
+      const now = new Date();
+      const called = await this.transition(
+        tx,
+        t,
+        TicketAction.ACCEPT,
+        {
+          agentId,
+          callCount: 1,
+          calledAt: now,
+          offeredToUserId: null,
+          offerExpiresAt: null,
+        },
+        { actorUserId: agentId, counterId: t.counterId },
+      );
+      await this.updateCurrentStep(tx, t.id, { calledAt: now, agentId, counterId: t.counterId });
+      return called;
+    });
+    await this.emitCalled(row);
+    return row;
+  }
+
+  async reject(ticketId: string, agentId: string, input: RejectInput): Promise<TicketRow> {
+    const comment = input.comment?.trim();
+    if (!comment) throw new BadRequestException('Un commentaire est obligatoire pour rejeter un ticket');
+    const outcome = input.outcome ?? 'REQUEUE';
+    if (outcome === 'TRANSFER' && !input.targetServiceId) {
+      throw new BadRequestException('Indiquez le service vers lequel transférer le ticket');
+    }
+
+    const row = await this.mutate(ticketId, async (tx, t) => {
+      this.assertOfferedTo(t, agentId);
+      let cur = await this.transition(
+        tx,
+        t,
+        TicketAction.REJECT,
+        {
+          offeredToUserId: null,
+          offerExpiresAt: null,
+          counterId: null,
+          declinedBy: sql`array_append(${tickets.declinedBy}, ${agentId}::uuid)`,
+        },
+        { actorUserId: agentId, counterId: t.counterId, reasonId: input.reasonId ?? null, comment, payload: { outcome } },
+      );
+      if (outcome === 'TRANSFER') cur = await this.doTransfer(tx, cur, agentId, input.targetServiceId!, [agentId]);
+      if (outcome === 'CANCEL') cur = await this.doCancel(tx, cur, agentId, comment);
+      return cur;
+    });
+    await this.dispatch(row.agencyId);
+    return this.getTicket(row.id);
+  }
+
+  // ───────────────────────────── Appel, service, clôture ─────────────────────────────
+
+  async recall(ticketId: string, agentId: string): Promise<TicketRow> {
+    const row = await this.mutate(ticketId, async (tx, t) => {
+      this.assertAgentOwns(t, agentId);
+      const rules = await this.rulesOf(tx, t.agencyId);
+      if (t.callCount >= rules.maxCalls) {
+        throw new BadRequestException(
+          `Déjà ${rules.maxCalls} appels : déclarez le client absent ou mettez le ticket en attente`,
+        );
+      }
+      return this.transition(
+        tx,
+        t,
+        TicketAction.RECALL,
+        { callCount: t.callCount + 1, calledAt: new Date() },
+        { actorUserId: agentId, counterId: t.counterId, payload: { callCount: t.callCount + 1 } },
+      );
+    });
+    await this.emitCalled(row);
+    return row;
+  }
+
+  async start(ticketId: string, agentId: string): Promise<TicketRow> {
+    return this.mutate(ticketId, async (tx, t) => {
+      this.assertAgentOwns(t, agentId);
+      const now = new Date();
+      const row = await this.transition(tx, t, TicketAction.START, { servingAt: now }, { actorUserId: agentId, counterId: t.counterId });
+      await this.updateCurrentStep(tx, t.id, { servingAt: now });
+      return row;
+    });
+  }
+
+  async close(ticketId: string, agentId: string): Promise<TicketRow> {
+    const row = await this.mutate(ticketId, async (tx, t) => {
+      this.assertAgentOwns(t, agentId);
+      const now = new Date();
+      const done = await this.transition(tx, t, TicketAction.CLOSE, { closedAt: now }, { actorUserId: agentId, counterId: t.counterId });
+      await this.updateCurrentStep(tx, t.id, { closedAt: now, outcome: 'DONE' });
+      return done;
+    });
+    await this.dispatch(row.agencyId);
+    return row;
+  }
+
+  async noShow(ticketId: string, agentId: string): Promise<TicketRow> {
+    const row = await this.mutate(ticketId, async (tx, t) => {
+      this.assertAgentOwns(t, agentId);
+      const now = new Date();
+      const r = await this.transition(tx, t, TicketAction.NO_SHOW, { closedAt: now }, { actorUserId: agentId, counterId: t.counterId });
+      await this.updateCurrentStep(tx, t.id, { closedAt: now, outcome: 'NO_SHOW' });
+      return r;
+    });
+    await this.dispatch(row.agencyId);
+    return row;
+  }
+
+  /** Mise de côté (absent, opération en attente de validation…). */
+  async hold(ticketId: string, actorId: string, comment?: string): Promise<TicketRow> {
+    const row = await this.mutate(ticketId, async (tx, t) => {
+      if (t.status !== 'WAITING') this.assertAgentOwns(t, actorId);
+      return this.transition(
+        tx,
+        t,
+        TicketAction.HOLD,
+        { offeredToUserId: null, offerExpiresAt: null },
+        { actorUserId: actorId, counterId: t.counterId, comment: comment ?? null },
+      );
+    });
+    await this.dispatch(row.agencyId);
+    return row;
+  }
+
+  /** Remise en file d'un ticket mis de côté. */
+  async requeue(ticketId: string, actorId: string): Promise<TicketRow> {
+    const row = await this.mutate(ticketId, (tx, t) =>
+      this.transition(
+        tx,
+        t,
+        TicketAction.REQUEUE,
+        { agentId: null, counterId: null, callCount: 0, calledAt: null },
+        { actorUserId: actorId },
+      ),
+    );
+    await this.dispatch(row.agencyId);
+    return this.getTicket(row.id);
+  }
+
+  async transfer(ticketId: string, actorId: string, targetServiceId: string): Promise<TicketRow> {
+    const row = await this.mutate(ticketId, async (tx, t) => {
+      if (t.status === 'WAITING') return this.doTransfer(tx, t, actorId, targetServiceId, []);
+      // L'agent qui oriente le client vers un collègue ne se voit pas reproposer le ticket.
+      this.assertAgentOwns(t, actorId);
+      return this.doTransfer(tx, t, actorId, targetServiceId, [actorId]);
+    });
+    await this.dispatch(row.agencyId);
+    return this.getTicket(row.id);
+  }
+
+  async cancel(ticketId: string, actorId: string, comment: string): Promise<TicketRow> {
+    if (!comment?.trim()) throw new BadRequestException("Un commentaire est obligatoire pour annuler un ticket");
+    const row = await this.mutate(ticketId, (tx, t) => this.doCancel(tx, t, actorId, comment.trim()));
+    await this.dispatch(row.agencyId);
+    return row;
+  }
+
+  /** Rend à la file les tickets proposés à un agent (fermeture ou pause du guichet). */
+  async releaseOffersOf(tx: Tx, agentId: string): Promise<TicketRow[]> {
+    const offered = await tx
+      .select()
+      .from(tickets)
+      .where(and(eq(tickets.status, 'OFFERED'), eq(tickets.offeredToUserId, agentId)))
+      .for('update');
+    const res: TicketRow[] = [];
+    for (const t of offered) res.push(await this.releaseOffer(tx, t, false, 'COUNTER_CLOSED'));
+    return res;
+  }
+
+  // ───────────────────────────── Lecture ─────────────────────────────
+
+  async getTicket(id: string): Promise<TicketRow> {
+    const [t] = await this.db.select().from(tickets).where(eq(tickets.id, id));
+    if (!t) throw new NotFoundException('Ticket introuvable');
+    return t;
+  }
+
+  /** File d'une agence dans l'ordre de passage. */
+  async getQueue(agencyId: string, serviceId?: string): Promise<TicketRow[]> {
+    const rules = await this.rulesOf(this.db, agencyId);
+    const rows = await this.db
+      .select()
+      .from(tickets)
+      .where(
+        and(
+          eq(tickets.agencyId, agencyId),
+          inArray(tickets.status, ['WAITING', 'OFFERED', 'CALLED', 'SERVING', 'ON_HOLD']),
+          serviceId ? eq(tickets.serviceId, serviceId) : undefined,
+        ),
+      );
+    const active = rows.filter((t) => t.status !== 'WAITING');
+    return [...active, ...sortQueue(rows.filter((t) => t.status === 'WAITING'), new Date(), rules.priorityBonus)];
+  }
+
+  listSteps(ticketId: string) {
+    return this.db.select().from(ticketSteps).where(eq(ticketSteps.ticketId, ticketId)).orderBy(asc(ticketSteps.stepOrder));
+  }
+
+  listEvents(ticketId: string) {
+    return this.db.select().from(ticketEvents).where(eq(ticketEvents.ticketId, ticketId)).orderBy(asc(ticketEvents.id));
+  }
+
+  // ───────────────────────────── Interne ─────────────────────────────
+
+  /** Verrouille le ticket, applique `fn` dans une transaction, puis publie la mise à jour. */
+  private async mutate(ticketId: string, fn: (tx: Tx, t: TicketRow) => Promise<TicketRow>): Promise<TicketRow> {
+    const row = await this.db.transaction(async (tx) => {
+      const [t] = await tx.select().from(tickets).where(eq(tickets.id, ticketId)).for('update');
+      if (!t) throw new NotFoundException('Ticket introuvable');
+      return fn(tx, t);
+    });
+    this.events.emit([
+      { type: 'ticket.updated', agencyId: row.agencyId, ticket: row },
+      { type: 'queue.changed', agencyId: row.agencyId },
+    ]);
+    return row;
+  }
+
+  /** Applique une action de la machine à états, journalise et prépare la synchronisation cloud. */
+  private async transition(
+    tx: Tx,
+    t: TicketRow,
+    action: TicketAction,
+    patch: Partial<Record<keyof TicketRow, unknown>>,
+    meta: EventMeta,
+  ): Promise<TicketRow> {
+    let to;
+    try {
+      to = nextStatus(t.status, action);
+    } catch (e) {
+      if (e instanceof InvalidTransitionError) throw new ConflictException(e.message);
+      throw e;
+    }
+    const [row] = await tx
+      .update(tickets)
+      .set({ ...(patch as object), status: to, updatedAt: new Date() })
+      .where(and(eq(tickets.id, t.id), eq(tickets.status, t.status)))
+      .returning();
+    if (!row) throw new ConflictException('Le ticket a été modifié entre-temps, réessayez');
+    await this.record(tx, row, action, t.status, meta);
+    return row;
+  }
+
+  private async record(tx: Tx, t: TicketRow, type: string, fromStatus: TicketRow['status'] | null, meta: EventMeta) {
+    await tx.insert(ticketEvents).values({
+      id: newId(),
+      ticketId: t.id,
+      type,
+      fromStatus,
+      toStatus: t.status,
+      actorUserId: meta.actorUserId ?? null,
+      counterId: meta.counterId ?? null,
+      reasonId: meta.reasonId ?? null,
+      comment: meta.comment ?? null,
+      payload: meta.payload ?? null,
+    });
+    // Le téléphone ne quitte pas l'agence via la synchronisation.
+    const { phone: _phone, ...snapshot } = t;
+    await tx.insert(outbox).values({
+      id: newId(),
+      aggregateType: 'ticket',
+      aggregateId: t.id,
+      eventType: type,
+      payload: snapshot as unknown as Record<string, unknown>,
+    });
+  }
+
+  private async releaseOffer(tx: Tx, t: TicketRow, decline: boolean, reason: string): Promise<TicketRow> {
+    const agentId = t.offeredToUserId;
+    return this.transition(
+      tx,
+      t,
+      TicketAction.EXPIRE_OFFER,
+      {
+        offeredToUserId: null,
+        offerExpiresAt: null,
+        counterId: null,
+        ...(decline && agentId ? { declinedBy: sql`array_append(${tickets.declinedBy}, ${agentId}::uuid)` } : {}),
+      },
+      { counterId: t.counterId, payload: { agentId, reason } },
+    );
+  }
+
+  private async doTransfer(tx: Tx, t: TicketRow, actorId: string, targetServiceId: string, declinedBy: string[]) {
+    const [target] = await tx
+      .select()
+      .from(services)
+      .where(and(eq(services.id, targetServiceId), eq(services.agencyId, t.agencyId), eq(services.active, true)));
+    if (!target) throw new BadRequestException("Le service de destination n'existe pas dans cette agence");
+
+    const now = new Date();
+    const steps = await tx.select().from(ticketSteps).where(eq(ticketSteps.ticketId, t.id)).orderBy(asc(ticketSteps.stepOrder));
+    const current = steps.at(-1)!;
+    await tx.update(ticketSteps).set({ closedAt: now, outcome: 'TRANSFERRED' }).where(eq(ticketSteps.id, current.id));
+    await tx.insert(ticketSteps).values({
+      id: newId(),
+      ticketId: t.id,
+      serviceId: target.id,
+      stepOrder: current.stepOrder + 1,
+      enteredAt: now,
+    });
+
+    return this.transition(
+      tx,
+      t,
+      TicketAction.TRANSFER,
+      {
+        serviceId: target.id,
+        agentId: null,
+        counterId: null,
+        offeredToUserId: null,
+        offerExpiresAt: null,
+        callCount: 0,
+        calledAt: null,
+        servingAt: null,
+        declinedBy,
+      },
+      { actorUserId: actorId, counterId: t.counterId, payload: { fromServiceId: t.serviceId, toServiceId: target.id } },
+    );
+  }
+
+  private async doCancel(tx: Tx, t: TicketRow, actorId: string, comment: string) {
+    const now = new Date();
+    const row = await this.transition(
+      tx,
+      t,
+      TicketAction.CANCEL,
+      { closedAt: now, offeredToUserId: null, offerExpiresAt: null },
+      { actorUserId: actorId, counterId: t.counterId, comment },
+    );
+    await this.updateCurrentStep(tx, t.id, { closedAt: now, outcome: 'CANCELLED' });
+    return row;
+  }
+
+  private async updateCurrentStep(tx: Tx, ticketId: string, patch: Partial<typeof ticketSteps.$inferInsert>) {
+    await tx.execute(sql`
+      update ${ticketSteps} set ${sql.join(
+        Object.entries(patch).map(([k, v]) => sql`${sql.identifier(toSnake(k))} = ${v}`),
+        sql`, `,
+      )}
+      where id = (select id from ${ticketSteps} where ticket_id = ${ticketId} order by step_order desc limit 1)`);
+  }
+
+  private async rulesOf(tx: Tx, agencyId: string): Promise<SectorRules> {
+    const [r] = await tx
+      .select({ rules: organizations.rules })
+      .from(agencies)
+      .innerJoin(organizations, eq(organizations.id, agencies.organizationId))
+      .where(eq(agencies.id, agencyId));
+    if (!r) throw new NotFoundException('Agence introuvable');
+    return r.rules;
+  }
+
+  private assertOfferedTo(t: TicketRow, agentId: string) {
+    if (t.status !== 'OFFERED' || t.offeredToUserId !== agentId) {
+      throw new ForbiddenException("Ce ticket ne vous est pas proposé");
+    }
+  }
+
+  private assertAgentOwns(t: TicketRow, agentId: string) {
+    if (t.agentId !== agentId) throw new ForbiddenException("Ce ticket n'est pas traité à votre guichet");
+  }
+
+  private async emitCalled(t: TicketRow) {
+    const [info] = await this.db
+      .select({ counterLabel: counters.label, serviceName: services.name })
+      .from(tickets)
+      .innerJoin(services, eq(services.id, tickets.serviceId))
+      .leftJoin(counters, eq(counters.id, tickets.counterId))
+      .where(eq(tickets.id, t.id));
+    this.events.emit([
+      {
+        type: 'ticket.called',
+        agencyId: t.agencyId,
+        ticket: t,
+        counterLabel: info?.counterLabel ?? '',
+        serviceName: info?.serviceName.fr ?? '',
+      },
+    ]);
+  }
+}
+
+function toSnake(s: string): string {
+  return s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+}
