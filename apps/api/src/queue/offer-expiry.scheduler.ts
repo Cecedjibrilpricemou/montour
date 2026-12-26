@@ -1,4 +1,9 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { QueueService } from './queue.service.js';
 
@@ -8,7 +13,9 @@ import { QueueService } from './queue.service.js';
  * `expireOffers()` directement pour maîtriser l'horloge.
  */
 @Injectable()
-export class OfferExpiryScheduler implements OnApplicationBootstrap, OnApplicationShutdown {
+export class OfferExpiryScheduler
+  implements OnApplicationBootstrap, OnApplicationShutdown
+{
   private readonly logger = new Logger(OfferExpiryScheduler.name);
   private timer?: NodeJS.Timeout;
   private running = false;
@@ -32,9 +39,13 @@ export class OfferExpiryScheduler implements OnApplicationBootstrap, OnApplicati
     this.running = true;
     try {
       const n = await this.queue.expireOffers();
-      if (n) this.logger.log(`${n} proposition(s) sans réponse rendue(s) à la file`);
+      if (n)
+        this.logger.log(`${n} proposition(s) sans réponse rendue(s) à la file`);
     } catch (e) {
-      this.logger.error('Échec du traitement des propositions expirées', e as Error);
+      this.logger.error(
+        'Échec du traitement des propositions expirées',
+        e as Error,
+      );
     } finally {
       this.running = false;
     }

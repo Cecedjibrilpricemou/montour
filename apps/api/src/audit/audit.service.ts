@@ -20,7 +20,11 @@ export interface AuditEntry {
 export class AuditService {
   constructor(@InjectDb() private readonly db: Db) {}
 
-  async log(actor: AuthUser | null, entry: AuditEntry, tx: DbOrTx = this.db): Promise<void> {
+  async log(
+    actor: AuthUser | null,
+    entry: AuditEntry,
+    tx: DbOrTx = this.db,
+  ): Promise<void> {
     await tx.insert(auditLogs).values({
       id: newId(),
       organizationId: entry.organizationId,
@@ -38,7 +42,14 @@ export class AuditService {
     const q = this.db.select().from(auditLogs);
     const filtered = user.roles.includes('SUPER_ADMIN')
       ? q
-      : q.where(eq(auditLogs.organizationId, user.organizationId ?? '00000000-0000-0000-0000-000000000000'));
-    return filtered.orderBy(desc(auditLogs.id)).limit(Math.min(Math.max(limit, 1), 1000));
+      : q.where(
+          eq(
+            auditLogs.organizationId,
+            user.organizationId ?? '00000000-0000-0000-0000-000000000000',
+          ),
+        );
+    return filtered
+      .orderBy(desc(auditLogs.id))
+      .limit(Math.min(Math.max(limit, 1), 1000));
   }
 }

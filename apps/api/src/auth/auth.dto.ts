@@ -23,7 +23,9 @@ export class UserDto {
 }
 
 export class LoginResponseDto {
-  @ApiProperty({ description: 'Jeton à envoyer dans `Authorization: Bearer …`' })
+  @ApiProperty({
+    description: 'Jeton à envoyer dans `Authorization: Bearer …`',
+  })
   accessToken: string;
 
   @ApiProperty({ type: UserDto })

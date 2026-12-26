@@ -15,12 +15,19 @@ import { UsersService } from './users.service.js';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>('JWT_SECRET'),
-        signOptions: { expiresIn: config.get<string>('JWT_EXPIRES_IN', '12h') as never },
+        signOptions: {
+          expiresIn: config.get<string>('JWT_EXPIRES_IN', '12h') as never,
+        },
       }),
     }),
   ],
   controllers: [AuthController],
-  providers: [UsersService, AuthService, AccessService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [
+    UsersService,
+    AuthService,
+    AccessService,
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
   exports: [UsersService, AccessService, JwtModule],
 })
 export class AuthModule {}

@@ -10,14 +10,44 @@ import { OrgService } from '../org/org.service.js';
 
 const PASSWORD = process.env.SEED_PASSWORD ?? 'Demo#2026!';
 
-const DEMO: { sector: Sector; org: string; code: string; agency: string; domain: string; counters: number }[] = [
-  { sector: 'BANK', org: 'Banque Démo', code: 'KALOUM', agency: 'Agence de Kaloum', domain: 'banque.demo', counters: 5 },
-  { sector: 'HOSPITAL', org: 'Hôpital Démo', code: 'CENTRAL', agency: 'Hôpital central', domain: 'hopital.demo', counters: 6 },
-  { sector: 'CLINIC', org: 'Clinique Démo', code: 'RATOMA', agency: 'Clinique de Ratoma', domain: 'clinique.demo', counters: 4 },
+const DEMO: {
+  sector: Sector;
+  org: string;
+  code: string;
+  agency: string;
+  domain: string;
+  counters: number;
+}[] = [
+  {
+    sector: 'BANK',
+    org: 'Banque Démo',
+    code: 'KALOUM',
+    agency: 'Agence de Kaloum',
+    domain: 'banque.demo',
+    counters: 5,
+  },
+  {
+    sector: 'HOSPITAL',
+    org: 'Hôpital Démo',
+    code: 'CENTRAL',
+    agency: 'Hôpital central',
+    domain: 'hopital.demo',
+    counters: 6,
+  },
+  {
+    sector: 'CLINIC',
+    org: 'Clinique Démo',
+    code: 'RATOMA',
+    agency: 'Clinique de Ratoma',
+    domain: 'clinique.demo',
+    counters: 4,
+  },
 ];
 
 async function main() {
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(AppModule, {
+    logger: ['error', 'warn'],
+  });
   const users = app.get(UsersService);
   const org = app.get(OrgService);
 
@@ -64,7 +94,9 @@ async function main() {
     console.log(`${d.agency} (${d.sector}) : agence ${r.agency.id}`);
   }
   console.log(`\nComptes créés, mot de passe : ${PASSWORD}`);
-  console.log('superadmin@qms.demo, admin@…, chef@…, accueil@…, agent1@…, agent2@… (banque.demo, hopital.demo, clinique.demo)');
+  console.log(
+    'superadmin@qms.demo, admin@…, chef@…, accueil@…, agent1@…, agent2@… (banque.demo, hopital.demo, clinique.demo)',
+  );
   await app.close();
 }
 

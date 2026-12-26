@@ -5,13 +5,24 @@ import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
+import { DevicesModule } from './devices/devices.module.js';
 import { HealthController } from './health/health.controller.js';
 import { OrgModule } from './org/org.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }), DbModule, AuditModule, AuthModule, AdminModule, OrgModule, QueueModule, RealtimeModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    DbModule,
+    AuditModule,
+    AuthModule,
+    AdminModule,
+    OrgModule,
+    QueueModule,
+    DevicesModule,
+    RealtimeModule,
+  ],
   controllers: [HealthController],
 })
 export class AppModule {}

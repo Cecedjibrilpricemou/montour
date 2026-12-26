@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { agencies, counters, services, users } from '../db/schema.js';
@@ -11,11 +15,17 @@ export class AccessService {
 
   /** Contrôle l'accès à une agence et la renvoie. */
   async assertAgency(user: AuthUser, agencyId: string) {
-    const [agency] = await this.db.select().from(agencies).where(eq(agencies.id, agencyId));
+    const [agency] = await this.db
+      .select()
+      .from(agencies)
+      .where(eq(agencies.id, agencyId));
     if (!agency) throw new NotFoundException('Agence introuvable');
     if (user.roles.includes('SUPER_ADMIN')) return agency;
-    const allowed = user.agencyId ? user.agencyId === agencyId : user.organizationId === agency.organizationId;
-    if (!allowed) throw new ForbiddenException("Vous n'avez pas accès à cette agence");
+    const allowed = user.agencyId
+      ? user.agencyId === agencyId
+      : user.organizationId === agency.organizationId;
+    if (!allowed)
+      throw new ForbiddenException("Vous n'avez pas accès à cette agence");
     return agency;
   }
 
@@ -23,13 +33,18 @@ export class AccessService {
   assertOrganization(user: AuthUser, organizationId: string | null): void {
     if (user.roles.includes('SUPER_ADMIN')) return;
     if (!organizationId || user.organizationId !== organizationId) {
-      throw new ForbiddenException("Vous n'avez pas accès à cette organisation");
+      throw new ForbiddenException(
+        "Vous n'avez pas accès à cette organisation",
+      );
     }
   }
 
   /** Renvoie l'agence et l'organisation d'une agence, après contrôle d'accès en gestion. */
   async manageAgency(user: AuthUser, agencyId: string) {
-    const [agency] = await this.db.select().from(agencies).where(eq(agencies.id, agencyId));
+    const [agency] = await this.db
+      .select()
+      .from(agencies)
+      .where(eq(agencies.id, agencyId));
     if (!agency) throw new NotFoundException('Agence introuvable');
     this.assertOrganization(user, agency.organizationId);
     return agency;
@@ -58,11 +73,19 @@ export class AccessService {
   }
 
   async manageUser(user: AuthUser, userId: string) {
-    const [target] = await this.db.select().from(users).where(eq(users.id, userId));
+    const [target] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId));
     if (!target) throw new NotFoundException('Utilisateur introuvable');
     this.assertOrganization(user, target.organizationId);
-    if (target.roles.includes('SUPER_ADMIN') && !user.roles.includes('SUPER_ADMIN')) {
-      throw new ForbiddenException('Seul un super-administrateur peut modifier ce compte');
+    if (
+      target.roles.includes('SUPER_ADMIN') &&
+      !user.roles.includes('SUPER_ADMIN')
+    ) {
+      throw new ForbiddenException(
+        'Seul un super-administrateur peut modifier ce compte',
+      );
     }
     return target;
   }

@@ -1,5 +1,11 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { AccessService } from '../auth/access.service.js';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -23,7 +29,8 @@ export class SupervisionController {
   async list(
     @Param('agencyId', ParseUUIDPipe) agencyId: string,
     @CurrentUser() u: AuthUser,
-    @Query('serviceId', new ParseUUIDPipe({ optional: true })) serviceId?: string,
+    @Query('serviceId', new ParseUUIDPipe({ optional: true }))
+    serviceId?: string,
   ) {
     await this.access.assertAgency(u, agencyId);
     return this.queue.getQueue(agencyId, serviceId);
@@ -32,8 +39,14 @@ export class SupervisionController {
   @Get('tickets/:ticketId/events')
   @ApiOperation({ summary: 'Historique complet d’un ticket (audit)' })
   @Roles('SUPERVISOR', 'ADMIN', 'AUDITOR')
-  async events(@Param('ticketId', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
-    await this.access.assertAgency(u, (await this.queue.getTicket(id)).agencyId);
+  async events(
+    @Param('ticketId', ParseUUIDPipe) id: string,
+    @CurrentUser() u: AuthUser,
+  ) {
+    await this.access.assertAgency(
+      u,
+      (await this.queue.getTicket(id)).agencyId,
+    );
     return this.queue.listEvents(id);
   }
 }

@@ -1,8 +1,23 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
-import { Channel, Language, RejectOutcome, TicketPriority, TicketStatus } from '@qms/shared';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import {
+  Channel,
+  Language,
+  RejectOutcome,
+  TicketPriority,
+  TicketStatus,
+} from '@qms/shared';
 
-const values = <T extends Record<string, string>>(o: T) => Object.values(o) as T[keyof T][];
+const values = <T extends Record<string, string>>(o: T) =>
+  Object.values(o) as T[keyof T][];
 
 export class TakeTicketDto {
   @ApiProperty({ format: 'uuid', description: 'Service choisi à la borne' })
@@ -14,7 +29,11 @@ export class TakeTicketDto {
   @IsIn(values(TicketPriority))
   priority?: TicketPriority;
 
-  @ApiPropertyOptional({ enum: values(Language), default: 'fr', description: 'Langue choisie à la borne' })
+  @ApiPropertyOptional({
+    enum: values(Language),
+    default: 'fr',
+    description: 'Langue choisie à la borne',
+  })
   @IsOptional()
   @IsIn(values(Language))
   language?: Language;
@@ -24,7 +43,10 @@ export class TakeTicketDto {
   @IsIn(values(Channel))
   channel?: Channel;
 
-  @ApiPropertyOptional({ example: '+224620000000', description: 'Pour SMS ou réservation. Jamais affiché.' })
+  @ApiPropertyOptional({
+    example: '+224620000000',
+    description: 'Pour SMS ou réservation. Jamais affiché.',
+  })
   @IsOptional()
   @Matches(/^\+?[0-9 ]{8,16}$/)
   phone?: string;
@@ -36,8 +58,10 @@ export class TicketReceiptDto {
   @ApiProperty({ format: 'uuid' }) serviceId: string;
   @ApiProperty({ example: 'Caisse' }) serviceName: string;
   @ApiProperty({ enum: values(TicketPriority) }) priority: string;
-  @ApiProperty({ example: 3, description: 'Personnes devant' }) peopleAhead: number;
-  @ApiProperty({ example: 12, description: 'Attente estimée (minutes)' }) estimatedWaitMinutes: number;
+  @ApiProperty({ example: 3, description: 'Personnes devant' })
+  peopleAhead: number;
+  @ApiProperty({ example: 12, description: 'Attente estimée (minutes)' })
+  estimatedWaitMinutes: number;
   @ApiProperty() createdAt: Date;
 }
 
@@ -62,23 +86,36 @@ export class TicketDto {
 }
 
 export class RejectTicketDto {
-  @ApiProperty({ example: 'Pièce d’identité manquante', description: 'Obligatoire (slide 6)' })
+  @ApiProperty({
+    example: 'Pièce d’identité manquante',
+    description: 'Obligatoire (slide 6)',
+  })
   @IsString()
   @MinLength(2)
   @MaxLength(500)
   comment: string;
 
-  @ApiPropertyOptional({ format: 'uuid', description: 'Motif de rejet paramétré' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Motif de rejet paramétré',
+  })
   @IsOptional()
   @IsUUID()
   reasonId?: string;
 
-  @ApiPropertyOptional({ enum: values(RejectOutcome), default: 'REQUEUE', description: 'Retour en file, transfert ou annulation' })
+  @ApiPropertyOptional({
+    enum: values(RejectOutcome),
+    default: 'REQUEUE',
+    description: 'Retour en file, transfert ou annulation',
+  })
   @IsOptional()
   @IsIn(values(RejectOutcome))
   outcome?: RejectOutcome;
 
-  @ApiPropertyOptional({ format: 'uuid', description: 'Obligatoire si outcome = TRANSFER' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Obligatoire si outcome = TRANSFER',
+  })
   @IsOptional()
   @IsUUID()
   targetServiceId?: string;
@@ -109,7 +146,10 @@ export class OptionalCommentDto {
 export class KioskServiceDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ example: 'C' }) prefix: string;
-  @ApiProperty({ example: { fr: 'Caisse' }, description: 'Libellés par langue (fr, sus, emk, fuf)' })
+  @ApiProperty({
+    example: { fr: 'Caisse' },
+    description: 'Libellés par langue (fr, sus, emk, fuf)',
+  })
   name: Record<string, string>;
   @ApiProperty({ example: 'cash' }) icon: string;
   @ApiProperty({ example: '#1f6feb' }) color: string;
@@ -119,7 +159,8 @@ export class KioskConfigDto {
   @ApiProperty({ format: 'uuid' }) agencyId: string;
   @ApiProperty() agencyName: string;
   @ApiProperty({ type: [KioskServiceDto] }) services: KioskServiceDto[];
-  @ApiProperty({ enum: values(TicketPriority), isArray: true }) priorities: string[];
+  @ApiProperty({ enum: values(TicketPriority), isArray: true })
+  priorities: string[];
   @ApiProperty({ enum: values(Language), isArray: true }) languages: string[];
 }
 
@@ -132,7 +173,11 @@ export class CallDto {
 }
 
 export class DisplayDto {
-  @ApiProperty({ type: CallDto, nullable: true, description: 'Dernier appel, mis en évidence' })
+  @ApiProperty({
+    type: CallDto,
+    nullable: true,
+    description: 'Dernier appel, mis en évidence',
+  })
   current: CallDto | null;
   @ApiProperty({ type: [CallDto], description: '5 derniers appels (slide 6)' })
   recent: CallDto[];

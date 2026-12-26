@@ -1,5 +1,10 @@
 import { Body, Controller, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Roles } from '../auth/decorators.js';
 import { OrgService } from './org.service.js';
 import { ProvisionDto } from './org.dto.js';
@@ -14,7 +19,8 @@ export class OrgController {
   @Roles('SUPER_ADMIN')
   @ApiOperation({
     summary: 'Créer un client complet à partir d’un modèle de secteur',
-    description: 'Organisation, agence, services du modèle, guichets et motifs de rejet en une opération.',
+    description:
+      'Organisation, agence, services du modèle, guichets et motifs de rejet en une opération.',
   })
   @ApiCreatedResponse({ description: 'Client créé' })
   provision(@Body() dto: ProvisionDto) {

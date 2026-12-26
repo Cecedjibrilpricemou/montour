@@ -31,7 +31,8 @@ import type {
   TicketStatus,
 } from '@qms/shared';
 
-const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+const ts = (name: string) =>
+  timestamp(name, { withTimezone: true, mode: 'date' });
 const createdAt = () => ts('created_at').notNull().defaultNow();
 
 /** Client (une banque, un hôpital…). */
@@ -55,6 +56,8 @@ export const agencies = pgTable(
     code: text('code').notNull(),
     name: text('name').notNull(),
     timezone: text('timezone').notNull().default('Africa/Conakry'),
+    /** Borne et affichages réservés aux équipements enregistrés (jeton d'appairage). */
+    kioskLocked: boolean('kiosk_locked').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('agencies_org_code_uq').on(t.organizationId, t.code)],
@@ -165,7 +168,10 @@ export const tickets = pgTable(
     serviceId: uuid('service_id')
       .notNull()
       .references(() => services.id),
-    priority: text('priority').$type<TicketPriority>().notNull().default('NORMAL'),
+    priority: text('priority')
+      .$type<TicketPriority>()
+      .notNull()
+      .default('NORMAL'),
     status: text('status').$type<TicketStatus>().notNull().default('WAITING'),
     channel: text('channel').$type<Channel>().notNull().default('KIOSK'),
     language: text('language').$type<Language>().notNull().default('fr'),
@@ -178,7 +184,10 @@ export const tickets = pgTable(
     offeredToUserId: uuid('offered_to_user_id').references(() => users.id),
     offerExpiresAt: ts('offer_expires_at'),
     /** Agents ayant refusé ou ignoré ce ticket à l'étape en cours : on ne le leur repropose pas. */
-    declinedBy: uuid('declined_by').array().notNull().default(sql`'{}'::uuid[]`),
+    declinedBy: uuid('declined_by')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     createdAt: createdAt(),
     calledAt: ts('called_at'),
     servingAt: ts('serving_at'),
@@ -186,7 +195,12 @@ export const tickets = pgTable(
     updatedAt: ts('updated_at').notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('tickets_number_uq').on(t.agencyId, t.serviceDay, t.prefix, t.seq),
+    uniqueIndex('tickets_number_uq').on(
+      t.agencyId,
+      t.serviceDay,
+      t.prefix,
+      t.seq,
+    ),
     index('tickets_queue_idx').on(t.agencyId, t.status, t.serviceId),
   ],
 );
@@ -237,19 +251,26 @@ export const ticketEvents = pgTable(
 );
 
 /** Équipements de l'agence : borne, imprimante, écrans… (slide 12). */
-export const devices = pgTable('devices', {
-  id: uuid('id').primaryKey(),
-  agencyId: uuid('agency_id')
-    .notNull()
-    .references(() => agencies.id),
-  type: text('type').$type<DeviceType>().notNull(),
-  name: text('name').notNull(),
-  /** Empreinte du jeton d'appairage de l'équipement. */
-  tokenHash: text('token_hash').notNull(),
-  lastSeenAt: ts('last_seen_at'),
-  state: jsonb('state').$type<Record<string, unknown>>(),
-  createdAt: createdAt(),
-});
+export const devices = pgTable(
+  'devices',
+  {
+    id: uuid('id').primaryKey(),
+    agencyId: uuid('agency_id')
+      .notNull()
+      .references(() => agencies.id),
+    type: text('type').$type<DeviceType>().notNull(),
+    name: text('name').notNull(),
+    /** Empreinte du jeton d'appairage de l'équipement. */
+    tokenHash: text('token_hash').notNull(),
+    lastSeenAt: ts('last_seen_at'),
+    state: jsonb('state').$type<Record<string, unknown>>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('devices_token_hash_uq').on(t.tokenHash),
+    index('devices_agency_idx').on(t.agencyId),
+  ],
+);
 
 /** Journal d'audit des actions d'administration (slide 14). */
 export const auditLogs = pgTable(

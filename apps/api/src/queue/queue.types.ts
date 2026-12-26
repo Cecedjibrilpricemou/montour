@@ -1,4 +1,9 @@
-import type { Channel, Language, RejectOutcome, TicketPriority } from '@qms/shared';
+import type {
+  Channel,
+  Language,
+  RejectOutcome,
+  TicketPriority,
+} from '@qms/shared';
 import type { tickets, ticketSteps, ticketEvents } from '../db/schema.js';
 
 export type TicketRow = typeof tickets.$inferSelect;

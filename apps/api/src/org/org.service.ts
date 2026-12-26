@@ -2,7 +2,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { SECTOR_TEMPLATES, type Sector } from '@qms/shared';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
-import { agencies, counterServices, counters, organizations, rejectReasons, services } from '../db/schema.js';
+import {
+  agencies,
+  counterServices,
+  counters,
+  organizations,
+  rejectReasons,
+  services,
+} from '../db/schema.js';
 
 export interface ProvisionInput {
   organizationName: string;
@@ -31,17 +38,30 @@ export class OrgService {
    */
   async provisionFromTemplate(input: ProvisionInput) {
     const template = SECTOR_TEMPLATES[input.sector];
-    if (!template) throw new BadRequestException(`Aucun modèle pour le secteur ${input.sector}`);
+    if (!template)
+      throw new BadRequestException(
+        `Aucun modèle pour le secteur ${input.sector}`,
+      );
 
     return this.db.transaction(async (tx) => {
       const [organization] = await tx
         .insert(organizations)
-        .values({ id: newId(), name: input.organizationName, sector: input.sector, rules: structuredClone(template.rules) })
+        .values({
+          id: newId(),
+          name: input.organizationName,
+          sector: input.sector,
+          rules: structuredClone(template.rules),
+        })
         .returning();
 
       const [agency] = await tx
         .insert(agencies)
-        .values({ id: newId(), organizationId: organization.id, code: input.agencyCode, name: input.agencyName })
+        .values({
+          id: newId(),
+          organizationId: organization.id,
+          code: input.agencyCode,
+          name: input.agencyName,
+        })
         .returning();
 
       const createdServices = await tx
@@ -75,12 +95,25 @@ export class OrgService {
       if (createdCounters.length && createdServices.length) {
         await tx
           .insert(counterServices)
-          .values(createdCounters.flatMap((c) => createdServices.map((s) => ({ counterId: c.id, serviceId: s.id }))));
+          .values(
+            createdCounters.flatMap((c) =>
+              createdServices.map((s) => ({
+                counterId: c.id,
+                serviceId: s.id,
+              })),
+            ),
+          );
       }
 
       const reasons = await tx
         .insert(rejectReasons)
-        .values(DEFAULT_REJECT_REASONS.map((label) => ({ id: newId(), organizationId: organization.id, label })))
+        .values(
+          DEFAULT_REJECT_REASONS.map((label) => ({
+            id: newId(),
+            organizationId: organization.id,
+            label,
+          })),
+        )
         .returning();
 
       return {

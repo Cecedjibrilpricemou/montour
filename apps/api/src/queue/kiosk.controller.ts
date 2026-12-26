@@ -1,32 +1,74 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { ApiBadRequestResponse, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiHeader,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Public } from '../auth/decorators.js';
+import {
+  DEVICE_TOKEN_HEADER,
+  KioskAccessGuard,
+} from '../devices/kiosk-access.guard.js';
 import { QueueService } from './queue.service.js';
-import { DisplayDto, KioskConfigDto, TakeTicketDto, TicketReceiptDto } from './queue.dto.js';
+import {
+  DisplayDto,
+  KioskConfigDto,
+  TakeTicketDto,
+  TicketReceiptDto,
+} from './queue.dto.js';
 
 /**
- * Borne et affichages. Accessibles sans compte sur le réseau local de l'agence.
- * L'appairage des équipements par jeton (livrable 1.8) restreindra ces routes aux équipements enregistrés.
+ * Borne et affichages, sans compte utilisateur.
+ * Si l'agence est « borne verrouillée », seuls les équipements enregistrés (jeton) y accèdent.
  */
 @ApiTags('Borne et affichages')
 @Public()
+@UseGuards(KioskAccessGuard)
+@ApiHeader({
+  name: DEVICE_TOKEN_HEADER,
+  required: false,
+  description: "Jeton d'appairage ; obligatoire si l'agence est verrouillée",
+})
 @Controller('agencies/:agencyId')
 export class KioskController {
   constructor(private readonly queue: QueueService) {}
 
   @Get('kiosk')
-  @ApiOperation({ summary: 'Configuration de la borne : services, priorités, langues' })
+  @ApiOperation({
+    summary: 'Configuration de la borne : services, priorités, langues',
+  })
   @ApiOkResponse({ type: KioskConfigDto })
   kiosk(@Param('agencyId', ParseUUIDPipe) agencyId: string) {
     return this.queue.kioskConfig(agencyId);
   }
 
   @Post('tickets')
-  @ApiOperation({ summary: 'Prendre un ticket (borne, accueil)', description: 'Renvoie le contenu du ticket imprimé.' })
+  @ApiOperation({
+    summary: 'Prendre un ticket (borne, accueil)',
+    description: 'Renvoie le contenu du ticket imprimé.',
+  })
   @ApiCreatedResponse({ type: TicketReceiptDto })
-  @ApiBadRequestResponse({ description: 'Service inconnu ou données invalides' })
-  async take(@Param('agencyId', ParseUUIDPipe) agencyId: string, @Body() dto: TakeTicketDto) {
-    return this.queue.toReceipt(await this.queue.takeTicket({ agencyId, ...dto }));
+  @ApiBadRequestResponse({
+    description: 'Service inconnu ou données invalides',
+  })
+  async take(
+    @Param('agencyId', ParseUUIDPipe) agencyId: string,
+    @Body() dto: TakeTicketDto,
+  ) {
+    return this.queue.toReceipt(
+      await this.queue.takeTicket({ agencyId, ...dto }),
+    );
   }
 
   @Get('display')

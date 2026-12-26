@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Role } from '@qms/shared';
@@ -18,11 +24,13 @@ export class AuthGuard implements CanActivate {
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const targets = [ctx.getHandler(), ctx.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets))
+      return true;
 
     const req = ctx.switchToHttp().getRequest();
     const [scheme, token] = String(req.headers.authorization ?? '').split(' ');
-    if (scheme !== 'Bearer' || !token) throw new UnauthorizedException('Connexion requise');
+    if (scheme !== 'Bearer' || !token)
+      throw new UnauthorizedException('Connexion requise');
 
     let user: AuthUser;
     try {
@@ -32,9 +40,18 @@ export class AuthGuard implements CanActivate {
     }
     req.user = user;
 
-    const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets);
-    if (roles?.length && !user.roles.includes('SUPER_ADMIN') && !roles.some((r) => user.roles.includes(r))) {
-      throw new ForbiddenException("Vous n'avez pas les droits pour cette action");
+    const roles = this.reflector.getAllAndOverride<Role[] | undefined>(
+      ROLES,
+      targets,
+    );
+    if (
+      roles?.length &&
+      !user.roles.includes('SUPER_ADMIN') &&
+      !roles.some((r) => user.roles.includes(r))
+    ) {
+      throw new ForbiddenException(
+        "Vous n'avez pas les droits pour cette action",
+      );
     }
     return true;
   }

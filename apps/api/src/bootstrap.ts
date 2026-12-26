@@ -5,7 +5,13 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 export function configureApp(app: INestApplication): INestApplication {
   app.setGlobalPrefix('api');
   app.enableCors();
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      transform: true,
+      forbidNonWhitelisted: true,
+    }),
+  );
   app.enableShutdownHooks();
 
   const config = new DocumentBuilder()
@@ -23,9 +29,14 @@ export function configureApp(app: INestApplication): INestApplication {
     .setVersion('0.1.0')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config), {
-    jsonDocumentUrl: 'api/docs-json',
-    customSiteTitle: 'QMS — Documentation API',
-  });
+  SwaggerModule.setup(
+    'api/docs',
+    app,
+    SwaggerModule.createDocument(app, config),
+    {
+      jsonDocumentUrl: 'api/docs-json',
+      customSiteTitle: 'QMS — Documentation API',
+    },
+  );
   return app;
 }

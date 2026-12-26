@@ -1,5 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsInt, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 import { Sector } from '@qms/shared';
 
 export class ProvisionDto {
@@ -9,7 +17,10 @@ export class ProvisionDto {
   @MaxLength(120)
   organizationName: string;
 
-  @ApiProperty({ enum: ['BANK', 'HOSPITAL', 'CLINIC'], description: 'Secteur : détermine le modèle de services et de règles' })
+  @ApiProperty({
+    enum: ['BANK', 'HOSPITAL', 'CLINIC'],
+    description: 'Secteur : détermine le modèle de services et de règles',
+  })
   @IsIn(Object.values(Sector))
   sector: Sector;
 
@@ -25,7 +36,12 @@ export class ProvisionDto {
   @MaxLength(120)
   agencyName: string;
 
-  @ApiProperty({ example: 5, minimum: 1, maximum: 50, description: 'Jusqu’à 50 guichets par agence (slide 14)' })
+  @ApiProperty({
+    example: 5,
+    minimum: 1,
+    maximum: 50,
+    description: 'Jusqu’à 50 guichets par agence (slide 14)',
+  })
   @IsInt()
   @Min(1)
   @Max(50)

@@ -6,7 +6,8 @@ import type { AuthUser } from './auth.types.js';
 
 /** Empreinte factice : le temps de réponse est le même que le compte existe ou non. */
 let dummyHash: Promise<string> | undefined;
-const getDummyHash = () => (dummyHash ??= argon2.hash('compte-inexistant', { type: argon2.argon2id }));
+const getDummyHash = () =>
+  (dummyHash ??= argon2.hash('compte-inexistant', { type: argon2.argon2id }));
 
 @Injectable()
 export class AuthService {
@@ -20,7 +21,8 @@ export class AuthService {
     const ok = user
       ? user.active && (await argon2.verify(user.passwordHash, password))
       : await argon2.verify(await getDummyHash(), password).then(() => false);
-    if (!user || !ok) throw new UnauthorizedException('E-mail ou mot de passe incorrect');
+    if (!user || !ok)
+      throw new UnauthorizedException('E-mail ou mot de passe incorrect');
 
     const payload: AuthUser = {
       sub: user.id,
@@ -28,6 +30,9 @@ export class AuthService {
       organizationId: user.organizationId,
       agencyId: user.agencyId,
     };
-    return { accessToken: await this.jwt.signAsync(payload), user: toPublicUser(user) };
+    return {
+      accessToken: await this.jwt.signAsync(payload),
+      user: toPublicUser(user),
+    };
   }
 }

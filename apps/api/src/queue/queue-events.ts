@@ -8,9 +8,26 @@ import type { TicketRow } from './queue.types.js';
  */
 export type QueueEvent =
   | { type: 'ticket.updated'; agencyId: string; ticket: TicketRow }
-  | { type: 'ticket.offered'; agencyId: string; ticket: TicketRow; agentId: string }
-  | { type: 'ticket.called'; agencyId: string; ticket: TicketRow; counterLabel: string; serviceName: string }
-  | { type: 'queue.changed'; agencyId: string };
+  | {
+      type: 'ticket.offered';
+      agencyId: string;
+      ticket: TicketRow;
+      agentId: string;
+    }
+  | {
+      type: 'ticket.called';
+      agencyId: string;
+      ticket: TicketRow;
+      counterLabel: string;
+      serviceName: string;
+    }
+  | { type: 'queue.changed'; agencyId: string }
+  | {
+      type: 'device.alert';
+      agencyId: string;
+      device: { id: string; name: string; type: string };
+      problems: string[];
+    };
 
 @Injectable()
 export class QueueEvents {

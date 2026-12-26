@@ -1,11 +1,31 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { AccessService } from '../auth/access.service.js';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { CounterService } from './counter.service.js';
 import { QueueService } from './queue.service.js';
-import { CommentDto, CounterDto, OptionalCommentDto, RejectTicketDto, TicketDto, TransferTicketDto } from './queue.dto.js';
+import {
+  CommentDto,
+  CounterDto,
+  OptionalCommentDto,
+  RejectTicketDto,
+  TicketDto,
+  TransferTicketDto,
+} from './queue.dto.js';
 
 const uuid = new ParseUUIDPipe();
 
@@ -23,28 +43,41 @@ export class AgentController {
   // ── Guichet ──
 
   @Post('counters/:counterId/open')
-  @ApiOperation({ summary: 'Ouvrir son guichet : les tickets commencent à arriver' })
+  @ApiOperation({
+    summary: 'Ouvrir son guichet : les tickets commencent à arriver',
+  })
   @ApiCreatedResponse({ type: CounterDto })
-  open(@Param('counterId', uuid) counterId: string, @CurrentUser() u: AuthUser) {
+  open(
+    @Param('counterId', uuid) counterId: string,
+    @CurrentUser() u: AuthUser,
+  ) {
     return this.counters.open(counterId, u.sub);
   }
 
   @Post('counters/:counterId/pause')
   @ApiOperation({ summary: 'Mettre son guichet en pause' })
   @ApiCreatedResponse({ type: CounterDto })
-  pause(@Param('counterId', uuid) counterId: string, @CurrentUser() u: AuthUser) {
+  pause(
+    @Param('counterId', uuid) counterId: string,
+    @CurrentUser() u: AuthUser,
+  ) {
     return this.counters.pause(counterId, u.sub);
   }
 
   @Post('counters/:counterId/close')
   @ApiOperation({ summary: 'Fermer son guichet' })
   @ApiCreatedResponse({ type: CounterDto })
-  close(@Param('counterId', uuid) counterId: string, @CurrentUser() u: AuthUser) {
+  close(
+    @Param('counterId', uuid) counterId: string,
+    @CurrentUser() u: AuthUser,
+  ) {
     return this.counters.close(counterId, u.sub);
   }
 
   @Get('agent/current')
-  @ApiOperation({ summary: 'Ticket proposé à l’agent ou en cours à son guichet' })
+  @ApiOperation({
+    summary: 'Ticket proposé à l’agent ou en cours à son guichet',
+  })
   @ApiOkResponse({ type: TicketDto })
   current(@CurrentUser() u: AuthUser) {
     return this.queue.currentForAgent(u.sub);
@@ -53,16 +86,25 @@ export class AgentController {
   // ── Décision et service ──
 
   @Post('tickets/:ticketId/accept')
-  @ApiOperation({ summary: 'Accepter le ticket proposé : appel au grand écran' })
+  @ApiOperation({
+    summary: 'Accepter le ticket proposé : appel au grand écran',
+  })
   @ApiCreatedResponse({ type: TicketDto })
   accept(@Param('ticketId', uuid) id: string, @CurrentUser() u: AuthUser) {
     return this.queue.accept(id, u.sub);
   }
 
   @Post('tickets/:ticketId/reject')
-  @ApiOperation({ summary: 'Rejeter avec motif et commentaire : retour en file, transfert ou annulation' })
+  @ApiOperation({
+    summary:
+      'Rejeter avec motif et commentaire : retour en file, transfert ou annulation',
+  })
   @ApiCreatedResponse({ type: TicketDto })
-  reject(@Param('ticketId', uuid) id: string, @Body() dto: RejectTicketDto, @CurrentUser() u: AuthUser) {
+  reject(
+    @Param('ticketId', uuid) id: string,
+    @Body() dto: RejectTicketDto,
+    @CurrentUser() u: AuthUser,
+  ) {
     return this.queue.reject(id, u.sub, dto);
   }
 
@@ -98,8 +140,15 @@ export class AgentController {
   @ApiOperation({ summary: 'Transférer vers un autre service (même ticket)' })
   @ApiCreatedResponse({ type: TicketDto })
   @Roles('AGENT', 'RECEPTION', 'SUPERVISOR')
-  async transfer(@Param('ticketId', uuid) id: string, @Body() dto: TransferTicketDto, @CurrentUser() u: AuthUser) {
-    await this.access.assertAgency(u, (await this.queue.getTicket(id)).agencyId);
+  async transfer(
+    @Param('ticketId', uuid) id: string,
+    @Body() dto: TransferTicketDto,
+    @CurrentUser() u: AuthUser,
+  ) {
+    await this.access.assertAgency(
+      u,
+      (await this.queue.getTicket(id)).agencyId,
+    );
     return this.queue.transfer(id, u.sub, dto.targetServiceId);
   }
 
@@ -107,8 +156,15 @@ export class AgentController {
   @ApiOperation({ summary: 'Mettre le ticket en attente' })
   @ApiCreatedResponse({ type: TicketDto })
   @Roles('AGENT', 'RECEPTION', 'SUPERVISOR')
-  async hold(@Param('ticketId', uuid) id: string, @Body() dto: OptionalCommentDto, @CurrentUser() u: AuthUser) {
-    await this.access.assertAgency(u, (await this.queue.getTicket(id)).agencyId);
+  async hold(
+    @Param('ticketId', uuid) id: string,
+    @Body() dto: OptionalCommentDto,
+    @CurrentUser() u: AuthUser,
+  ) {
+    await this.access.assertAgency(
+      u,
+      (await this.queue.getTicket(id)).agencyId,
+    );
     return this.queue.hold(id, u.sub, dto.comment);
   }
 
@@ -116,8 +172,14 @@ export class AgentController {
   @ApiOperation({ summary: 'Remettre en file un ticket en attente' })
   @ApiCreatedResponse({ type: TicketDto })
   @Roles('AGENT', 'RECEPTION', 'SUPERVISOR')
-  async requeue(@Param('ticketId', uuid) id: string, @CurrentUser() u: AuthUser) {
-    await this.access.assertAgency(u, (await this.queue.getTicket(id)).agencyId);
+  async requeue(
+    @Param('ticketId', uuid) id: string,
+    @CurrentUser() u: AuthUser,
+  ) {
+    await this.access.assertAgency(
+      u,
+      (await this.queue.getTicket(id)).agencyId,
+    );
     return this.queue.requeue(id, u.sub);
   }
 
@@ -125,8 +187,15 @@ export class AgentController {
   @ApiOperation({ summary: 'Annuler un ticket (commentaire obligatoire)' })
   @ApiCreatedResponse({ type: TicketDto })
   @Roles('AGENT', 'RECEPTION', 'SUPERVISOR')
-  async cancel(@Param('ticketId', uuid) id: string, @Body() dto: CommentDto, @CurrentUser() u: AuthUser) {
-    await this.access.assertAgency(u, (await this.queue.getTicket(id)).agencyId);
+  async cancel(
+    @Param('ticketId', uuid) id: string,
+    @Body() dto: CommentDto,
+    @CurrentUser() u: AuthUser,
+  ) {
+    await this.access.assertAgency(
+      u,
+      (await this.queue.getTicket(id)).agencyId,
+    );
     return this.queue.cancel(id, u.sub, dto.comment);
   }
 }

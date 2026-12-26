@@ -16,7 +16,8 @@ cliquer sur **Authorize** et coller le jeton.
 |--------|---------------|------------------|
 | Santé | Supervision, script de redémarrage | Aucune |
 | Authentification | Personnel | — |
-| Borne et affichages | Borne, grand écran, écrans de guichet | Aucune (réseau local). Appairage des équipements prévu au livrable 1.8 |
+| Borne et affichages | Borne, grand écran, écrans de guichet | Aucune si l'agence n'est pas verrouillée ; sinon en-tête `X-Device-Token` |
+| Équipements | Administrateur (appairage), équipements (signes de vie) | Jeton utilisateur / `X-Device-Token` |
 | Poste agent | Agents (et accueil / chef pour transfert, attente, annulation) | Jeton, rôle `AGENT` |
 | Supervision | Chef d'agence, accueil, administrateur, audit | Jeton + accès à l'agence |
 | Administration | Éditeur du logiciel | Jeton, rôle `SUPER_ADMIN` |
@@ -42,7 +43,9 @@ autre agent. Au-delà de 3 appels : `no-show` ou `hold`.
 ```js
 // Poste agent : jeton de connexion
 io('http://serveur:3004', { auth: { token } });
-// Grand écran ou écran de guichet : identifiant de l'agence, sans compte
+// Grand écran ou écran de guichet : jeton d'appairage de l'équipement
+io('http://serveur:3004', { auth: { deviceToken } });
+// (ou identifiant de l'agence seul, si l'agence n'est pas verrouillée)
 io('http://serveur:3004', { auth: { agencyId } });
 ```
 
@@ -52,8 +55,25 @@ io('http://serveur:3004', { auth: { agencyId } });
 | `ticket.called` | Écrans de l'agence, personnel | `ticketId, number, counterLabel, serviceName, callCount, calledAt` |
 | `ticket.updated` | Personnel de l'agence | Ticket (sans téléphone) |
 | `queue.changed` | Personnel et écrans | `{ agencyId }` : recharger la file |
+| `device.alert` | Personnel de l'agence | `{ device: { id, name, type }, problems: ["PAPER_OUT", …] }` |
 
 À la reconnexion, un client recharge l'état complet par HTTP (`/display`, `/agent/current`, `/queue`).
+
+## Équipements (slide 12)
+
+1. L'administrateur enregistre l'équipement : `POST /api/agencies/{agencyId}/devices`
+   `{ type: "KIOSK", name: "Borne entrée" }`. La réponse contient le **jeton d'appairage**,
+   affiché une seule fois, à saisir dans l'équipement. Seule son empreinte SHA-256 est stockée.
+2. L'équipement envoie un signe de vie toutes les 15 s : `POST /api/devices/heartbeat`, en-tête
+   `X-Device-Token`, corps `{ state: { printer: { paper: "OK" | "LOW" | "OUT", jam, coverOpen, online }, appVersion } }`.
+3. Sans signe de vie depuis 60 s, l'équipement apparaît **hors ligne** dans `GET /api/agencies/{agencyId}/devices`.
+4. Un nouveau problème (papier bas ou absent, bourrage, capot ouvert, imprimante hors ligne)
+   envoie aussitôt l'événement Socket.IO `device.alert` au personnel de l'agence, une seule fois
+   tant que le problème dure.
+5. **Borne verrouillée** : `PATCH /api/agencies/{agencyId}` `{ kioskLocked: true }`. La borne et
+   les affichages exigent alors le jeton d'un équipement de cette agence (HTTP et Socket.IO
+   `auth: { deviceToken }`). À activer en production une fois les équipements appairés.
+6. Retirer un équipement (`DELETE /api/devices/{deviceId}`) invalide son jeton.
 
 ## Erreurs
 

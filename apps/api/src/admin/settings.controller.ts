@@ -1,5 +1,22 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiProperty,
+  ApiTags,
+} from '@nestjs/swagger';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { AccessService } from '../auth/access.service.js';
 import { CurrentUser, Roles } from '../auth/decorators.js';
@@ -7,8 +24,19 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
-import { counterServices, counters, rejectReasons, services } from '../db/schema.js';
-import { CounterServicesDto, CreateRejectReasonDto, UpdateServiceDto } from './admin.dto.js';
+import {
+  agencies,
+  counterServices,
+  counters,
+  rejectReasons,
+  services,
+} from '../db/schema.js';
+import {
+  CounterServicesDto,
+  CreateRejectReasonDto,
+  UpdateAgencyDto,
+  UpdateServiceDto,
+} from './admin.dto.js';
 import { CounterDto } from '../queue/queue.dto.js';
 
 class RejectReasonDto {
@@ -37,12 +65,20 @@ export class SettingsController {
   @Roles('AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN')
   @ApiOperation({ summary: 'Motifs de rejet proposés à l’agent' })
   @ApiOkResponse({ type: [RejectReasonDto] })
-  async reasons(@Param('agencyId', ParseUUIDPipe) agencyId: string, @CurrentUser() u: AuthUser) {
+  async reasons(
+    @Param('agencyId', ParseUUIDPipe) agencyId: string,
+    @CurrentUser() u: AuthUser,
+  ) {
     const agency = await this.access.assertAgency(u, agencyId);
     return this.db
       .select({ id: rejectReasons.id, label: rejectReasons.label })
       .from(rejectReasons)
-      .where(and(eq(rejectReasons.organizationId, agency.organizationId), eq(rejectReasons.active, true)))
+      .where(
+        and(
+          eq(rejectReasons.organizationId, agency.organizationId),
+          eq(rejectReasons.active, true),
+        ),
+      )
       .orderBy(asc(rejectReasons.label));
   }
 
@@ -50,21 +86,71 @@ export class SettingsController {
   @Roles('AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR')
   @ApiOperation({ summary: 'Guichets de l’agence et services traités' })
   @ApiOkResponse({ type: [CounterWithServicesDto] })
-  async counters(@Param('agencyId', ParseUUIDPipe) agencyId: string, @CurrentUser() u: AuthUser) {
+  async counters(
+    @Param('agencyId', ParseUUIDPipe) agencyId: string,
+    @CurrentUser() u: AuthUser,
+  ) {
     await this.access.assertAgency(u, agencyId);
-    const list = await this.db.select().from(counters).where(eq(counters.agencyId, agencyId)).orderBy(asc(counters.label));
+    const list = await this.db
+      .select()
+      .from(counters)
+      .where(eq(counters.agencyId, agencyId))
+      .orderBy(asc(counters.label));
     const links = list.length
-      ? await this.db.select().from(counterServices).where(inArray(counterServices.counterId, list.map((c) => c.id)))
+      ? await this.db
+          .select()
+          .from(counterServices)
+          .where(
+            inArray(
+              counterServices.counterId,
+              list.map((c) => c.id),
+            ),
+          )
       : [];
-    return list.map((c) => ({ ...c, serviceIds: links.filter((l) => l.counterId === c.id).map((l) => l.serviceId) }));
+    return list.map((c) => ({
+      ...c,
+      serviceIds: links
+        .filter((l) => l.counterId === c.id)
+        .map((l) => l.serviceId),
+    }));
   }
 
   // ── Gestion par l'administrateur ──
 
+  @Patch('agencies/:agencyId')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Modifier une agence (nom, borne verrouillée)' })
+  async updateAgency(
+    @Param('agencyId', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateAgencyDto,
+    @CurrentUser() u: AuthUser,
+  ) {
+    const agency = await this.access.manageAgency(u, id);
+    const [row] = await this.db
+      .update(agencies)
+      .set(dto)
+      .where(eq(agencies.id, id))
+      .returning();
+    await this.audit.log(u, {
+      organizationId: agency.organizationId,
+      action: 'agency.update',
+      entity: 'agency',
+      entityId: id,
+      data: { ...dto },
+    });
+    return row;
+  }
+
   @Patch('services/:serviceId')
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Modifier un service (libellés, durée, quota, activation)' })
-  async updateService(@Param('serviceId', ParseUUIDPipe) id: string, @Body() dto: UpdateServiceDto, @CurrentUser() u: AuthUser) {
+  @ApiOperation({
+    summary: 'Modifier un service (libellés, durée, quota, activation)',
+  })
+  async updateService(
+    @Param('serviceId', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateServiceDto,
+    @CurrentUser() u: AuthUser,
+  ) {
     const { organizationId } = await this.access.manageService(u, id);
     if (dto.name && !(typeof dto.name.fr === 'string' && dto.name.fr.trim())) {
       throw new BadRequestException('Le libellé français est obligatoire');
@@ -74,7 +160,13 @@ export class SettingsController {
       .set({ ...dto, name: dto.name as { fr: string } | undefined })
       .where(eq(services.id, id))
       .returning();
-    await this.audit.log(u, { organizationId, action: 'service.update', entity: 'service', entityId: id, data: { ...dto } });
+    await this.audit.log(u, {
+      organizationId,
+      action: 'service.update',
+      entity: 'service',
+      entityId: id,
+      data: { ...dto },
+    });
     return row;
   }
 
@@ -82,19 +174,46 @@ export class SettingsController {
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Définir les services traités par un guichet' })
   @ApiOkResponse({ type: CounterWithServicesDto })
-  async setCounterServices(@Param('counterId', ParseUUIDPipe) id: string, @Body() dto: CounterServicesDto, @CurrentUser() u: AuthUser) {
+  async setCounterServices(
+    @Param('counterId', ParseUUIDPipe) id: string,
+    @Body() dto: CounterServicesDto,
+    @CurrentUser() u: AuthUser,
+  ) {
     const { counter, organizationId } = await this.access.manageCounter(u, id);
     if (dto.serviceIds.length) {
       const valid = await this.db
         .select({ id: services.id })
         .from(services)
-        .where(and(inArray(services.id, dto.serviceIds), eq(services.agencyId, counter.agencyId)));
-      if (valid.length !== dto.serviceIds.length) throw new BadRequestException('Un des services n’appartient pas à cette agence');
+        .where(
+          and(
+            inArray(services.id, dto.serviceIds),
+            eq(services.agencyId, counter.agencyId),
+          ),
+        );
+      if (valid.length !== dto.serviceIds.length)
+        throw new BadRequestException(
+          'Un des services n’appartient pas à cette agence',
+        );
     }
     await this.db.transaction(async (tx) => {
       await tx.delete(counterServices).where(eq(counterServices.counterId, id));
-      if (dto.serviceIds.length) await tx.insert(counterServices).values(dto.serviceIds.map((serviceId) => ({ counterId: id, serviceId })));
-      await this.audit.log(u, { organizationId, action: 'counter.services', entity: 'counter', entityId: id, data: { ...dto } }, tx);
+      if (dto.serviceIds.length)
+        await tx
+          .insert(counterServices)
+          .values(
+            dto.serviceIds.map((serviceId) => ({ counterId: id, serviceId })),
+          );
+      await this.audit.log(
+        u,
+        {
+          organizationId,
+          action: 'counter.services',
+          entity: 'counter',
+          entityId: id,
+          data: { ...dto },
+        },
+        tx,
+      );
     });
     return { ...counter, serviceIds: dto.serviceIds };
   }
@@ -103,10 +222,23 @@ export class SettingsController {
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Ajouter un motif de rejet' })
   @ApiCreatedResponse({ type: RejectReasonDto })
-  async addReason(@Param('organizationId', ParseUUIDPipe) orgId: string, @Body() dto: CreateRejectReasonDto, @CurrentUser() u: AuthUser) {
+  async addReason(
+    @Param('organizationId', ParseUUIDPipe) orgId: string,
+    @Body() dto: CreateRejectReasonDto,
+    @CurrentUser() u: AuthUser,
+  ) {
     this.access.assertOrganization(u, orgId);
-    const [row] = await this.db.insert(rejectReasons).values({ id: newId(), organizationId: orgId, label: dto.label.trim() }).returning();
-    await this.audit.log(u, { organizationId: orgId, action: 'reject-reason.create', entity: 'reject-reason', entityId: row.id, data: { label: row.label } });
+    const [row] = await this.db
+      .insert(rejectReasons)
+      .values({ id: newId(), organizationId: orgId, label: dto.label.trim() })
+      .returning();
+    await this.audit.log(u, {
+      organizationId: orgId,
+      action: 'reject-reason.create',
+      entity: 'reject-reason',
+      entityId: row.id,
+      data: { label: row.label },
+    });
     return { id: row.id, label: row.label };
   }
 }

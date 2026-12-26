@@ -1,6 +1,11 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiProperty,
+  ApiTags,
+} from '@nestjs/swagger';
 import { sql } from 'drizzle-orm';
 import { Public } from '../auth/decorators.js';
 import { InjectDb, type Db } from '../db/db.module.js';
@@ -22,14 +27,24 @@ export class HealthController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'État du serveur (supervision, onduleur, redémarrage)' })
+  @ApiOperation({
+    summary: 'État du serveur (supervision, onduleur, redémarrage)',
+  })
   @ApiOkResponse({ type: HealthDto })
   async check() {
     try {
       await this.db.execute(sql`select 1`);
     } catch {
-      throw new ServiceUnavailableException({ status: 'error', database: 'down' });
+      throw new ServiceUnavailableException({
+        status: 'error',
+        database: 'down',
+      });
     }
-    return { status: 'ok', database: 'up', mode: this.config.get('APP_MODE'), time: new Date() };
+    return {
+      status: 'ok',
+      database: 'up',
+      mode: this.config.get('APP_MODE'),
+      time: new Date(),
+    };
   }
 }

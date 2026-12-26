@@ -87,6 +87,16 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
   désactivation du compte. À traiter si besoin (liste de révocation ou contrôle à chaque requête).
 - Vérification : `npm test` → 32/32 et **60/60**.
 
+### Lot 1.8 — Équipements (tests écrits avant le code)
+- `@qms/shared/device.ts` : état d'un équipement, détection des problèmes (papier bas ou
+  absent, bourrage, capot ouvert, imprimante hors ligne), règle « hors ligne après 60 s ».
+- `DevicesService` : appairage par jeton aléatoire (seule l'empreinte SHA-256 est stockée),
+  signe de vie, alerte temps réel `device.alert` à l'apparition d'un problème (pas de répétition).
+- **Borne verrouillée** (réglage par agence, migration `0001`) : borne et affichages réservés
+  aux équipements de l'agence, en HTTP (`X-Device-Token`) comme en Socket.IO (`deviceToken`).
+  Désactivé par défaut pour l'installation et les démonstrations ; à activer en production.
+- Vérification : `npm test` → **37/37** et **70/70**.
+
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
 - Lot 1 : 1.7 gestion des utilisateurs et journal d'audit, 1.8 équipements, 1.9 tableau de bord et rapports.

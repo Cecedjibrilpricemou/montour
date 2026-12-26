@@ -16,7 +16,7 @@ Branche : `lot1/backend`
 | 1.5 | Module `queue` : prise de ticket, numérotation sans doublon, dispatch à l'agent, accepter / rejeter avec motif, relance 30 s, rappel ×3, transfert, clôture | 3, 6 | ✅ 23 tests |
 | 1.6 | Passerelle temps réel Socket.IO (alerte agent < 2 s, appels grand écran) | 3, 6 | ✅ 4 tests |
 | 1.7 | Authentification JWT + rôles, gestion des utilisateurs, paramétrage (services, guichets, motifs), journal d'audit | 6, 11, 14 | ✅ 13 + 16 tests |
-| 1.8 | Équipements : enregistrement, heartbeat, alertes (papier, bourrage) | 12 | ⏳ |
+| 1.8 | Équipements : enregistrement, jeton d'appairage, signes de vie, alertes (papier, bourrage), borne verrouillée | 12 | ✅ 5 + 10 tests |
 | 1.9 | Tableau de bord en direct et rapports Excel / PDF | 6 | ⏳ |
 
 **Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle

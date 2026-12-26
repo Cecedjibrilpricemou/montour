@@ -5,7 +5,18 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  lt,
+  or,
+  sql,
+} from 'drizzle-orm';
 import {
   InvalidTransitionError,
   LANGUAGES,
@@ -30,7 +41,12 @@ import {
   tickets,
 } from '../db/schema.js';
 import { QueueEvents, type QueueEvent } from './queue-events.js';
-import type { RejectInput, TakeTicketInput, TakeTicketResult, TicketRow } from './queue.types.js';
+import type {
+  RejectInput,
+  TakeTicketInput,
+  TakeTicketResult,
+  TicketRow,
+} from './queue.types.js';
 
 type Tx = DbOrTx;
 
@@ -44,10 +60,16 @@ interface EventMeta {
 
 /** Jour de service dans le fuseau de l'agence (AAAA-MM-JJ) : la numérotation repart à 1 chaque jour. */
 export function serviceDayOf(date: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
 }
 
-export const formatNumber = (prefix: string, seq: number) => `${prefix}-${String(seq).padStart(3, '0')}`;
+export const formatNumber = (prefix: string, seq: number) =>
+  `${prefix}-${String(seq).padStart(3, '0')}`;
 
 /**
  * Cœur de la file d'attente (slide 3).
@@ -70,8 +92,17 @@ export class QueueService {
         .select({ service: services, timezone: agencies.timezone })
         .from(services)
         .innerJoin(agencies, eq(agencies.id, services.agencyId))
-        .where(and(eq(services.id, input.serviceId), eq(services.agencyId, input.agencyId), eq(services.active, true)));
-      if (!row) throw new BadRequestException("Ce service n'existe pas dans cette agence");
+        .where(
+          and(
+            eq(services.id, input.serviceId),
+            eq(services.agencyId, input.agencyId),
+            eq(services.active, true),
+          ),
+        );
+      if (!row)
+        throw new BadRequestException(
+          "Ce service n'existe pas dans cette agence",
+        );
       const { service, timezone } = row;
 
       const now = new Date();
@@ -80,15 +111,26 @@ export class QueueService {
       // Numérotation sous verrou de ligne : la transaction annulée (quota…) ne consomme aucun numéro.
       const [{ seq }] = await tx
         .insert(dailySequences)
-        .values({ agencyId: input.agencyId, serviceDay, prefix: service.prefix, lastValue: 1 })
+        .values({
+          agencyId: input.agencyId,
+          serviceDay,
+          prefix: service.prefix,
+          lastValue: 1,
+        })
         .onConflictDoUpdate({
-          target: [dailySequences.agencyId, dailySequences.serviceDay, dailySequences.prefix],
+          target: [
+            dailySequences.agencyId,
+            dailySequences.serviceDay,
+            dailySequences.prefix,
+          ],
           set: { lastValue: sql`${dailySequences.lastValue} + 1` },
         })
         .returning({ seq: dailySequences.lastValue });
 
       if (service.dailyQuota != null && seq > service.dailyQuota) {
-        throw new ConflictException(`Quota quotidien atteint pour ce service (${service.dailyQuota} tickets)`);
+        throw new ConflictException(
+          `Quota quotidien atteint pour ce service (${service.dailyQuota} tickets)`,
+        );
       }
 
       const [t] = await tx
@@ -109,9 +151,20 @@ export class QueueService {
         })
         .returning();
 
-      await tx.insert(ticketSteps).values({ id: newId(), ticketId: t.id, serviceId: service.id, stepOrder: 1, enteredAt: now });
+      await tx
+        .insert(ticketSteps)
+        .values({
+          id: newId(),
+          ticketId: t.id,
+          serviceId: service.id,
+          stepOrder: 1,
+          enteredAt: now,
+        });
       await this.record(tx, t, 'CREATE', null, {});
-      out.push({ type: 'ticket.updated', agencyId: t.agencyId, ticket: t }, { type: 'queue.changed', agencyId: t.agencyId });
+      out.push(
+        { type: 'ticket.updated', agencyId: t.agencyId, ticket: t },
+        { type: 'queue.changed', agencyId: t.agencyId },
+      );
       return t;
     });
     this.events.emit(out);
@@ -123,18 +176,37 @@ export class QueueService {
   /** Personnes devant et attente estimée, recalculées à partir de l'état réel de la file. */
   async withPosition(ticketId: string): Promise<TakeTicketResult> {
     const ticket = await this.getTicket(ticketId);
-    const service = (await this.db.select().from(services).where(eq(services.id, ticket.serviceId)))[0];
+    const service = (
+      await this.db
+        .select()
+        .from(services)
+        .where(eq(services.id, ticket.serviceId))
+    )[0];
     const rules = await this.rulesOf(this.db, ticket.agencyId);
 
     const inService = await this.db
-      .select({ id: tickets.id, status: tickets.status, priority: tickets.priority, createdAt: tickets.createdAt })
+      .select({
+        id: tickets.id,
+        status: tickets.status,
+        priority: tickets.priority,
+        createdAt: tickets.createdAt,
+      })
       .from(tickets)
-      .where(and(eq(tickets.serviceId, ticket.serviceId), inArray(tickets.status, ['WAITING', 'OFFERED'])));
+      .where(
+        and(
+          eq(tickets.serviceId, ticket.serviceId),
+          inArray(tickets.status, ['WAITING', 'OFFERED']),
+        ),
+      );
 
     let peopleAhead = 0;
     if (ticket.status === 'WAITING') {
       const offered = inService.filter((t) => t.status === 'OFFERED').length;
-      const waiting = sortQueue(inService.filter((t) => t.status === 'WAITING'), new Date(), rules.priorityBonus);
+      const waiting = sortQueue(
+        inService.filter((t) => t.status === 'WAITING'),
+        new Date(),
+        rules.priorityBonus,
+      );
       peopleAhead = offered + waiting.findIndex((t) => t.id === ticket.id);
     }
 
@@ -142,12 +214,21 @@ export class QueueService {
       .select({ open: count() })
       .from(counters)
       .innerJoin(counterServices, eq(counterServices.counterId, counters.id))
-      .where(and(eq(counterServices.serviceId, ticket.serviceId), eq(counters.status, 'OPEN')));
+      .where(
+        and(
+          eq(counterServices.serviceId, ticket.serviceId),
+          eq(counters.status, 'OPEN'),
+        ),
+      );
 
     return {
       ticket,
       peopleAhead,
-      estimatedWaitMinutes: estimateWaitMinutes(peopleAhead, service.avgServiceMinutes, Number(open)),
+      estimatedWaitMinutes: estimateWaitMinutes(
+        peopleAhead,
+        service.avgServiceMinutes,
+        Number(open),
+      ),
     };
   }
 
@@ -162,19 +243,29 @@ export class QueueService {
     const [{ staffed }] = await this.db
       .select({ staffed: count() })
       .from(counters)
-      .where(and(eq(counters.agencyId, agencyId), eq(counters.status, 'OPEN'), isNotNull(counters.currentAgentId)));
+      .where(
+        and(
+          eq(counters.agencyId, agencyId),
+          eq(counters.status, 'OPEN'),
+          isNotNull(counters.currentAgentId),
+        ),
+      );
     if (!Number(staffed)) return [];
 
     const out: QueueEvent[] = [];
     const offered = await this.db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${agencyId}))`);
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${agencyId}))`,
+      );
       const rules = await this.rulesOf(tx, agencyId);
       const now = new Date();
 
       const openCounters = await tx
         .select()
         .from(counters)
-        .where(and(eq(counters.agencyId, agencyId), eq(counters.status, 'OPEN')))
+        .where(
+          and(eq(counters.agencyId, agencyId), eq(counters.status, 'OPEN')),
+        )
         .orderBy(asc(counters.updatedAt));
 
       const busy = await tx
@@ -183,10 +274,15 @@ export class QueueService {
         .where(
           and(
             eq(tickets.agencyId, agencyId),
-            or(eq(tickets.status, 'OFFERED'), inArray(tickets.status, ['CALLED', 'SERVING'])),
+            or(
+              eq(tickets.status, 'OFFERED'),
+              inArray(tickets.status, ['CALLED', 'SERVING']),
+            ),
           ),
         );
-      const busyAgents = new Set(busy.flatMap((b) => [b.offeredTo, b.agent]).filter(Boolean) as string[]);
+      const busyAgents = new Set(
+        busy.flatMap((b) => [b.offeredTo, b.agent]).filter(Boolean) as string[],
+      );
 
       const result: TicketRow[] = [];
       for (const counter of openCounters) {
@@ -194,7 +290,10 @@ export class QueueService {
         if (!agentId || busyAgents.has(agentId)) continue;
 
         const serviceIds = (
-          await tx.select({ id: counterServices.serviceId }).from(counterServices).where(eq(counterServices.counterId, counter.id))
+          await tx
+            .select({ id: counterServices.serviceId })
+            .from(counterServices)
+            .where(eq(counterServices.counterId, counter.id))
         ).map((s) => s.id);
         if (!serviceIds.length) continue;
 
@@ -219,13 +318,18 @@ export class QueueService {
           {
             offeredToUserId: agentId,
             counterId: counter.id,
-            offerExpiresAt: new Date(now.getTime() + rules.offerTimeoutSeconds * 1000),
+            offerExpiresAt: new Date(
+              now.getTime() + rules.offerTimeoutSeconds * 1000,
+            ),
           },
           { counterId: counter.id, payload: { agentId } },
         );
         busyAgents.add(agentId);
         result.push(row);
-        out.push({ type: 'ticket.offered', agencyId, ticket: row, agentId }, { type: 'ticket.updated', agencyId, ticket: row });
+        out.push(
+          { type: 'ticket.offered', agencyId, ticket: row, agentId },
+          { type: 'ticket.updated', agencyId, ticket: row },
+        );
       }
       if (result.length) out.push({ type: 'queue.changed', agencyId });
       return result;
@@ -239,14 +343,21 @@ export class QueueService {
     const expired = await this.db
       .select()
       .from(tickets)
-      .where(and(eq(tickets.status, 'OFFERED'), lt(tickets.offerExpiresAt, now)));
+      .where(
+        and(eq(tickets.status, 'OFFERED'), lt(tickets.offerExpiresAt, now)),
+      );
 
     const agenciesTouched = new Set<string>();
     let released = 0;
     for (const t of expired) {
       await this.mutate(t.id, async (tx, cur) => {
         // Accepté ou rejeté entre-temps : rien à faire.
-        if (cur.status !== 'OFFERED' || !cur.offerExpiresAt || cur.offerExpiresAt >= now) return cur;
+        if (
+          cur.status !== 'OFFERED' ||
+          !cur.offerExpiresAt ||
+          cur.offerExpiresAt >= now
+        )
+          return cur;
         agenciesTouched.add(cur.agencyId);
         released++;
         return this.releaseOffer(tx, cur, true, 'TIMEOUT');
@@ -275,19 +386,32 @@ export class QueueService {
         },
         { actorUserId: agentId, counterId: t.counterId },
       );
-      await this.updateCurrentStep(tx, t.id, { calledAt: now, agentId, counterId: t.counterId });
+      await this.updateCurrentStep(tx, t.id, {
+        calledAt: now,
+        agentId,
+        counterId: t.counterId,
+      });
       return called;
     });
     await this.emitCalled(row);
     return row;
   }
 
-  async reject(ticketId: string, agentId: string, input: RejectInput): Promise<TicketRow> {
+  async reject(
+    ticketId: string,
+    agentId: string,
+    input: RejectInput,
+  ): Promise<TicketRow> {
     const comment = input.comment?.trim();
-    if (!comment) throw new BadRequestException('Un commentaire est obligatoire pour rejeter un ticket');
+    if (!comment)
+      throw new BadRequestException(
+        'Un commentaire est obligatoire pour rejeter un ticket',
+      );
     const outcome = input.outcome ?? 'REQUEUE';
     if (outcome === 'TRANSFER' && !input.targetServiceId) {
-      throw new BadRequestException('Indiquez le service vers lequel transférer le ticket');
+      throw new BadRequestException(
+        'Indiquez le service vers lequel transférer le ticket',
+      );
     }
 
     const row = await this.mutate(ticketId, async (tx, t) => {
@@ -302,10 +426,20 @@ export class QueueService {
           counterId: null,
           declinedBy: sql`array_append(${tickets.declinedBy}, ${agentId}::uuid)`,
         },
-        { actorUserId: agentId, counterId: t.counterId, reasonId: input.reasonId ?? null, comment, payload: { outcome } },
+        {
+          actorUserId: agentId,
+          counterId: t.counterId,
+          reasonId: input.reasonId ?? null,
+          comment,
+          payload: { outcome },
+        },
       );
-      if (outcome === 'TRANSFER') cur = await this.doTransfer(tx, cur, agentId, input.targetServiceId!, [agentId]);
-      if (outcome === 'CANCEL') cur = await this.doCancel(tx, cur, agentId, comment);
+      if (outcome === 'TRANSFER')
+        cur = await this.doTransfer(tx, cur, agentId, input.targetServiceId!, [
+          agentId,
+        ]);
+      if (outcome === 'CANCEL')
+        cur = await this.doCancel(tx, cur, agentId, comment);
       return cur;
     });
     await this.dispatch(row.agencyId);
@@ -328,7 +462,11 @@ export class QueueService {
         t,
         TicketAction.RECALL,
         { callCount: t.callCount + 1, calledAt: new Date() },
-        { actorUserId: agentId, counterId: t.counterId, payload: { callCount: t.callCount + 1 } },
+        {
+          actorUserId: agentId,
+          counterId: t.counterId,
+          payload: { callCount: t.callCount + 1 },
+        },
       );
     });
     await this.emitCalled(row);
@@ -339,7 +477,13 @@ export class QueueService {
     return this.mutate(ticketId, async (tx, t) => {
       this.assertAgentOwns(t, agentId);
       const now = new Date();
-      const row = await this.transition(tx, t, TicketAction.START, { servingAt: now }, { actorUserId: agentId, counterId: t.counterId });
+      const row = await this.transition(
+        tx,
+        t,
+        TicketAction.START,
+        { servingAt: now },
+        { actorUserId: agentId, counterId: t.counterId },
+      );
       await this.updateCurrentStep(tx, t.id, { servingAt: now });
       return row;
     });
@@ -349,8 +493,17 @@ export class QueueService {
     const row = await this.mutate(ticketId, async (tx, t) => {
       this.assertAgentOwns(t, agentId);
       const now = new Date();
-      const done = await this.transition(tx, t, TicketAction.CLOSE, { closedAt: now }, { actorUserId: agentId, counterId: t.counterId });
-      await this.updateCurrentStep(tx, t.id, { closedAt: now, outcome: 'DONE' });
+      const done = await this.transition(
+        tx,
+        t,
+        TicketAction.CLOSE,
+        { closedAt: now },
+        { actorUserId: agentId, counterId: t.counterId },
+      );
+      await this.updateCurrentStep(tx, t.id, {
+        closedAt: now,
+        outcome: 'DONE',
+      });
       return done;
     });
     await this.dispatch(row.agencyId);
@@ -361,8 +514,17 @@ export class QueueService {
     const row = await this.mutate(ticketId, async (tx, t) => {
       this.assertAgentOwns(t, agentId);
       const now = new Date();
-      const r = await this.transition(tx, t, TicketAction.NO_SHOW, { closedAt: now }, { actorUserId: agentId, counterId: t.counterId });
-      await this.updateCurrentStep(tx, t.id, { closedAt: now, outcome: 'NO_SHOW' });
+      const r = await this.transition(
+        tx,
+        t,
+        TicketAction.NO_SHOW,
+        { closedAt: now },
+        { actorUserId: agentId, counterId: t.counterId },
+      );
+      await this.updateCurrentStep(tx, t.id, {
+        closedAt: now,
+        outcome: 'NO_SHOW',
+      });
       return r;
     });
     await this.dispatch(row.agencyId);
@@ -370,7 +532,11 @@ export class QueueService {
   }
 
   /** Mise de côté (absent, opération en attente de validation…). */
-  async hold(ticketId: string, actorId: string, comment?: string): Promise<TicketRow> {
+  async hold(
+    ticketId: string,
+    actorId: string,
+    comment?: string,
+  ): Promise<TicketRow> {
     const row = await this.mutate(ticketId, async (tx, t) => {
       if (t.status !== 'WAITING') this.assertAgentOwns(t, actorId);
       return this.transition(
@@ -378,7 +544,11 @@ export class QueueService {
         t,
         TicketAction.HOLD,
         { offeredToUserId: null, offerExpiresAt: null },
-        { actorUserId: actorId, counterId: t.counterId, comment: comment ?? null },
+        {
+          actorUserId: actorId,
+          counterId: t.counterId,
+          comment: comment ?? null,
+        },
       );
     });
     await this.dispatch(row.agencyId);
@@ -400,9 +570,14 @@ export class QueueService {
     return this.getTicket(row.id);
   }
 
-  async transfer(ticketId: string, actorId: string, targetServiceId: string): Promise<TicketRow> {
+  async transfer(
+    ticketId: string,
+    actorId: string,
+    targetServiceId: string,
+  ): Promise<TicketRow> {
     const row = await this.mutate(ticketId, async (tx, t) => {
-      if (t.status === 'WAITING') return this.doTransfer(tx, t, actorId, targetServiceId, []);
+      if (t.status === 'WAITING')
+        return this.doTransfer(tx, t, actorId, targetServiceId, []);
       // L'agent qui oriente le client vers un collègue ne se voit pas reproposer le ticket.
       this.assertAgentOwns(t, actorId);
       return this.doTransfer(tx, t, actorId, targetServiceId, [actorId]);
@@ -411,9 +586,18 @@ export class QueueService {
     return this.getTicket(row.id);
   }
 
-  async cancel(ticketId: string, actorId: string, comment: string): Promise<TicketRow> {
-    if (!comment?.trim()) throw new BadRequestException("Un commentaire est obligatoire pour annuler un ticket");
-    const row = await this.mutate(ticketId, (tx, t) => this.doCancel(tx, t, actorId, comment.trim()));
+  async cancel(
+    ticketId: string,
+    actorId: string,
+    comment: string,
+  ): Promise<TicketRow> {
+    if (!comment?.trim())
+      throw new BadRequestException(
+        'Un commentaire est obligatoire pour annuler un ticket',
+      );
+    const row = await this.mutate(ticketId, (tx, t) =>
+      this.doCancel(tx, t, actorId, comment.trim()),
+    );
     await this.dispatch(row.agencyId);
     return row;
   }
@@ -423,10 +607,16 @@ export class QueueService {
     const offered = await tx
       .select()
       .from(tickets)
-      .where(and(eq(tickets.status, 'OFFERED'), eq(tickets.offeredToUserId, agentId)))
+      .where(
+        and(
+          eq(tickets.status, 'OFFERED'),
+          eq(tickets.offeredToUserId, agentId),
+        ),
+      )
       .for('update');
     const res: TicketRow[] = [];
-    for (const t of offered) res.push(await this.releaseOffer(tx, t, false, 'COUNTER_CLOSED'));
+    for (const t of offered)
+      res.push(await this.releaseOffer(tx, t, false, 'COUNTER_CLOSED'));
     return res;
   }
 
@@ -447,17 +637,33 @@ export class QueueService {
       .where(
         and(
           eq(tickets.agencyId, agencyId),
-          inArray(tickets.status, ['WAITING', 'OFFERED', 'CALLED', 'SERVING', 'ON_HOLD']),
+          inArray(tickets.status, [
+            'WAITING',
+            'OFFERED',
+            'CALLED',
+            'SERVING',
+            'ON_HOLD',
+          ]),
           serviceId ? eq(tickets.serviceId, serviceId) : undefined,
         ),
       );
     const active = rows.filter((t) => t.status !== 'WAITING');
-    return [...active, ...sortQueue(rows.filter((t) => t.status === 'WAITING'), new Date(), rules.priorityBonus)];
+    return [
+      ...active,
+      ...sortQueue(
+        rows.filter((t) => t.status === 'WAITING'),
+        new Date(),
+        rules.priorityBonus,
+      ),
+    ];
   }
 
   /** Configuration de la borne : services actifs, priorités du secteur, langues. */
   async kioskConfig(agencyId: string) {
-    const [agency] = await this.db.select().from(agencies).where(eq(agencies.id, agencyId));
+    const [agency] = await this.db
+      .select()
+      .from(agencies)
+      .where(eq(agencies.id, agencyId));
     if (!agency) throw new NotFoundException('Agence introuvable');
     const rules = await this.rulesOf(this.db, agencyId);
     const list = await this.db
@@ -468,7 +674,13 @@ export class QueueService {
     return {
       agencyId,
       agencyName: agency.name,
-      services: list.map((s) => ({ id: s.id, prefix: s.prefix, name: s.name, icon: s.icon, color: s.color })),
+      services: list.map((s) => ({
+        id: s.id,
+        prefix: s.prefix,
+        name: s.name,
+        icon: s.icon,
+        color: s.color,
+      })),
       priorities: rules.priorities,
       languages: [...LANGUAGES],
     };
@@ -488,7 +700,12 @@ export class QueueService {
       .innerJoin(tickets, eq(tickets.id, ticketEvents.ticketId))
       .innerJoin(counters, eq(counters.id, ticketEvents.counterId))
       .innerJoin(services, eq(services.id, tickets.serviceId))
-      .where(and(eq(tickets.agencyId, agencyId), inArray(ticketEvents.type, ['ACCEPT', 'RECALL'])))
+      .where(
+        and(
+          eq(tickets.agencyId, agencyId),
+          inArray(ticketEvents.type, ['ACCEPT', 'RECALL']),
+        ),
+      )
       .orderBy(desc(ticketEvents.id))
       .limit(limit);
     const recent = rows.map((r) => ({ ...r, serviceName: r.serviceName.fr }));
@@ -502,8 +719,14 @@ export class QueueService {
       .from(tickets)
       .where(
         or(
-          and(eq(tickets.status, 'OFFERED'), eq(tickets.offeredToUserId, agentId)),
-          and(eq(tickets.agentId, agentId), inArray(tickets.status, ['CALLED', 'SERVING'])),
+          and(
+            eq(tickets.status, 'OFFERED'),
+            eq(tickets.offeredToUserId, agentId),
+          ),
+          and(
+            eq(tickets.agentId, agentId),
+            inArray(tickets.status, ['CALLED', 'SERVING']),
+          ),
         ),
       )
       .limit(1);
@@ -512,7 +735,10 @@ export class QueueService {
 
   /** Reçu imprimé et renvoyé à la borne. */
   async toReceipt(r: TakeTicketResult) {
-    const [s] = await this.db.select().from(services).where(eq(services.id, r.ticket.serviceId));
+    const [s] = await this.db
+      .select()
+      .from(services)
+      .where(eq(services.id, r.ticket.serviceId));
     return {
       id: r.ticket.id,
       number: r.ticket.number,
@@ -526,19 +752,34 @@ export class QueueService {
   }
 
   listSteps(ticketId: string) {
-    return this.db.select().from(ticketSteps).where(eq(ticketSteps.ticketId, ticketId)).orderBy(asc(ticketSteps.stepOrder));
+    return this.db
+      .select()
+      .from(ticketSteps)
+      .where(eq(ticketSteps.ticketId, ticketId))
+      .orderBy(asc(ticketSteps.stepOrder));
   }
 
   listEvents(ticketId: string) {
-    return this.db.select().from(ticketEvents).where(eq(ticketEvents.ticketId, ticketId)).orderBy(asc(ticketEvents.id));
+    return this.db
+      .select()
+      .from(ticketEvents)
+      .where(eq(ticketEvents.ticketId, ticketId))
+      .orderBy(asc(ticketEvents.id));
   }
 
   // ───────────────────────────── Interne ─────────────────────────────
 
   /** Verrouille le ticket, applique `fn` dans une transaction, puis publie la mise à jour. */
-  private async mutate(ticketId: string, fn: (tx: Tx, t: TicketRow) => Promise<TicketRow>): Promise<TicketRow> {
+  private async mutate(
+    ticketId: string,
+    fn: (tx: Tx, t: TicketRow) => Promise<TicketRow>,
+  ): Promise<TicketRow> {
     const row = await this.db.transaction(async (tx) => {
-      const [t] = await tx.select().from(tickets).where(eq(tickets.id, ticketId)).for('update');
+      const [t] = await tx
+        .select()
+        .from(tickets)
+        .where(eq(tickets.id, ticketId))
+        .for('update');
       if (!t) throw new NotFoundException('Ticket introuvable');
       return fn(tx, t);
     });
@@ -561,7 +802,8 @@ export class QueueService {
     try {
       to = nextStatus(t.status, action);
     } catch (e) {
-      if (e instanceof InvalidTransitionError) throw new ConflictException(e.message);
+      if (e instanceof InvalidTransitionError)
+        throw new ConflictException(e.message);
       throw e;
     }
     const [row] = await tx
@@ -569,12 +811,21 @@ export class QueueService {
       .set({ ...(patch as object), status: to, updatedAt: new Date() })
       .where(and(eq(tickets.id, t.id), eq(tickets.status, t.status)))
       .returning();
-    if (!row) throw new ConflictException('Le ticket a été modifié entre-temps, réessayez');
+    if (!row)
+      throw new ConflictException(
+        'Le ticket a été modifié entre-temps, réessayez',
+      );
     await this.record(tx, row, action, t.status, meta);
     return row;
   }
 
-  private async record(tx: Tx, t: TicketRow, type: string, fromStatus: TicketRow['status'] | null, meta: EventMeta) {
+  private async record(
+    tx: Tx,
+    t: TicketRow,
+    type: string,
+    fromStatus: TicketRow['status'] | null,
+    meta: EventMeta,
+  ) {
     await tx.insert(ticketEvents).values({
       id: newId(),
       ticketId: t.id,
@@ -598,7 +849,12 @@ export class QueueService {
     });
   }
 
-  private async releaseOffer(tx: Tx, t: TicketRow, decline: boolean, reason: string): Promise<TicketRow> {
+  private async releaseOffer(
+    tx: Tx,
+    t: TicketRow,
+    decline: boolean,
+    reason: string,
+  ): Promise<TicketRow> {
     const agentId = t.offeredToUserId;
     return this.transition(
       tx,
@@ -608,23 +864,49 @@ export class QueueService {
         offeredToUserId: null,
         offerExpiresAt: null,
         counterId: null,
-        ...(decline && agentId ? { declinedBy: sql`array_append(${tickets.declinedBy}, ${agentId}::uuid)` } : {}),
+        ...(decline && agentId
+          ? {
+              declinedBy: sql`array_append(${tickets.declinedBy}, ${agentId}::uuid)`,
+            }
+          : {}),
       },
       { counterId: t.counterId, payload: { agentId, reason } },
     );
   }
 
-  private async doTransfer(tx: Tx, t: TicketRow, actorId: string, targetServiceId: string, declinedBy: string[]) {
+  private async doTransfer(
+    tx: Tx,
+    t: TicketRow,
+    actorId: string,
+    targetServiceId: string,
+    declinedBy: string[],
+  ) {
     const [target] = await tx
       .select()
       .from(services)
-      .where(and(eq(services.id, targetServiceId), eq(services.agencyId, t.agencyId), eq(services.active, true)));
-    if (!target) throw new BadRequestException("Le service de destination n'existe pas dans cette agence");
+      .where(
+        and(
+          eq(services.id, targetServiceId),
+          eq(services.agencyId, t.agencyId),
+          eq(services.active, true),
+        ),
+      );
+    if (!target)
+      throw new BadRequestException(
+        "Le service de destination n'existe pas dans cette agence",
+      );
 
     const now = new Date();
-    const steps = await tx.select().from(ticketSteps).where(eq(ticketSteps.ticketId, t.id)).orderBy(asc(ticketSteps.stepOrder));
+    const steps = await tx
+      .select()
+      .from(ticketSteps)
+      .where(eq(ticketSteps.ticketId, t.id))
+      .orderBy(asc(ticketSteps.stepOrder));
     const current = steps.at(-1)!;
-    await tx.update(ticketSteps).set({ closedAt: now, outcome: 'TRANSFERRED' }).where(eq(ticketSteps.id, current.id));
+    await tx
+      .update(ticketSteps)
+      .set({ closedAt: now, outcome: 'TRANSFERRED' })
+      .where(eq(ticketSteps.id, current.id));
     await tx.insert(ticketSteps).values({
       id: newId(),
       ticketId: t.id,
@@ -648,11 +930,20 @@ export class QueueService {
         servingAt: null,
         declinedBy,
       },
-      { actorUserId: actorId, counterId: t.counterId, payload: { fromServiceId: t.serviceId, toServiceId: target.id } },
+      {
+        actorUserId: actorId,
+        counterId: t.counterId,
+        payload: { fromServiceId: t.serviceId, toServiceId: target.id },
+      },
     );
   }
 
-  private async doCancel(tx: Tx, t: TicketRow, actorId: string, comment: string) {
+  private async doCancel(
+    tx: Tx,
+    t: TicketRow,
+    actorId: string,
+    comment: string,
+  ) {
     const now = new Date();
     const row = await this.transition(
       tx,
@@ -661,14 +952,23 @@ export class QueueService {
       { closedAt: now, offeredToUserId: null, offerExpiresAt: null },
       { actorUserId: actorId, counterId: t.counterId, comment },
     );
-    await this.updateCurrentStep(tx, t.id, { closedAt: now, outcome: 'CANCELLED' });
+    await this.updateCurrentStep(tx, t.id, {
+      closedAt: now,
+      outcome: 'CANCELLED',
+    });
     return row;
   }
 
-  private async updateCurrentStep(tx: Tx, ticketId: string, patch: Partial<typeof ticketSteps.$inferInsert>) {
+  private async updateCurrentStep(
+    tx: Tx,
+    ticketId: string,
+    patch: Partial<typeof ticketSteps.$inferInsert>,
+  ) {
     await tx.execute(sql`
       update ${ticketSteps} set ${sql.join(
-        Object.entries(patch).map(([k, v]) => sql`${sql.identifier(toSnake(k))} = ${v}`),
+        Object.entries(patch).map(
+          ([k, v]) => sql`${sql.identifier(toSnake(k))} = ${v}`,
+        ),
         sql`, `,
       )}
       where id = (select id from ${ticketSteps} where ticket_id = ${ticketId} order by step_order desc limit 1)`);
@@ -686,12 +986,15 @@ export class QueueService {
 
   private assertOfferedTo(t: TicketRow, agentId: string) {
     if (t.status !== 'OFFERED' || t.offeredToUserId !== agentId) {
-      throw new ForbiddenException("Ce ticket ne vous est pas proposé");
+      throw new ForbiddenException('Ce ticket ne vous est pas proposé');
     }
   }
 
   private assertAgentOwns(t: TicketRow, agentId: string) {
-    if (t.agentId !== agentId) throw new ForbiddenException("Ce ticket n'est pas traité à votre guichet");
+    if (t.agentId !== agentId)
+      throw new ForbiddenException(
+        "Ce ticket n'est pas traité à votre guichet",
+      );
   }
 
   private async emitCalled(t: TicketRow) {

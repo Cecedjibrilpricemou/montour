@@ -1,4 +1,10 @@
-import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Global,
+  Inject,
+  Injectable,
+  Module,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -29,7 +35,10 @@ class PoolCloser implements OnApplicationShutdown {
       provide: PG_POOL,
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
-        new pg.Pool({ connectionString: config.getOrThrow<string>('DATABASE_URL'), max: 20 }),
+        new pg.Pool({
+          connectionString: config.getOrThrow<string>('DATABASE_URL'),
+          max: 20,
+        }),
     },
     {
       provide: DB,

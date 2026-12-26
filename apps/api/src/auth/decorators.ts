@@ -1,4 +1,8 @@
-import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
+import {
+  createParamDecorator,
+  SetMetadata,
+  type ExecutionContext,
+} from '@nestjs/common';
 import type { Role } from '@qms/shared';
 import type { AuthUser } from './auth.types.js';
 
@@ -13,5 +17,6 @@ export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles);
 
 /** Utilisateur connecté. */
 export const CurrentUser = createParamDecorator(
-  (_: unknown, ctx: ExecutionContext): AuthUser => ctx.switchToHttp().getRequest().user,
+  (_: unknown, ctx: ExecutionContext): AuthUser =>
+    ctx.switchToHttp().getRequest().user,
 );

@@ -28,14 +28,17 @@ export class UsersService {
 
   async create(input: CreateUserInput): Promise<PublicUser> {
     const email = input.email.trim().toLowerCase();
-    if (await this.findByEmail(email)) throw new ConflictException('Un compte existe déjà avec cet e-mail');
+    if (await this.findByEmail(email))
+      throw new ConflictException('Un compte existe déjà avec cet e-mail');
     const [u] = await this.db
       .insert(users)
       .values({
         id: newId(),
         email,
         fullName: input.fullName,
-        passwordHash: await argon2.hash(input.password, { type: argon2.argon2id }),
+        passwordHash: await argon2.hash(input.password, {
+          type: argon2.argon2id,
+        }),
         roles: input.roles,
         organizationId: input.organizationId,
         agencyId: input.agencyId,
@@ -44,26 +47,45 @@ export class UsersService {
     return toPublicUser(u);
   }
 
-  async update(id: string, patch: Partial<Pick<typeof users.$inferInsert, 'fullName' | 'roles' | 'agencyId' | 'active'>>) {
-    const [u] = await this.db.update(users).set(patch).where(eq(users.id, id)).returning();
+  async update(
+    id: string,
+    patch: Partial<
+      Pick<
+        typeof users.$inferInsert,
+        'fullName' | 'roles' | 'agencyId' | 'active'
+      >
+    >,
+  ) {
+    const [u] = await this.db
+      .update(users)
+      .set(patch)
+      .where(eq(users.id, id))
+      .returning();
     return toPublicUser(u);
   }
 
   async setPassword(id: string, password: string) {
     await this.db
       .update(users)
-      .set({ passwordHash: await argon2.hash(password, { type: argon2.argon2id }) })
+      .set({
+        passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
+      })
       .where(eq(users.id, id));
   }
 
   async listByOrganization(organizationId: string | null) {
     const q = this.db.select().from(users);
-    const rows = await (organizationId ? q.where(eq(users.organizationId, organizationId)) : q).orderBy(asc(users.email));
+    const rows = await (
+      organizationId ? q.where(eq(users.organizationId, organizationId)) : q
+    ).orderBy(asc(users.email));
     return rows.map(toPublicUser);
   }
 
   async findByEmail(email: string) {
-    const [u] = await this.db.select().from(users).where(eq(users.email, email.trim().toLowerCase()));
+    const [u] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.email, email.trim().toLowerCase()));
     return u;
   }
 

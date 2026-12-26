@@ -46,12 +46,19 @@ export class CreateUserDto {
   @IsIn(ROLES, { each: true })
   roles: Role[];
 
-  @ApiPropertyOptional({ format: 'uuid', description: 'Agence de rattachement ; absent pour un compte de niveau organisation' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Agence de rattachement ; absent pour un compte de niveau organisation',
+  })
   @IsOptional()
   @IsUUID()
   agencyId?: string;
 
-  @ApiPropertyOptional({ format: 'uuid', description: 'Réservé au super-administrateur' })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Réservé au super-administrateur',
+  })
   @IsOptional()
   @IsUUID()
   organizationId?: string;
@@ -79,7 +86,9 @@ export class UpdateUserDto {
   @IsUUID()
   agencyId?: string | null;
 
-  @ApiPropertyOptional({ description: 'false : le compte ne peut plus se connecter' })
+  @ApiPropertyOptional({
+    description: 'false : le compte ne peut plus se connecter',
+  })
   @IsOptional()
   @IsBoolean()
   active?: boolean;
@@ -94,7 +103,10 @@ export class ResetPasswordDto {
 }
 
 export class UpdateServiceDto {
-  @ApiPropertyOptional({ example: { fr: 'Caisse', sus: '…' }, description: 'Libellés par langue ; fr obligatoire' })
+  @ApiPropertyOptional({
+    example: { fr: 'Caisse', sus: '…' },
+    description: 'Libellés par langue ; fr obligatoire',
+  })
   @IsOptional()
   @IsObject()
   name?: Record<string, string>;
@@ -137,7 +149,11 @@ export class UpdateServiceDto {
 }
 
 export class CounterServicesDto {
-  @ApiProperty({ type: [String], format: 'uuid', description: 'Services traités par ce guichet' })
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description: 'Services traités par ce guichet',
+  })
   @IsArray()
   @ArrayUnique()
   @IsUUID('all', { each: true })
@@ -150,4 +166,21 @@ export class CreateRejectReasonDto {
   @MinLength(2)
   @MaxLength(120)
   label: string;
+}
+
+export class UpdateAgencyDto {
+  @ApiPropertyOptional({ example: 'Agence de Kaloum' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(120)
+  name?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'true : borne et affichages réservés aux équipements enregistrés',
+  })
+  @IsOptional()
+  @IsBoolean()
+  kioskLocked?: boolean;
 }
