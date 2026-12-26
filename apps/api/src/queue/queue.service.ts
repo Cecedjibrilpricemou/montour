@@ -712,6 +712,33 @@ export class QueueService {
     return { current: recent[0] ?? null, recent };
   }
 
+  /** Écran de guichet : libellé, ouvert ou fermé, numéro appelé ou en cours (slide 6). */
+  async counterDisplay(agencyId: string, counterId: string) {
+    const [counter] = await this.db
+      .select()
+      .from(counters)
+      .where(and(eq(counters.id, counterId), eq(counters.agencyId, agencyId)));
+    if (!counter) throw new NotFoundException('Guichet introuvable');
+    const [cur] = await this.db
+      .select({
+        ticketId: tickets.id,
+        number: tickets.number,
+        serviceName: services.name,
+        calledAt: tickets.calledAt,
+        callCount: tickets.callCount,
+      })
+      .from(tickets)
+      .innerJoin(services, eq(services.id, tickets.serviceId))
+      .where(and(eq(tickets.counterId, counterId), inArray(tickets.status, ['CALLED', 'SERVING'])))
+      .orderBy(desc(tickets.calledAt))
+      .limit(1);
+    return {
+      label: counter.label,
+      status: counter.status,
+      current: cur ? { ...cur, counterLabel: counter.label, serviceName: cur.serviceName.fr } : null,
+    };
+  }
+
   /** Ticket proposé à l'agent ou en cours à son guichet. */
   async currentForAgent(agentId: string): Promise<TicketRow | null> {
     const [t] = await this.db

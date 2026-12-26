@@ -128,6 +128,17 @@ describe('Administration : utilisateurs, paramétrage, journal d’audit (slides
       expect(counters.body[0].serviceIds).toHaveLength(4);
     });
 
+    it("le personnel lit les services de l'agence, actifs ou non, même borne verrouillée", async () => {
+      await http.patch(`/api/services/${service(bank, 'K').id}`).set('Authorization', admin).send({ active: false }).expect(200);
+      await http.patch(`/api/agencies/${bank.agency.id}`).set('Authorization', admin).send({ kioskLocked: true }).expect(200);
+      const res = await http.get(`/api/agencies/${bank.agency.id}/services`).set('Authorization', agent).expect(200);
+      expect(res.body.map((s: { prefix: string }) => s.prefix)).toEqual(['C', 'O', 'K', 'R']);
+      const k = res.body.find((s: { prefix: string }) => s.prefix === 'K');
+      expect(k).toMatchObject({ active: false, name: { fr: 'Crédit' }, avgServiceMinutes: expect.any(Number) });
+      await http.get(`/api/agencies/${bank.agency.id}/services`).set('Authorization', otherAdmin).expect(403);
+      await http.get(`/api/agencies/${bank.agency.id}/services`).expect(401);
+    });
+
     it('modifier un service : désactivé, il disparaît de la borne', async () => {
       const k = service(bank, 'K');
       await http

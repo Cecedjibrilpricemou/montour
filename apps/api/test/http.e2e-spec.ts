@@ -157,6 +157,32 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
     });
   });
 
+  describe('Écran de guichet (slide 6)', () => {
+    it('numéro en cours au guichet, ouvert ou fermé', async () => {
+      const counterId = bank.counters[0].id;
+      let res = await http.get(`/api/agencies/${bank.agency.id}/counters/${counterId}/display`).expect(200);
+      expect(res.body).toEqual({ label: 'Guichet 1', status: 'CLOSED', current: null });
+
+      const token = await login('agent1@banque.test');
+      await http.post(`/api/counters/${counterId}/open`).set('Authorization', token).expect(201);
+      const { body: t } = await http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, 'C').id });
+      await http.post(`/api/tickets/${t.id}/accept`).set('Authorization', token).expect(201);
+
+      res = await http.get(`/api/agencies/${bank.agency.id}/counters/${counterId}/display`).expect(200);
+      expect(res.body).toMatchObject({ label: 'Guichet 1', status: 'OPEN', current: { number: 'C-001', serviceName: 'Caisse' } });
+
+      await http.post(`/api/tickets/${t.id}/start`).set('Authorization', token).expect(201);
+      await http.post(`/api/tickets/${t.id}/close`).set('Authorization', token).expect(201);
+      res = await http.get(`/api/agencies/${bank.agency.id}/counters/${counterId}/display`).expect(200);
+      expect(res.body.current).toBeNull();
+    });
+
+    it("guichet d'une autre agence : 404", async () => {
+      const other = await provisionAgency(app, 'BANK', 1);
+      await http.get(`/api/agencies/${bank.agency.id}/counters/${other.counters[0].id}/display`).expect(404);
+    });
+  });
+
   describe('Supervision', () => {
     it('le chef d\'agence voit la file', async () => {
       const token = await login('chef@banque.test');

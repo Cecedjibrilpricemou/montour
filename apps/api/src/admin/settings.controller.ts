@@ -44,6 +44,19 @@ class RejectReasonDto {
   @ApiProperty() label: string;
 }
 
+class ServiceAdminDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ format: 'uuid' }) agencyId: string;
+  @ApiProperty({ example: 'C' }) prefix: string;
+  @ApiProperty({ example: { fr: 'Caisse' } }) name: Record<string, string>;
+  @ApiProperty({ example: 'cash' }) icon: string;
+  @ApiProperty({ example: '#1f6feb' }) color: string;
+  @ApiProperty() avgServiceMinutes: number;
+  @ApiProperty({ nullable: true, type: Number }) dailyQuota: number | null;
+  @ApiProperty() active: boolean;
+  @ApiProperty() sortOrder: number;
+}
+
 class CounterWithServicesDto extends CounterDto {
   @ApiProperty({ type: [String], format: 'uuid' }) serviceIds: string[];
 }
@@ -80,6 +93,26 @@ export class SettingsController {
         ),
       )
       .orderBy(asc(rejectReasons.label));
+  }
+
+  @Get('agencies/:agencyId/services')
+  @Roles('AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR')
+  @ApiOperation({
+    summary: 'Services de l’agence, actifs ou non (poste agent, administration)',
+    description:
+      'Contrairement à la configuration de la borne, cette route sert le personnel connecté et reste accessible quand la borne est verrouillée.',
+  })
+  @ApiOkResponse({ type: [ServiceAdminDto] })
+  async services(
+    @Param('agencyId', ParseUUIDPipe) agencyId: string,
+    @CurrentUser() u: AuthUser,
+  ) {
+    await this.access.assertAgency(u, agencyId);
+    return this.db
+      .select()
+      .from(services)
+      .where(eq(services.agencyId, agencyId))
+      .orderBy(asc(services.sortOrder), asc(services.prefix));
   }
 
   @Get('agencies/:agencyId/counters')

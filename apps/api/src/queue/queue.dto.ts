@@ -190,3 +190,10 @@ export class CounterDto {
   @ApiProperty({ enum: ['OPEN', 'PAUSED', 'CLOSED'] }) status: string;
   @ApiProperty({ nullable: true }) currentAgentId: string | null;
 }
+
+export class CounterDisplayDto {
+  @ApiProperty({ example: 'Guichet 3' }) label: string;
+  @ApiProperty({ enum: ['OPEN', 'PAUSED', 'CLOSED'] }) status: string;
+  @ApiProperty({ type: CallDto, nullable: true, description: 'Numéro appelé ou en cours à ce guichet' })
+  current: CallDto | null;
+}

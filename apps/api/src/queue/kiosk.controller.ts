@@ -22,6 +22,7 @@ import {
 } from '../devices/kiosk-access.guard.js';
 import { QueueService } from './queue.service.js';
 import {
+  CounterDisplayDto,
   DisplayDto,
   KioskConfigDto,
   TakeTicketDto,
@@ -69,6 +70,16 @@ export class KioskController {
     return this.queue.toReceipt(
       await this.queue.takeTicket({ agencyId, ...dto }),
     );
+  }
+
+  @Get('counters/:counterId/display')
+  @ApiOperation({ summary: 'Écran de guichet : numéro en cours, ouvert ou fermé' })
+  @ApiOkResponse({ type: CounterDisplayDto })
+  counterDisplay(
+    @Param('agencyId', ParseUUIDPipe) agencyId: string,
+    @Param('counterId', ParseUUIDPipe) counterId: string,
+  ) {
+    return this.queue.counterDisplay(agencyId, counterId);
   }
 
   @Get('display')
