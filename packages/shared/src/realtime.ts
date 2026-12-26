@@ -1,0 +1,29 @@
+/**
+ * Événements temps réel (Socket.IO) échangés entre le serveur local et les équipements.
+ * Salles : `agency:<id>`, `counter:<id>`, `agent:<userId>`, `display:<agencyId>`.
+ */
+export const RealtimeEvent = {
+  /** Serveur → agent : « Une personne vous attend » (slide 3). */
+  TICKET_OFFERED: 'ticket.offered',
+  /** Serveur → affichages : un numéro est appelé (grand écran + annonce sonore). */
+  TICKET_CALLED: 'ticket.called',
+  /** Serveur → tous : un ticket a changé d'état. */
+  TICKET_UPDATED: 'ticket.updated',
+  /** Serveur → agence : file ou guichets modifiés (tableau de bord). */
+  QUEUE_CHANGED: 'queue.changed',
+  COUNTER_UPDATED: 'counter.updated',
+  /** Équipement → serveur : signe de vie et état (papier, bourrage…). */
+  DEVICE_HEARTBEAT: 'device.heartbeat',
+  DEVICE_ALERT: 'device.alert',
+} as const;
+export type RealtimeEvent = (typeof RealtimeEvent)[keyof typeof RealtimeEvent];
+
+/** Contenu de l'appel affiché au grand écran : jamais de nom, seulement le numéro (slide 14). */
+export interface TicketCalledPayload {
+  ticketId: string;
+  number: string;
+  counterLabel: string;
+  serviceName: string;
+  callCount: number;
+  calledAt: string;
+}
