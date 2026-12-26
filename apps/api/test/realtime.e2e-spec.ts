@@ -116,6 +116,31 @@ describe('Temps réel Socket.IO (slides 3 et 6)', () => {
     await expect(called).rejects.toThrow(/non reçu/);
   });
 
+  it("administrateur du client : suit l'agence choisie, pas celle d'un autre client", async () => {
+    const other = await provisionAgency(app, 'BANK', 1);
+    await app.get(UsersService).create({
+      email: 'admin@rt.test',
+      fullName: 'Admin RT',
+      password: 'MotDePasse#2026',
+      roles: ['ADMIN'],
+      organizationId: bank.organization.id,
+      agencyId: null,
+    });
+    const http = request(app.getHttpServer());
+    const login = await http.post('/api/auth/login').send({ email: 'admin@rt.test', password: 'MotDePasse#2026' });
+    const admin = open({ token: login.body.accessToken });
+    await connected(admin);
+
+    const denied = await admin.emitWithAck('agency.watch', { agencyId: other.agency.id });
+    expect(denied).toMatchObject({ ok: false });
+    const ok = await admin.emitWithAck('agency.watch', { agencyId: bank.agency.id });
+    expect(ok).toEqual({ ok: true });
+
+    const changed = next<{ agencyId: string }>(admin, RealtimeEvent.QUEUE_CHANGED);
+    await http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, 'C').id }).expect(201);
+    expect((await changed).agencyId).toBe(bank.agency.id);
+  });
+
   it('jeton invalide : connexion refusée', async () => {
     const s = open({ token: 'faux' });
     await expect(connected(s)).rejects.toThrow();

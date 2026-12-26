@@ -11,6 +11,16 @@ export interface User {
   active: boolean;
 }
 
+export interface Agency {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  sector: 'BANK' | 'HOSPITAL' | 'CLINIC';
+  code: string;
+  name: string;
+  kioskLocked: boolean;
+}
+
 export interface KioskService {
   id: string;
   prefix: string;

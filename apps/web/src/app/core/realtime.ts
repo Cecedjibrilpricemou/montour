@@ -17,6 +17,8 @@ export interface RealtimeConnection {
   on<T>(event: string): Observable<T>;
   /** Appelé à chaque (re)connexion : recharger l'état complet par HTTP. */
   onConnect(fn: () => void): void;
+  /** Envoie un message au serveur (ex. `agency.watch`). Hors connexion, il est mis en attente. */
+  emit(event: string, payload?: unknown): void;
   close(): void;
 }
 
@@ -39,6 +41,7 @@ export class Realtime {
           return () => socket.off(event, h);
         }),
       onConnect: (fn) => socket.on('connect', fn),
+      emit: (event, payload) => void socket.emit(event, payload),
       close: () => socket.disconnect(),
     };
     destroyRef?.onDestroy(() => conn.close());

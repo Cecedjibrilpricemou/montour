@@ -16,6 +16,12 @@ export class FakeSocket {
     this.handlers.get(event)?.delete(h);
     return this;
   }
+  /** Messages envoyés au serveur par l'application. */
+  emitted: [string, unknown][] = [];
+  emit(event: string, payload?: unknown) {
+    this.emitted.push([event, payload]);
+    return this;
+  }
   disconnect() {
     this.serverEmit('disconnect');
     this.connected = false;

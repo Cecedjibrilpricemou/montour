@@ -57,6 +57,11 @@ io('http://serveur:3004', { auth: { agencyId } });
 | `queue.changed` | Personnel et écrans | `{ agencyId }` : recharger la file |
 | `device.alert` | Personnel de l'agence | `{ device: { id, name, type }, problems: ["PAPER_OUT", …] }` |
 
+**Suivre une autre agence** (administrateur du client, sans agence de rattachement) : envoyer
+`socket.emitWithAck('agency.watch', { agencyId })` ; réponse `{ ok: true }` ou
+`{ ok: false, error }` si l'agence n'est pas accessible. L'agence suivie auparavant est quittée.
+Le message est à renvoyer après chaque reconnexion.
+
 À la reconnexion, un client recharge l'état complet par HTTP (`/display`, `/agent/current`, `/queue`).
 
 ## Équipements (slide 12)
@@ -81,6 +86,8 @@ Routes ajoutées pour les interfaces :
 
 - `GET /api/agencies/{agencyId}/counters/{counterId}/display` (borne et affichages) : état
   d'un **écran de guichet** : libellé, `OPEN` / `PAUSED` / `CLOSED`, numéro appelé ou servi.
+- `GET /api/agencies` (personnel connecté) : agences accessibles : la sienne pour le personnel
+  d'agence, celles du client pour son administrateur, toutes pour le super-administrateur.
 - `GET /api/agencies/{agencyId}/services` (personnel connecté) : services de l'agence, actifs
   ou non, avec durée moyenne et quota. Le poste agent l'utilise pour les noms de service et le
   transfert : elle reste accessible quand la borne est verrouillée, contrairement à `/kiosk`.
@@ -94,6 +101,7 @@ Adresses de l'application web (port **4204** en développement, `npm run dev:web
 | `/ecran/{agencyId}/guichet/{counterId}` | Écran de guichet | Idem |
 | `/connexion` | Connexion du personnel | — |
 | `/agent` | Poste agent | Rôle `AGENT` |
+| `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
 
 **Appairer un écran ou une borne** : ouvrir une fois l'adresse avec `?jeton=<jeton d'appairage>`.
 Le jeton est rangé dans le navigateur de l'équipement puis retiré de la barre d'adresse.

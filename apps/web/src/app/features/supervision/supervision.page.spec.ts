@@ -1,0 +1,201 @@
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import type { Role } from '@qms/shared';
+import { SupervisionPage } from './supervision.page';
+import { AuthStore } from '../../core/auth.store';
+import { SOCKET_FACTORY } from '../../core/realtime';
+import { FakeSocket, fakeSocketFactory } from '../../../testing/fake-socket';
+import type { Agency, Dashboard, Device, Ticket } from '../../core/models';
+
+const agency = (id: string, name: string): Agency => ({
+  id,
+  organizationId: 'o1',
+  organizationName: 'Banque de démonstration',
+  sector: 'BANK',
+  code: id,
+  name,
+  kioskLocked: false,
+});
+const DASHBOARD: Dashboard = {
+  agencyId: 'a1',
+  agencyName: 'Agence de Kaloum',
+  serviceDay: '2026-12-26',
+  generatedAt: '2026-12-26T10:00:00Z',
+  waiting: 7,
+  inService: 2,
+  served: 41,
+  noShow: 3,
+  cancelled: 1,
+  avgWaitMinutes: 4.5,
+  avgServiceMinutes: 6.25,
+  counters: { open: 3, paused: 1, closed: 2 },
+  services: [
+    { serviceId: 's-c', prefix: 'C', name: 'Caisse', waiting: 5, issued: 30, served: 25, noShow: 2, cancelled: 0, transferred: 1, avgWaitMinutes: 5, avgServiceMinutes: 4 },
+  ],
+  agents: [{ agentId: 'u2', fullName: 'Mamadou Camara', served: 18, rejected: 2, ignored: 4, noShow: 1, avgServiceMinutes: 5.5 }],
+};
+const QUEUE: Ticket[] = [
+  {
+    id: 't9', agencyId: 'a1', number: 'C-012', serviceId: 's-c', priority: 'EMERGENCY', status: 'WAITING', language: 'fr',
+    callCount: 0, counterId: null, agentId: null, offeredToUserId: null, offerExpiresAt: null,
+    createdAt: new Date(Date.now() - 12 * 60_000).toISOString(), calledAt: null, servingAt: null, closedAt: null,
+  },
+];
+const DEVICES: Device[] = [
+  { id: 'd1', agencyId: 'a1', type: 'KIOSK', name: 'Borne entrée', lastSeenAt: null, state: null, online: false, problems: [] },
+  { id: 'd2', agencyId: 'a1', type: 'KIOSK', name: 'Borne étage', lastSeenAt: '2026-12-26T10:00:00Z', state: null, online: true, problems: ['PAPER_LOW'] },
+];
+
+describe('Supervision en direct (slides 6 et 12)', () => {
+  let fixture: ComponentFixture<SupervisionPage>;
+  let http: HttpTestingController;
+  let el: HTMLElement;
+  let sockets: FakeSocket[];
+
+  const flush = async () => {
+    for (let i = 0; i < 3; i++) {
+      await Promise.resolve();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+  };
+  const button = (label: string) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().includes(label)) as HTMLButtonElement | undefined;
+
+  const create = async (roles: Role[], agencyId: string | null, agencies = [agency('a1', 'Agence de Kaloum')]) => {
+    sockets = [];
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SOCKET_FACTORY, useValue: fakeSocketFactory(sockets) },
+      ],
+    });
+    TestBed.inject(AuthStore).setSession('jwt', {
+      id: 'u1', email: 'chef@b.c', fullName: 'Fatoumata Sylla', roles, organizationId: 'o1', agencyId, active: true,
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SupervisionPage);
+    el = fixture.nativeElement;
+    fixture.detectChanges();
+    http.expectOne('/api/agencies').flush(agencies);
+    await flush();
+  };
+  const flushAll = async (opts: { dashboard?: boolean; devices?: boolean } = { dashboard: true, devices: true }, id = 'a1') => {
+    if (opts.dashboard) http.expectOne(`/api/agencies/${id}/dashboard`).flush(DASHBOARD);
+    http.expectOne(`/api/agencies/${id}/queue`).flush(QUEUE);
+    if (opts.devices) http.expectOne(`/api/agencies/${id}/devices`).flush(DEVICES);
+    await flush();
+  };
+
+  afterEach(() => http.verify());
+
+  it('chef d’agence : indicateurs du jour, services, agents (dont propositions ignorées)', async () => {
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    const kpi = (name: string) => el.querySelector(`[data-kpi="${name}"]`)?.textContent ?? '';
+    expect(kpi('waiting')).toContain('7');
+    expect(kpi('served')).toContain('41');
+    expect(kpi('avgWait')).toContain('4,5 min');
+    expect(kpi('counters')).toContain('3');
+    expect(el.querySelector('[data-testid="services"]')!.textContent).toContain('Caisse');
+    const agents = el.querySelector('[data-testid="agents"]')!.textContent!;
+    expect(agents).toContain('Mamadou Camara');
+    expect(agents).toContain('4');
+  });
+
+  it('file en cours : numéro, priorité, minutes d’attente', async () => {
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    const q = el.querySelector('[data-testid="queue"]')!.textContent!;
+    expect(q).toContain('C-012');
+    expect(q).toContain('Urgence');
+    expect(q).toMatch(/12\s*min/);
+  });
+
+  it('équipements : hors ligne et problèmes d’imprimante signalés', async () => {
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    const d = el.querySelector('[data-testid="devices"]')!.textContent!;
+    expect(d).toContain('Borne entrée');
+    expect(d).toContain('Hors ligne');
+    expect(d).toContain('Papier bientôt épuisé');
+  });
+
+  it('mise à jour en direct : un changement de file recharge, regroupé', async () => {
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    sockets[0].serverEmit('queue.changed', { agencyId: 'a1' });
+    sockets[0].serverEmit('queue.changed', { agencyId: 'a1' });
+    sockets[0].serverEmit('queue.changed', { agencyId: 'autre-agence' });
+    await new Promise((r) => setTimeout(r, 600));
+    await flushAll({ dashboard: true, devices: false });
+  });
+
+  it('rafraîchissement de secours toutes les 30 s', async () => {
+    const spy = vi.spyOn(window, 'setInterval');
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    const call = spy.mock.calls.find(([, ms]) => ms === 30_000);
+    expect(call).toBeDefined();
+    (call![0] as () => void)();
+    await flushAll();
+    spy.mockRestore();
+  });
+
+  it('alerte équipement : bandeau et liste rechargée', async () => {
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    sockets[0].serverEmit('device.alert', { device: { id: 'd1', name: 'Borne entrée', type: 'KIOSK' }, problems: ['PAPER_OUT'] });
+    await flush();
+    expect(el.querySelector('[role="alert"]')!.textContent).toContain('Borne entrée : Plus de papier');
+    http.expectOne('/api/agencies/a1/devices').flush(DEVICES);
+    await flush();
+  });
+
+  it('rapport Excel de la période choisie', async () => {
+    const createObjectURL = vi.fn(() => 'blob:x');
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    const from = el.querySelector<HTMLInputElement>('input[name=from]')!;
+    from.value = '2026-12-01';
+    from.dispatchEvent(new Event('input'));
+    const to = el.querySelector<HTMLInputElement>('input[name=to]')!;
+    to.value = '2026-12-26';
+    to.dispatchEvent(new Event('input'));
+    await flush();
+    button('Télécharger Excel')!.click();
+    await flush();
+    const req = http.expectOne('/api/agencies/a1/reports?from=2026-12-01&to=2026-12-26&format=xlsx');
+    expect(req.request.responseType).toBe('blob');
+    req.flush(new Blob(['x']));
+    await flush();
+    expect(createObjectURL).toHaveBeenCalled();
+  });
+
+  it('accueil : voit la file, pas les indicateurs ni les équipements', async () => {
+    await create(['RECEPTION'], 'a1');
+    await flushAll({ dashboard: false, devices: false });
+    expect(el.querySelector('[data-testid="queue"]')).not.toBeNull();
+    expect(el.querySelector('[data-kpi="served"]')).toBeNull();
+    expect(el.querySelector('[data-testid="devices"]')).toBeNull();
+  });
+
+  it('administrateur du client : choisit l’agence à superviser', async () => {
+    await create(['ADMIN'], null, [agency('a1', 'Agence de Kaloum'), agency('a2', 'Agence de Matam')]);
+    await flushAll();
+    const select = el.querySelector<HTMLSelectElement>('select[name=agency]')!;
+    select.value = 'a2';
+    select.dispatchEvent(new Event('change'));
+    await flush();
+    await flushAll(undefined, 'a2');
+    expect(sockets.length).toBe(1);
+    expect(sockets[0].emitted).toContainEqual(['agency.watch', { agencyId: 'a2' }]);
+  });
+});

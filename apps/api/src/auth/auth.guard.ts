@@ -23,6 +23,9 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    // Socket.IO : la connexion est authentifiée une fois pour toutes par la passerelle
+    // (RealtimeGateway.authenticate) ; chaque message vérifie ensuite ses propres droits.
+    if (ctx.getType() !== 'http') return true;
     const targets = [ctx.getHandler(), ctx.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets))
       return true;

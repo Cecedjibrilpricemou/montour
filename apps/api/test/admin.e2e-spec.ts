@@ -128,6 +128,19 @@ describe('Administration : utilisateurs, paramétrage, journal d’audit (slides
       expect(counters.body[0].serviceIds).toHaveLength(4);
     });
 
+    it('liste des agences : chacun ne voit que les siennes', async () => {
+      const mine = await http.get('/api/agencies').set('Authorization', agent).expect(200);
+      expect(mine.body.map((a: { id: string }) => a.id)).toEqual([bank.agency.id]);
+      expect(mine.body[0]).toMatchObject({ name: bank.agency.name, kioskLocked: false, sector: 'BANK' });
+
+      const orgAdmin = await http.get('/api/agencies').set('Authorization', admin).expect(200);
+      expect(orgAdmin.body.map((a: { id: string }) => a.id)).toEqual([bank.agency.id]);
+
+      const otherList = await http.get('/api/agencies').set('Authorization', otherAdmin).expect(200);
+      expect(otherList.body.map((a: { id: string }) => a.id)).toEqual([other.agency.id]);
+      await http.get('/api/agencies').expect(401);
+    });
+
     it("le personnel lit les services de l'agence, actifs ou non, même borne verrouillée", async () => {
       await http.patch(`/api/services/${service(bank, 'K').id}`).set('Authorization', admin).send({ active: false }).expect(200);
       await http.patch(`/api/agencies/${bank.agency.id}`).set('Authorization', admin).send({ kioskLocked: true }).expect(200);

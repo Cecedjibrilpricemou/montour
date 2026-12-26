@@ -28,6 +28,7 @@ import {
   agencies,
   counterServices,
   counters,
+  organizations,
   rejectReasons,
   services,
 } from '../db/schema.js';
@@ -57,6 +58,16 @@ class ServiceAdminDto {
   @ApiProperty() sortOrder: number;
 }
 
+class AgencyListItemDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ format: 'uuid' }) organizationId: string;
+  @ApiProperty() organizationName: string;
+  @ApiProperty({ enum: ['BANK', 'HOSPITAL', 'CLINIC'] }) sector: string;
+  @ApiProperty() code: string;
+  @ApiProperty() name: string;
+  @ApiProperty() kioskLocked: boolean;
+}
+
 class CounterWithServicesDto extends CounterDto {
   @ApiProperty({ type: [String], format: 'uuid' }) serviceIds: string[];
 }
@@ -73,6 +84,39 @@ export class SettingsController {
   ) {}
 
   // ── Lecture pour le personnel de l'agence ──
+
+  @Get('agencies')
+  @ApiOperation({
+    summary: 'Agences accessibles',
+    description:
+      'Personnel d’agence : la sienne. Administrateur du client : celles du client. Super-administrateur : toutes.',
+  })
+  @ApiOkResponse({ type: [AgencyListItemDto] })
+  async agencies(@CurrentUser() u: AuthUser) {
+    const superAdmin = u.roles.includes('SUPER_ADMIN');
+    const scope = superAdmin
+      ? undefined
+      : u.agencyId
+        ? eq(agencies.id, u.agencyId)
+        : u.organizationId
+          ? eq(agencies.organizationId, u.organizationId)
+          : null;
+    if (scope === null) return [];
+    return this.db
+      .select({
+        id: agencies.id,
+        organizationId: agencies.organizationId,
+        organizationName: organizations.name,
+        sector: organizations.sector,
+        code: agencies.code,
+        name: agencies.name,
+        kioskLocked: agencies.kioskLocked,
+      })
+      .from(agencies)
+      .innerJoin(organizations, eq(organizations.id, agencies.organizationId))
+      .where(scope)
+      .orderBy(asc(organizations.name), asc(agencies.name));
+  }
 
   @Get('agencies/:agencyId/reject-reasons')
   @Roles('AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN')

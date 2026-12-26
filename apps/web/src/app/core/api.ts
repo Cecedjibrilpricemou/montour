@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
 import type {
+  Agency,
   Counter,
   CounterDisplayState,
   Dashboard,
@@ -54,6 +55,7 @@ export class Api {
   hold = (id: string, comment?: string) => this.post<Ticket>(`/api/tickets/${id}/hold`, { comment });
 
   // Supervision
+  agencies = () => this.get<Agency[]>('/api/agencies');
   queue = (agencyId: string) => this.get<Ticket[]>(`/api/agencies/${agencyId}/queue`);
   dashboard = (agencyId: string) => this.get<Dashboard>(`/api/agencies/${agencyId}/dashboard`);
   devices = (agencyId: string) => this.get<Device[]>(`/api/agencies/${agencyId}/devices`);

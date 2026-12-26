@@ -141,6 +141,24 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   paramètres d'URL aux composants dans la configuration de test, comme dans l'application.
 - Vérification : `npm test` lance désormais aussi les tests web → API **83/83**, web **41/41**.
 
+### Lot 2.6 — Supervision en direct (tests écrits avant le code)
+- Page `/supervision` : nombre de personnes qui attendent (mis en avant, jaune sur sombre),
+  au guichet, servis, absents, attente et durée de service moyennes, guichets ouverts ; file en
+  cours (urgences surlignées, minutes d'attente) ; tableaux par service et par agent (dont
+  propositions ignorées 30 s) ; équipements hors ligne ou en panne ; bandeau d'alerte à chaque
+  `device.alert` ; téléchargement du rapport Excel ou PDF de la période choisie.
+- Mise à jour : `queue.changed` regroupé sur 500 ms, plus un rafraîchissement de secours toutes
+  les 30 s. Selon le rôle : l'accueil voit la file seulement, l'audit n'a pas les équipements.
+- API (tests d'abord) : `GET /api/agencies` (agences accessibles) et message Socket.IO
+  `agency.watch` pour qu'un administrateur du client suive l'agence de son choix.
+- **Incident corrigé** : la garde d'authentification globale s'appliquait aussi aux messages
+  Socket.IO ; ne trouvant pas d'en-tête HTTP, elle rejetait le message sans réponse. La garde
+  ne contrôle désormais que les requêtes HTTP ; la connexion Socket.IO est authentifiée par la
+  passerelle et chaque message vérifie ses droits.
+- Tests : les faux minuteurs bloquent l'ordonnanceur d'Angular (lui aussi sur `setTimeout`) ;
+  les tests attendent réellement le regroupement de 500 ms.
+- Vérification : `npm test` → API **85/85**, web **52/52**.
+
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
-- Lot 2 : supervision (2.6), administration (2.5), application Electron de la borne (2.7).
+- Lot 2 : administration (2.5), application Electron de la borne (2.7).

@@ -1,0 +1,219 @@
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
+import { RealtimeEvent } from '@qms/shared';
+import { Api } from '../../core/api';
+import { apiMessage, AuthStore } from '../../core/auth.store';
+import { minutes, PRIORITY_LABELS, PROBLEM_LABELS, STATUS_LABELS } from '../../core/labels';
+import type { Agency, Dashboard, Device, Ticket } from '../../core/models';
+import { Realtime, type RealtimeConnection } from '../../core/realtime';
+
+/** Rafraîchissement de secours si un événement temps réel est perdu. */
+const FALLBACK_REFRESH_MS = 30_000;
+/** Regroupe les rafales de changements de file (heure de pointe). */
+const DEBOUNCE_MS = 500;
+
+interface DeviceAlert {
+  id: number;
+  text: string;
+}
+
+/** Date du jour au format AAAA-MM-JJ, heure locale de l'agence. */
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Supervision en direct (slides 6, 12 et 18) : indicateurs du jour, file en cours, guichets,
+ * agents, équipements, rapports Excel / PDF. L'accueil ne voit que la file.
+ */
+@Component({
+  selector: 'app-supervision',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DatePipe],
+  templateUrl: './supervision.page.html',
+  styleUrl: './supervision.page.scss',
+})
+export class SupervisionPage implements OnInit, OnDestroy {
+  private readonly api = inject(Api);
+  private readonly auth = inject(AuthStore);
+  private readonly router = inject(Router);
+  private readonly realtime = inject(Realtime);
+  private readonly destroyRef = inject(DestroyRef);
+
+  protected readonly user = this.auth.user;
+  protected readonly canDashboard = computed(() => this.auth.hasRole('SUPERVISOR', 'ADMIN', 'AUDITOR'));
+  protected readonly canDevices = computed(() => this.auth.hasRole('SUPERVISOR', 'ADMIN'));
+
+  protected readonly agencies = signal<Agency[]>([]);
+  protected readonly agencyId = signal<string | null>(null);
+  protected readonly agency = computed(() => this.agencies().find((a) => a.id === this.agencyId()) ?? null);
+  protected readonly dashboard = signal<Dashboard | null>(null);
+  protected readonly queue = signal<Ticket[]>([]);
+  protected readonly devices = signal<Device[]>([]);
+  protected readonly alerts = signal<DeviceAlert[]>([]);
+  protected readonly error = signal<string | null>(null);
+  protected readonly updatedAt = signal<Date | null>(null);
+  protected readonly connected = signal(true);
+  private readonly now = signal(Date.now());
+
+  protected readonly from = signal(today());
+  protected readonly to = signal(today());
+  protected readonly downloading = signal<'xlsx' | 'pdf' | null>(null);
+
+  protected readonly serviceNames = computed(
+    () => new Map((this.dashboard()?.services ?? []).map((s) => [s.serviceId, `${s.prefix} ${s.name}`])),
+  );
+  protected readonly devicesDown = computed(() => this.devices().filter((d) => !d.online || d.problems.length).length);
+
+  protected readonly minutes = minutes;
+  protected readonly priorityLabels = PRIORITY_LABELS;
+  protected readonly statusLabels = STATUS_LABELS;
+  protected readonly problemLabels = PROBLEM_LABELS;
+
+  private conn?: RealtimeConnection;
+  private pending?: ReturnType<typeof setTimeout>;
+  private interval?: ReturnType<typeof setInterval>;
+  private alertSeq = 0;
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const list = await this.api.agencies();
+      this.agencies.set(list);
+      const mine = this.user()?.agencyId;
+      this.agencyId.set(list.find((a) => a.id === mine)?.id ?? list[0]?.id ?? null);
+    } catch (e) {
+      this.error.set(apiMessage(e));
+      return;
+    }
+    if (!this.agencyId()) {
+      this.error.set('Aucune agence à superviser pour ce compte.');
+      return;
+    }
+    void this.reload(true);
+    this.listen();
+    this.interval = setInterval(() => void this.reload(true), FALLBACK_REFRESH_MS);
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.pending);
+    clearInterval(this.interval);
+  }
+
+  private listen(): void {
+    const token = this.auth.token();
+    if (!token) return;
+    const conn = (this.conn = this.realtime.connect({ token }, this.destroyRef));
+    let first = true;
+    conn.onConnect(() => {
+      this.connected.set(true);
+      this.watch();
+      if (!first) void this.reload(true);
+      first = false;
+    });
+    conn
+      .on<void>('disconnect')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.connected.set(false));
+    conn
+      .on<{ agencyId: string }>(RealtimeEvent.QUEUE_CHANGED)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((e) => {
+        if (e.agencyId !== this.agencyId()) return;
+        clearTimeout(this.pending);
+        this.pending = setTimeout(() => void this.reload(false), DEBOUNCE_MS);
+      });
+    conn
+      .on<{ device: { name: string }; problems: string[] }>(RealtimeEvent.DEVICE_ALERT)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((e) => {
+        const what = e.problems.map((p) => PROBLEM_LABELS[p] ?? p).join(', ');
+        this.alerts.update((list) => [{ id: ++this.alertSeq, text: `${e.device.name} : ${what}` }, ...list].slice(0, 5));
+        if (this.canDevices()) void this.loadDevices();
+      });
+    this.watch();
+  }
+
+  /** Demande au serveur les événements de l'agence suivie (utile à l'administrateur du client). */
+  private watch(): void {
+    const id = this.agencyId();
+    if (id) this.conn?.emit('agency.watch', { agencyId: id });
+  }
+
+  protected selectAgency(id: string): void {
+    if (id === this.agencyId()) return;
+    this.agencyId.set(id);
+    this.dashboard.set(null);
+    this.queue.set([]);
+    this.devices.set([]);
+    this.alerts.set([]);
+    this.watch();
+    void this.reload(true);
+  }
+
+  private async reload(withDevices: boolean): Promise<void> {
+    const id = this.agencyId();
+    if (!id) return;
+    try {
+      const [dashboard, queue] = await Promise.all([
+        this.canDashboard() ? this.api.dashboard(id) : Promise.resolve(null),
+        this.api.queue(id),
+        withDevices ? this.loadDevices() : Promise.resolve(),
+      ]);
+      if (id !== this.agencyId()) return;
+      this.dashboard.set(dashboard);
+      this.queue.set(queue);
+      this.updatedAt.set(new Date());
+      this.now.set(Date.now());
+      this.error.set(null);
+    } catch (e) {
+      this.error.set(apiMessage(e));
+    }
+  }
+
+  private async loadDevices(): Promise<void> {
+    const id = this.agencyId();
+    if (!id || !this.canDevices()) return;
+    const list = await this.api.devices(id);
+    if (id === this.agencyId()) this.devices.set(list);
+  }
+
+  protected waitedMinutes(t: Ticket): number {
+    return Math.max(0, Math.floor((this.now() - Date.parse(t.createdAt)) / 60_000));
+  }
+
+  protected dismiss(id: number): void {
+    this.alerts.update((list) => list.filter((a) => a.id !== id));
+  }
+
+  protected val(e: Event): string {
+    return (e.target as HTMLInputElement).value;
+  }
+
+  protected async download(format: 'xlsx' | 'pdf'): Promise<void> {
+    const id = this.agencyId();
+    if (!id || this.downloading()) return;
+    this.downloading.set(format);
+    this.error.set(null);
+    try {
+      const blob = await this.api.reportFile(id, this.from(), this.to(), format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rapport-${this.agency()?.code ?? 'agence'}-${this.from()}-${this.to()}.${format}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      this.error.set(apiMessage(e, 'Le rapport n’a pas pu être produit. Vérifiez la période (un an au plus).'));
+    } finally {
+      this.downloading.set(null);
+    }
+  }
+
+  protected logout(): void {
+    this.auth.logout();
+    void this.router.navigateByUrl('/connexion');
+  }
+}

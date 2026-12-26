@@ -1,6 +1,9 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
+  ConnectedSocket,
+  MessageBody,
+  SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
   type OnGatewayInit,
@@ -9,6 +12,7 @@ import type { Server, Socket } from 'socket.io';
 import type { Subscription } from 'rxjs';
 import { RealtimeEvent, type TicketCalledPayload } from '@qms/shared';
 import type { AuthUser } from '../auth/auth.types.js';
+import { AccessService } from '../auth/access.service.js';
 import { QueueEvents } from '../queue/queue-events.js';
 import { DevicesService } from '../devices/devices.service.js';
 import { InjectDb, type Db } from '../db/db.module.js';
@@ -27,7 +31,9 @@ export function publicTicket(t: TicketRow) {
 /**
  * Passerelle temps réel. Salles :
  * - `agent:<userId>`   : propositions de tickets à l'agent (connexion avec jeton) ;
- * - `agency:<id>`      : mises à jour de la file (personnel connecté) ;
+ * - `agency:<id>`      : mises à jour de la file (personnel connecté). Le personnel rattaché
+ *                        à une agence la rejoint d'office ; un administrateur du client choisit
+ *                        l'agence suivie avec le message `agency.watch` ;
  * - `display:<id>`     : grand écran et écrans de guichet (jeton d'équipement `deviceToken`, ou
  *                        `agencyId` seul si l'agence n'est pas verrouillée).
  */
@@ -43,8 +49,36 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
     private readonly jwt: JwtService,
     private readonly events: QueueEvents,
     private readonly devices: DevicesService,
+    private readonly access: AccessService,
     @InjectDb() private readonly db: Db,
   ) {}
+
+  /**
+   * Suivre une agence (supervision) : quitte l'agence suivie auparavant, après contrôle d'accès.
+   * Réponse (accusé de réception) : `{ ok: true }` ou `{ ok: false, error }`.
+   */
+  @SubscribeMessage('agency.watch')
+  async watch(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody() body: { agencyId?: string },
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    const user = socket.data.user as AuthUser | undefined;
+    const agencyId = body?.agencyId;
+    if (!user) return { ok: false, error: 'Réservé au personnel connecté' };
+    if (!agencyId || !UUID.test(agencyId))
+      return { ok: false, error: 'Agence invalide' };
+    try {
+      await this.access.assertAgency(user, agencyId);
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : 'Accès refusé' };
+    }
+    for (const room of socket.rooms) {
+      if (room.startsWith('agency:') && room !== `agency:${agencyId}`)
+        await socket.leave(room);
+    }
+    await socket.join(`agency:${agencyId}`);
+    return { ok: true };
+  }
 
   afterInit(server: Server) {
     server.use(async (socket: Socket, next) => {
