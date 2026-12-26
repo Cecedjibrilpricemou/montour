@@ -5,8 +5,11 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
@@ -80,6 +83,24 @@ export class KioskController {
     @Param('counterId', ParseUUIDPipe) counterId: string,
   ) {
     return this.queue.counterDisplay(agencyId, counterId);
+  }
+
+  @Get('counters/:counterId/agent-photo')
+  @ApiOperation({
+    summary: 'Photo de l’agent présent au guichet',
+    description: 'Seulement si l’agence a choisi « nom et photo » et que le guichet est ouvert ou en pause.',
+  })
+  @ApiOkResponse({ description: 'Image JPEG, PNG ou WebP' })
+  async agentPhoto(
+    @Param('agencyId', ParseUUIDPipe) agencyId: string,
+    @Param('counterId', ParseUUIDPipe) counterId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const photo = await this.queue.counterAgentPhoto(agencyId, counterId);
+    res.setHeader('Content-Type', photo.mime);
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return new StreamableFile(photo.data);
   }
 
   @Get('display')

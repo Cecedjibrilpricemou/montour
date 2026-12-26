@@ -76,8 +76,10 @@ export class Api {
   setCounterServices = (id: string, serviceIds: string[]) => this.put<Counter>(`/api/counters/${id}/services`, { serviceIds });
   addRejectReason = (organizationId: string, label: string) =>
     this.post<RejectReason>(`/api/organizations/${organizationId}/reject-reasons`, { label });
-  updateAgency = (id: string, body: { name?: string; kioskLocked?: boolean }) =>
-    this.patch<{ id: string; name: string; kioskLocked: boolean }>(`/api/agencies/${id}`, body);
+  updateAgency = (id: string, body: Partial<Pick<Agency, 'name' | 'kioskLocked' | 'counterAgentDisplay'>>) =>
+    this.patch<Pick<Agency, 'id' | 'name' | 'kioskLocked' | 'counterAgentDisplay'>>(`/api/agencies/${id}`, body);
+  setUserPhoto = (id: string, image: string) => this.put<void>(`/api/users/${id}/photo`, { image });
+  removeUserPhoto = (id: string) => this.del(`/api/users/${id}/photo`);
   registerDevice = (agencyId: string, type: string, name: string) =>
     this.post<{ device: Device; token: string }>(`/api/agencies/${agencyId}/devices`, { type, name });
   removeDevice = (id: string) => this.del(`/api/devices/${id}`);

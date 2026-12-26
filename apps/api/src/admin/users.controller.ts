@@ -2,15 +2,19 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -21,7 +25,8 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { UsersService } from '../auth/users.service.js';
 import { UserDto } from '../auth/auth.dto.js';
 import { AuditService } from '../audit/audit.service.js';
-import { CreateUserDto, ResetPasswordDto, UpdateUserDto } from './admin.dto.js';
+import { CreateUserDto, PhotoDto, ResetPasswordDto, UpdateUserDto } from './admin.dto.js';
+import { PhotosService } from './photos.service.js';
 
 @ApiTags('Administration')
 @ApiCookieAuth()
@@ -32,7 +37,46 @@ export class UsersController {
     private readonly users: UsersService,
     private readonly access: AccessService,
     private readonly audit: AuditService,
+    private readonly photos: PhotosService,
   ) {}
+
+  // ── Photo (écran de guichet) ──
+
+  @Put('me/photo')
+  @HttpCode(204)
+  @Roles('AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR')
+  @ApiOperation({ summary: 'Ma photo (écran de guichet, si l’agence l’affiche)' })
+  @ApiNoContentResponse({ description: 'Photo enregistrée' })
+  async setMyPhoto(@Body() dto: PhotoDto, @CurrentUser() u: AuthUser) {
+    await this.photos.set(u.sub, dto.image);
+  }
+
+  @Delete('me/photo')
+  @HttpCode(204)
+  @Roles('AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR')
+  @ApiOperation({ summary: 'Retirer ma photo' })
+  async removeMyPhoto(@CurrentUser() u: AuthUser) {
+    await this.photos.remove(u.sub);
+  }
+
+  @Put(':userId/photo')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Photo d’un agent (écran de guichet)' })
+  @ApiNoContentResponse({ description: 'Photo enregistrée' })
+  async setPhoto(@Param('userId', ParseUUIDPipe) id: string, @Body() dto: PhotoDto, @CurrentUser() u: AuthUser) {
+    const target = await this.access.manageUser(u, id);
+    await this.photos.set(id, dto.image);
+    await this.audit.log(u, { organizationId: target.organizationId, action: 'user.photo.update', entity: 'user', entityId: id });
+  }
+
+  @Delete(':userId/photo')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Retirer la photo d’un agent' })
+  async removePhoto(@Param('userId', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
+    const target = await this.access.manageUser(u, id);
+    await this.photos.remove(id);
+    await this.audit.log(u, { organizationId: target.organizationId, action: 'user.photo.delete', entity: 'user', entityId: id });
+  }
 
   @Get()
   @ApiOperation({ summary: 'Utilisateurs de son organisation' })

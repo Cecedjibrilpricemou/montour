@@ -7,6 +7,7 @@ import { AdminReasons } from './admin-reasons';
 import { AdminDevices } from './admin-devices';
 import { AGENCY, COUNTERS, SERVICES, user } from './admin-fixtures';
 import type { HttpTestingController } from '@angular/common/http/testing';
+import { PHOTO_RESIZER } from '../../ui/photo';
 
 let http: HttpTestingController;
 afterEach(() => http?.verify());
@@ -86,6 +87,26 @@ describe('Administration (slides 6 et 11)', () => {
       expect(p.el.textContent).toContain('Mot de passe modifié');
     });
 
+    it('photo d’un agent : réduite dans le navigateur puis envoyée', async () => {
+      const resize = vi.fn().mockResolvedValue('data:image/jpeg;base64,AAAA');
+      const p = await renderPage(AdminUsers, { inputs: { agency: AGENCY }, providers: [{ provide: PHOTO_RESIZER, useValue: resize }] });
+      http = p.http;
+      http.expectOne('/api/users').flush(USERS);
+      await p.flush();
+      const input = p.el.querySelector<HTMLInputElement>('input[type=file][name=photo-u2]')!;
+      const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+      Object.defineProperty(input, 'files', { value: [file] });
+      input.dispatchEvent(new Event('change'));
+      await p.flush();
+      expect(resize).toHaveBeenCalledWith(file);
+      const req = http.expectOne('/api/users/u2/photo');
+      expect(req.request.method).toBe('PUT');
+      expect(req.request.body).toEqual({ image: 'data:image/jpeg;base64,AAAA' });
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      await p.flush();
+      expect(p.el.querySelector('[role=status]')!.textContent).toContain('Photo de Mamadou Camara enregistrée');
+    });
+
     it("on ne désactive pas son propre compte", async () => {
       const p = await setup();
       expect(p.button('Désactiver', p.row('Kadiatou Barry'))).toBeUndefined();
@@ -136,6 +157,21 @@ describe('Administration (slides 6 et 11)', () => {
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual({ serviceIds: ['s-c', 's-k'] });
       req.flush({ ...COUNTERS[0], serviceIds: ['s-c', 's-k'] });
+      await p.flush();
+    });
+
+    it('écran de guichet : afficher le nom (et la photo) de l’agent présent', async () => {
+      const p = await renderPage(AdminCounters, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      expect(p.el.querySelector<HTMLInputElement>('input[name=counterAgentDisplay][value=NONE]')!.checked).toBe(true);
+      await p.check('input[name=counterAgentDisplay][value=NAME_PHOTO]', true);
+      const req = http.expectOne('/api/agencies/a1');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ counterAgentDisplay: 'NAME_PHOTO' });
+      req.flush({ ...AGENCY, counterAgentDisplay: 'NAME_PHOTO' });
       await p.flush();
     });
 

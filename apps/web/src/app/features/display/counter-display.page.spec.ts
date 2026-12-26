@@ -45,6 +45,27 @@ describe('Écran de guichet (slides 6 et 12)', () => {
     expect(el.textContent).toContain('Caisse');
   });
 
+  it('agent présent : prénom et photo, si l’agence l’affiche', async () => {
+    http.expectOne(url).flush({
+      label: 'Guichet 3',
+      status: 'OPEN',
+      current: null,
+      agent: { name: 'Mariama D.', photoUrl: '/api/agencies/a1/counters/c1/agent-photo?v=1' },
+    });
+    await flush();
+    expect(el.querySelector('[data-testid=agent]')!.textContent).toContain('Mariama D.');
+    const img = el.querySelector<HTMLImageElement>('[data-testid=agent] img')!;
+    expect(img.getAttribute('src')).toBe('/api/agencies/a1/counters/c1/agent-photo?v=1');
+    expect(img.alt).toBe('');
+  });
+
+  it('agent sans photo : initiale à la place', async () => {
+    http.expectOne(url).flush({ label: 'Guichet 3', status: 'OPEN', current: null, agent: { name: 'Mariama D.', photoUrl: null } });
+    await flush();
+    expect(el.querySelector('[data-testid=agent] img')).toBeNull();
+    expect(el.querySelector('[data-testid=agent] .initial')!.textContent).toContain('M');
+  });
+
   it('guichet fermé : clairement indiqué', async () => {
     http.expectOne(url).flush({ label: 'Guichet 3', status: 'CLOSED', current: null });
     await flush();

@@ -323,6 +323,18 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   case « poste de confiance », changer de compte.
 - Guide : [otp-brevo.md](otp-brevo.md).
 
+### Agent sur l'écran de guichet : prénom et photo (tests écrits avant le code)
+- **Réglage par agence** (Administration → Guichets) : rien (par défaut), le prénom (« Mariama D. »),
+  ou le prénom et la photo. Respect de la vie privée : jamais le nom complet, rien par défaut.
+- **Photo** : envoyée par l'administrateur (Utilisateurs → Photo) ou par l'agent lui-même
+  (`PUT /api/users/me/photo`) ; recadrée au carré et réduite à 320 px dans le navigateur ; le
+  serveur vérifie le vrai format (premiers octets : JPEG, PNG, WebP) et la taille (300 Ko). Table
+  `user_photos` (migration `0005_agent_photo`) : la photo reste sur le serveur de l'agence, jamais
+  synchronisée. Servie à l'écran par `GET /api/agencies/{id}/counters/{id}/agent-photo` seulement
+  si le guichet est ouvert ou en pause et le réglage sur « photo » (borne verrouillée : jeton requis).
+- **Écran de guichet** refait : état en pastille (ouvert, en pause, fermé), numéro appelé en très
+  grand, message utile quand le guichet est libre ou fermé, agent présent en bas (photo ou initiale).
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

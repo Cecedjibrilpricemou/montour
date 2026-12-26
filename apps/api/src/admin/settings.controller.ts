@@ -66,6 +66,7 @@ class AgencyListItemDto {
   @ApiProperty() code: string;
   @ApiProperty() name: string;
   @ApiProperty() kioskLocked: boolean;
+  @ApiProperty({ enum: ['NONE', 'NAME', 'NAME_PHOTO'] }) counterAgentDisplay: string;
 }
 
 class CounterWithServicesDto extends CounterDto {
@@ -111,6 +112,7 @@ export class SettingsController {
         code: agencies.code,
         name: agencies.name,
         kioskLocked: agencies.kioskLocked,
+        counterAgentDisplay: agencies.counterAgentDisplay,
       })
       .from(agencies)
       .innerJoin(organizations, eq(organizations.id, agencies.organizationId))
@@ -196,7 +198,7 @@ export class SettingsController {
 
   @Patch('agencies/:agencyId')
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Modifier une agence (nom, borne verrouillée)' })
+  @ApiOperation({ summary: 'Modifier une agence (nom, borne verrouillée, agent sur l’écran de guichet)' })
   async updateAgency(
     @Param('agencyId', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAgencyDto,

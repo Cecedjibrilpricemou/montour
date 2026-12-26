@@ -196,4 +196,11 @@ export class CounterDisplayDto {
   @ApiProperty({ enum: ['OPEN', 'PAUSED', 'CLOSED'] }) status: string;
   @ApiProperty({ type: CallDto, nullable: true, description: 'Numéro appelé ou en cours à ce guichet' })
   current: CallDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: "Agent présent, selon le réglage de l'agence (`counterAgentDisplay`)",
+    example: { name: 'Mariama D.', photoUrl: '/api/agencies/…/counters/…/agent-photo?v=1767000000000' },
+  })
+  agent: { name: string; photoUrl: string | null } | null;
 }

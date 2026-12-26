@@ -17,6 +17,7 @@ const agency = (id: string, name: string): Agency => ({
   code: id,
   name,
   kioskLocked: false,
+  counterAgentDisplay: 'NONE',
 });
 const DASHBOARD: Dashboard = {
   agencyId: 'a1',

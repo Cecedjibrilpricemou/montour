@@ -1,9 +1,15 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import type { Agency, Counter, ServiceAdmin } from '../../core/models';
 
 const STATUS: Record<Counter['status'], string> = { OPEN: 'Ouvert', PAUSED: 'En pause', CLOSED: 'Fermé' };
+
+const AGENT_DISPLAY: { value: Agency['counterAgentDisplay']; label: string; hint: string }[] = [
+  { value: 'NONE', label: 'Rien', hint: 'Seulement le guichet et le numéro.' },
+  { value: 'NAME', label: 'Le prénom', hint: '« Mariama D. » : prénom et initiale du nom.' },
+  { value: 'NAME_PHOTO', label: 'Le prénom et la photo', hint: 'Photo ajoutée dans Utilisateurs. Elle reste sur le serveur de l’agence.' },
+];
 
 /** Guichets : services traités par chacun (un guichet garde au moins un service). */
 @Component({
@@ -14,6 +20,19 @@ const STATUS: Record<Counter['status'], string> = { OPEN: 'Ouvert', PAUSED: 'En 
     <div class="head"><h2>Guichets</h2></div>
     <p class="hint">Un client n’est proposé qu’aux guichets qui traitent son service.</p>
     @if (error(); as e) { <p class="error banner" role="alert">{{ e }}</p> }
+
+    <fieldset class="panel agent-display">
+      <legend>Écran de guichet : afficher l’agent présent</legend>
+      <div class="options">
+        @for (o of agentDisplay; track o.value) {
+          <label class="option" [class.selected]="mode() === o.value">
+            <input type="radio" name="counterAgentDisplay" [value]="o.value" [checked]="mode() === o.value" [disabled]="busy()" (change)="setMode(o.value)" />
+            <span><strong>{{ o.label }}</strong><small>{{ o.hint }}</small></span>
+          </label>
+        }
+      </div>
+    </fieldset>
+
     <div class="panel">
       <table>
         <thead><tr><th scope="col">Guichet</th><th scope="col">État</th><th scope="col">Services traités</th></tr></thead>
@@ -40,9 +59,24 @@ const STATUS: Record<Counter['status'], string> = { OPEN: 'Ouvert', PAUSED: 'En 
       </table>
     </div>
   `,
+  styles: `
+    .agent-display { margin: 0; }
+    .agent-display legend { float: left; width: 100%; font-weight: 700; font-size: var(--t1); margin-bottom: 0.8rem; }
+    .options { clear: both; display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.6rem; }
+    .option { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.75rem 0.85rem; border: 1px solid var(--line); border-radius: var(--r-s); cursor: pointer; }
+    .option:hover { border-color: var(--ink-3); }
+    .option.selected { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); background: var(--surface-2); }
+    .option input { margin-top: 0.2rem; accent-color: var(--ink); width: 1.05rem; height: 1.05rem; }
+    .option span { display: grid; gap: 0.15rem; }
+    .option small { color: var(--ink-3); font-size: var(--t-1); line-height: 1.35; }
+  `,
 })
 export class AdminCounters {
   readonly agency = input.required<Agency>();
+  /** L'agence modifiée (réglage de l'écran de guichet), pour que la page tienne sa liste à jour. */
+  readonly agencyChange = output<Agency>();
+  protected readonly agentDisplay = AGENT_DISPLAY;
+  protected readonly mode = linkedSignal(() => this.agency().counterAgentDisplay ?? 'NONE');
   private readonly api = inject(Api);
   protected readonly counters = signal<Counter[]>([]);
   protected readonly services = signal<ServiceAdmin[]>([]);
@@ -64,6 +98,21 @@ export class AdminCounters {
       this.services.set(services);
     } catch (e) {
       this.error.set(apiMessage(e));
+    }
+  }
+
+  protected async setMode(value: Agency['counterAgentDisplay']): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    this.mode.set(value);
+    try {
+      const res = await this.api.updateAgency(this.agency().id, { counterAgentDisplay: value });
+      this.agencyChange.emit({ ...this.agency(), counterAgentDisplay: res.counterAgentDisplay });
+    } catch (e) {
+      this.mode.set(this.agency().counterAgentDisplay);
+      this.error.set(apiMessage(e));
+    } finally {
+      this.busy.set(false);
     }
   }
 

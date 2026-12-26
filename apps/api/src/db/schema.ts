@@ -6,6 +6,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   char,
   date,
   index,
@@ -58,6 +59,8 @@ export const agencies = pgTable(
     timezone: text('timezone').notNull().default('Africa/Conakry'),
     /** Borne et affichages réservés aux équipements enregistrés (jeton d'appairage). */
     kioskLocked: boolean('kiosk_locked').notNull().default(false),
+    /** Écran de guichet : rien, le nom, ou le nom et la photo de l'agent présent. */
+    counterAgentDisplay: text('counter_agent_display').$type<'NONE' | 'NAME' | 'NAME_PHOTO'>().notNull().default('NONE'),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('agencies_org_code_uq').on(t.organizationId, t.code)],
@@ -378,3 +381,15 @@ export const trustedDevices = pgTable(
   },
   (t) => [index('trusted_devices_user_idx').on(t.userId)],
 );
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+/** Photo d'un agent (écran de guichet). Reste sur le serveur de l'agence : jamais synchronisée. */
+export const userPhotos = pgTable('user_photos', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  mime: text('mime').notNull(),
+  data: bytea('data').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});

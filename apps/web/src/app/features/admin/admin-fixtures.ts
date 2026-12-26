@@ -8,6 +8,7 @@ export const AGENCY: Agency = {
   code: 'KAL',
   name: 'Agence de Kaloum',
   kioskLocked: false,
+  counterAgentDisplay: 'NONE',
 };
 
 export const svc = (id: string, prefix: string, fr: string, over: Partial<ServiceAdmin> = {}): ServiceAdmin => ({

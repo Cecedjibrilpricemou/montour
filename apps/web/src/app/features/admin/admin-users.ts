@@ -4,6 +4,7 @@ import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { ROLE_LABELS } from '../../core/labels';
 import type { Agency, User } from '../../core/models';
+import { PHOTO_RESIZER } from '../../ui/photo';
 
 /** Rôles attribuables par l'administrateur du client (le super-administrateur est réservé à l'éditeur). */
 const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR', 'MANAGER', 'CUSTOMER_EXPERIENCE'];
@@ -70,6 +71,11 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
                   </form>
                 } @else {
                   <div class="actions">
+                    <label class="btn small photo" [class.disabled]="busy()">
+                      Photo
+                      <input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" [name]="'photo-' + u.id"
+                        [attr.aria-label]="'Photo de ' + u.fullName" [disabled]="busy()" (change)="uploadPhoto(u, $event)" />
+                    </label>
                     <button class="btn small" type="button" (click)="startReset(u)">Nouveau mot de passe</button>
                     @if (u.id !== me()) {
                       <button class="btn small" [class.btn-danger]="u.active" type="button" (click)="toggleActive(u)" [disabled]="busy()">
@@ -87,11 +93,17 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
       </table>
     </div>
   `,
+  styles: `
+    .photo { position: relative; cursor: pointer; }
+    .photo:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+    .photo.disabled { opacity: 0.45; pointer-events: none; }
+  `,
 })
 export class AdminUsers implements OnInit {
   readonly agency = input.required<Agency>();
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
+  private readonly resize = inject(PHOTO_RESIZER);
   protected readonly me = computed(() => this.auth.user()?.id);
 
   protected readonly users = signal<User[]>([]);
@@ -180,6 +192,17 @@ export class AdminUsers implements OnInit {
       const updated = await this.api.updateUser(u.id, { active: !u.active });
       this.users.update((list) => list.map((x) => (x.id === u.id ? updated : x)));
     });
+
+  /** Photo pour l'écran de guichet : recadrée et réduite dans le navigateur, puis envoyée. */
+  protected uploadPhoto(u: User, e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return Promise.resolve();
+    return this.run(async () => {
+      await this.api.setUserPhoto(u.id, await this.resize(file));
+      this.notice.set(`Photo de ${u.fullName} enregistrée. Elle s’affiche si l’agence montre la photo sur l’écran de guichet.`);
+    }).finally(() => (input.value = ''));
+  }
 
   protected startReset(u: User): void {
     this.newPassword.set('');

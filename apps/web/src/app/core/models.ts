@@ -19,6 +19,8 @@ export interface Agency {
   code: string;
   name: string;
   kioskLocked: boolean;
+  /** Écran de guichet : rien, le nom, ou le nom et la photo de l'agent présent. */
+  counterAgentDisplay: 'NONE' | 'NAME' | 'NAME_PHOTO';
 }
 
 /** Client vu par le super-administrateur : agences, guichets, administrateurs actifs. */
@@ -134,6 +136,8 @@ export interface CounterDisplayState {
   label: string;
   status: 'OPEN' | 'PAUSED' | 'CLOSED';
   current: Call | null;
+  /** Agent présent, si l'agence l'affiche. */
+  agent?: { name: string; photoUrl: string | null } | null;
 }
 
 export interface RejectReason {

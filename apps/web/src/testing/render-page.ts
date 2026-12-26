@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { Type } from '@angular/core';
+import type { Provider, Type } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
@@ -11,7 +11,7 @@ import { FakeSocket, fakeSocketFactory } from './fake-socket';
 /** Monte une page avec un utilisateur connecté, un faux serveur HTTP et une fausse connexion temps réel. */
 export async function renderPage<T>(
   component: Type<T>,
-  opts: { roles?: Role[]; agencyId?: string | null; inputs?: Record<string, unknown> } = {},
+  opts: { roles?: Role[]; agencyId?: string | null; inputs?: Record<string, unknown>; providers?: Provider[] } = {},
 ) {
   const sockets: FakeSocket[] = [];
   localStorage.clear();
@@ -21,6 +21,7 @@ export async function renderPage<T>(
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: SOCKET_FACTORY, useValue: fakeSocketFactory(sockets) },
+      ...(opts.providers ?? []),
     ],
   });
   TestBed.inject(AuthStore).setUser({

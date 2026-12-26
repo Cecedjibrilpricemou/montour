@@ -183,4 +183,19 @@ export class UpdateAgencyDto {
   @IsOptional()
   @IsBoolean()
   kioskLocked?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['NONE', 'NAME', 'NAME_PHOTO'],
+    description: "Écran de guichet : rien, le nom (« Mariama D. »), ou le nom et la photo de l'agent présent",
+  })
+  @IsOptional()
+  @IsIn(['NONE', 'NAME', 'NAME_PHOTO'])
+  counterAgentDisplay?: 'NONE' | 'NAME' | 'NAME_PHOTO';
+}
+
+export class PhotoDto {
+  @ApiProperty({ description: 'Data URL JPEG, PNG ou WebP, 300 Ko au plus (recadrée carrée par l’application)', example: 'data:image/jpeg;base64,/9j/4AAQ…' })
+  @IsString()
+  @MaxLength(1_000_000)
+  image: string;
 }

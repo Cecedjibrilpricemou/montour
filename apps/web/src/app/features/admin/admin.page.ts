@@ -51,7 +51,7 @@ type Tab = 'users' | 'services' | 'counters' | 'reasons' | 'devices';
         @switch (tab()) {
           @case ('users') { <app-admin-users [agency]="a" /> }
           @case ('services') { <app-admin-services [agency]="a" /> }
-          @case ('counters') { <app-admin-counters [agency]="a" /> }
+          @case ('counters') { <app-admin-counters [agency]="a" (agencyChange)="replaceAgency($event)" /> }
           @case ('reasons') { <app-admin-reasons [agency]="a" /> }
           @case ('devices') { <app-admin-devices [agency]="a" (agencyChange)="replaceAgency($event)" /> }
         }

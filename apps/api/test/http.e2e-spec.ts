@@ -163,7 +163,7 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
     it('numéro en cours au guichet, ouvert ou fermé', async () => {
       const counterId = bank.counters[0].id;
       let res = await http.get(`/api/agencies/${bank.agency.id}/counters/${counterId}/display`).expect(200);
-      expect(res.body).toEqual({ label: 'Guichet 1', status: 'CLOSED', current: null });
+      expect(res.body).toEqual({ label: 'Guichet 1', status: 'CLOSED', current: null, agent: null });
 
       const token = await login('agent1@banque.test');
       await http.post(`/api/counters/${counterId}/open`).set('Cookie', token).expect(201);

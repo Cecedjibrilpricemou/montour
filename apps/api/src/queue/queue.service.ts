@@ -39,6 +39,8 @@ import {
   ticketEvents,
   ticketSteps,
   tickets,
+  userPhotos,
+  users,
 } from '../db/schema.js';
 import { QueueEvents, type QueueEvent } from './queue-events.js';
 import type {
@@ -712,13 +714,15 @@ export class QueueService {
     return { current: recent[0] ?? null, recent };
   }
 
-  /** Écran de guichet : libellé, ouvert ou fermé, numéro appelé ou en cours (slide 6). */
+  /** Écran de guichet : libellé, ouvert ou fermé, numéro appelé ou en cours, agent présent (slide 6). */
   async counterDisplay(agencyId: string, counterId: string) {
-    const [counter] = await this.db
-      .select()
+    const [row] = await this.db
+      .select({ counter: counters, mode: agencies.counterAgentDisplay })
       .from(counters)
+      .innerJoin(agencies, eq(agencies.id, counters.agencyId))
       .where(and(eq(counters.id, counterId), eq(counters.agencyId, agencyId)));
-    if (!counter) throw new NotFoundException('Guichet introuvable');
+    if (!row) throw new NotFoundException('Guichet introuvable');
+    const { counter, mode } = row;
     const [cur] = await this.db
       .select({
         ticketId: tickets.id,
@@ -736,7 +740,47 @@ export class QueueService {
       label: counter.label,
       status: counter.status,
       current: cur ? { ...cur, counterLabel: counter.label, serviceName: cur.serviceName.fr } : null,
+      agent: await this.counterAgent(agencyId, counter, mode),
     };
+  }
+
+  /** Agent présent au guichet, selon le réglage de l'agence ; null si rien à montrer. */
+  private async counterAgent(
+    agencyId: string,
+    counter: typeof counters.$inferSelect,
+    mode: 'NONE' | 'NAME' | 'NAME_PHOTO',
+  ): Promise<{ name: string; photoUrl: string | null } | null> {
+    if (mode === 'NONE' || counter.status === 'CLOSED' || !counter.currentAgentId) return null;
+    const [a] = await this.db
+      .select({ fullName: users.fullName, photoAt: userPhotos.updatedAt })
+      .from(users)
+      .leftJoin(userPhotos, eq(userPhotos.userId, users.id))
+      .where(eq(users.id, counter.currentAgentId));
+    if (!a) return null;
+    const photoUrl =
+      mode === 'NAME_PHOTO' && a.photoAt
+        ? `/api/agencies/${agencyId}/counters/${counter.id}/agent-photo?v=${a.photoAt.getTime()}`
+        : null;
+    return { name: shortName(a.fullName), photoUrl };
+  }
+
+  /** Photo de l'agent présent au guichet (mode « nom et photo » seulement). */
+  async counterAgentPhoto(agencyId: string, counterId: string): Promise<{ mime: string; data: Buffer }> {
+    const [row] = await this.db
+      .select({ mime: userPhotos.mime, data: userPhotos.data })
+      .from(counters)
+      .innerJoin(agencies, eq(agencies.id, counters.agencyId))
+      .innerJoin(userPhotos, eq(userPhotos.userId, counters.currentAgentId))
+      .where(
+        and(
+          eq(counters.id, counterId),
+          eq(counters.agencyId, agencyId),
+          eq(agencies.counterAgentDisplay, 'NAME_PHOTO'),
+          inArray(counters.status, ['OPEN', 'PAUSED']),
+        ),
+      );
+    if (!row) throw new NotFoundException('Aucune photo à afficher');
+    return row;
   }
 
   /** Ticket proposé à l'agent ou en cours à son guichet. */
@@ -1045,4 +1089,11 @@ export class QueueService {
 
 function toSnake(s: string): string {
   return s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+}
+
+/** « Mariama Sow Diallo » → « Mariama D. » : reconnaissable au guichet, sans nom complet affiché. */
+export function shortName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length < 2) return parts[0] ?? '';
+  return `${parts[0]} ${parts.at(-1)![0].toUpperCase()}.`;
 }

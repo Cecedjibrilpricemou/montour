@@ -48,6 +48,7 @@ Branche : `lot2/frontend`
 | 2.4 | Écran de guichet : numéro en cours, ouvert / fermé | 6, 12 | ✅ |
 | 2.5 | Administration : services, guichets, utilisateurs, rôles, motifs de rejet | 6, 11 | ✅ |
 | 2.6 | Tableau de bord superviseur en direct | 6, 12 | ✅ |
+| 2.8 | Écran de guichet : prénom et photo de l'agent présent (réglage par agence, désactivé par défaut) | 6 | ✅ 9 + 4 tests |
 | 2.7 | Application Electron de la borne : impression ESC/POS, état de l'imprimante, mode kiosque | 12, 13 | ✅ (à valider sur l'imprimante réelle) |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

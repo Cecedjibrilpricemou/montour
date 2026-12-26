@@ -8,37 +8,85 @@ import type { CounterDisplayState } from '../../core/models';
 import { Realtime } from '../../core/realtime';
 import { displayAuth } from '../../core/realtime-auth';
 
-/** Écran de guichet (10-22 pouces) : libellé, numéro en cours, ouvert ou fermé. */
+/** Écran de guichet (10-22 pouces) : libellé, état, numéro en cours, agent présent (si l'agence l'affiche). */
 @Component({
   selector: 'app-counter-display',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (state(); as s) {
-      <main class="counter" [class.closed]="s.status !== 'OPEN'">
-        <p class="label">{{ s.label }}</p>
-        @if (s.status === 'OPEN') {
-          @if (s.current; as c) {
-            <p class="number">{{ c.number }}</p>
-            <p class="service">{{ c.serviceName }}</p>
+      <main class="counter" [class.closed]="s.status === 'CLOSED'" [class.paused]="s.status === 'PAUSED'">
+        <header class="top">
+          <p class="label">{{ s.label }}</p>
+          <p class="state"><span class="dot"></span>{{ statusLabel[s.status] }}</p>
+        </header>
+        <section class="center">
+          @if (s.status === 'OPEN') {
+            @if (s.current; as c) {
+              <p class="caption">Numéro appelé</p>
+              <p class="number">{{ c.number }}</p>
+              <p class="service">{{ c.serviceName }}</p>
+            } @else {
+              <p class="free">Ouvert</p>
+              <p class="service">Prochain numéro dans un instant</p>
+            }
           } @else {
-            <p class="free">Ouvert</p>
+            <p class="free">{{ s.status === 'PAUSED' ? 'En pause' : 'Fermé' }}</p>
+            @if (s.status === 'CLOSED') { <p class="service">Merci de vous adresser à un autre guichet</p> }
           }
-        } @else {
-          <p class="free">{{ s.status === 'PAUSED' ? 'En pause' : 'Fermé' }}</p>
+        </section>
+        @if (s.agent; as a) {
+          <footer class="agent" data-testid="agent">
+            @if (a.photoUrl) {
+              <img [src]="a.photoUrl" alt="" width="96" height="96" />
+            } @else {
+              <span class="initial" aria-hidden="true">{{ a.name.charAt(0) }}</span>
+            }
+            <span class="name">{{ a.name }}</span>
+          </footer>
         }
       </main>
     }
   `,
   styles: `
-    :host { display: block; height: 100dvh; background: var(--ink); color: #fff; }
-    .counter { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 4vw; }
+    :host { display: block; height: 100dvh; background: var(--ink); color: #fff; overflow: hidden; }
+    .counter {
+      height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 3.5vh 4vw;
+      background: radial-gradient(120% 80% at 50% 45%, #1a2f55 0%, var(--ink) 70%);
+    }
     .counter p { margin: 0; }
-    .label { font-size: clamp(1.5rem, 6vw, 5rem); font-weight: 700; opacity: .85; }
-    .number { font-size: clamp(4rem, 26vw, 20rem); font-weight: 800; line-height: 1; color: var(--signal); letter-spacing: -0.02em; }
-    .service { font-size: clamp(1.25rem, 5vw, 3.5rem); opacity: .8; }
-    .free { font-size: clamp(2.5rem, 14vw, 10rem); font-weight: 800; }
-    .closed { background: #3a2230; }
-    .closed .free { color: #ffb4b4; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 2vw; }
+    .label { font-size: clamp(1.5rem, 6vw, 5rem); font-weight: 800; letter-spacing: -0.01em; }
+    .state {
+      display: inline-flex; align-items: center; gap: 0.6em; padding: 0.35em 0.9em; border-radius: 999px;
+      font-size: clamp(1rem, 2.6vw, 2rem); font-weight: 700; background: rgba(46, 204, 113, 0.16); color: #7ff0b0;
+    }
+    .state .dot { width: 0.6em; height: 0.6em; border-radius: 50%; background: currentColor; }
+    .paused .state { background: rgba(255, 199, 44, 0.16); color: var(--signal); }
+    .closed .state { background: rgba(255, 120, 120, 0.16); color: #ffb4b4; }
+    .center { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 1.2vh; }
+    .caption { font-size: clamp(1rem, 3vw, 2.4rem); font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+    .number {
+      font-size: clamp(4rem, 26vw, 22rem); font-weight: 800; line-height: 0.95; color: var(--signal);
+      letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    }
+    .service { font-size: clamp(1.25rem, 4.5vw, 3.5rem); color: rgba(255, 255, 255, 0.82); }
+    .free { font-size: clamp(2.5rem, 14vw, 11rem); font-weight: 800; line-height: 1; }
+    .closed { background: radial-gradient(120% 80% at 50% 45%, #4a2638 0%, #2e1622 75%); }
+    .closed .free { color: #ffc2c2; }
+    .paused .free { color: var(--signal); }
+    .agent {
+      justify-self: center; display: inline-flex; align-items: center; gap: 1.2vw;
+      padding: 0.8vh 2.2vw 0.8vh 0.8vh; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .agent img, .agent .initial {
+      width: clamp(3rem, 9vh, 7rem); height: clamp(3rem, 9vh, 7rem); border-radius: 50%; object-fit: cover; flex: none;
+    }
+    .agent .initial {
+      display: grid; place-items: center; background: var(--signal); color: var(--signal-ink);
+      font-size: clamp(1.5rem, 4.5vh, 3.5rem); font-weight: 800;
+    }
+    .agent .name { font-size: clamp(1.25rem, 4.5vh, 3.5rem); font-weight: 700; }
   `,
 })
 export class CounterDisplayPage implements OnInit, OnDestroy {
@@ -50,6 +98,7 @@ export class CounterDisplayPage implements OnInit, OnDestroy {
   private readonly device = inject(DeviceStore);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly state = signal<CounterDisplayState | null>(null);
+  protected readonly statusLabel: Record<CounterDisplayState['status'], string> = { OPEN: 'Ouvert', PAUSED: 'En pause', CLOSED: 'Fermé' };
   private pending?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {

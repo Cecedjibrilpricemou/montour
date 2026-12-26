@@ -54,6 +54,13 @@ Rejet : `POST /api/tickets/{id}/reject` avec `comment` obligatoire et `outcome` 
 `TRANSFER` (+ `targetServiceId`) ou `CANCEL`. Sans réponse en 30 s, le ticket est proposé à un
 autre agent. Au-delà de 3 appels : `no-show` ou `hold`.
 
+## Agent sur l'écran de guichet
+
+- Réglage de l'agence : `PATCH /api/agencies/{id}` `{ counterAgentDisplay: "NONE" | "NAME" | "NAME_PHOTO" }`.
+- Photo : `PUT /api/users/{id}/photo` (administrateur) ou `PUT /api/users/me/photo` (soi-même),
+  corps `{ image: "data:image/jpeg;base64,…" }`, JPEG, PNG ou WebP, 300 Ko au plus ; `DELETE` pour retirer.
+- `GET /api/agencies/{id}/counters/{counterId}/display` renvoie `agent: { name, photoUrl } | null`.
+
 ## Temps réel (Socket.IO, même port)
 
 ```js
