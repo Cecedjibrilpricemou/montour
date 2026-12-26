@@ -85,6 +85,20 @@
     </section>
 
     <section class="actions">
+      @if (holding()) {
+        <form class="reject" (submit)="$event.preventDefault(); hold()">
+          <h2>Mettre {{ t.number }} en attente</h2>
+          <p class="quiet">Le client garde sa place. L’accueil ou le chef d’agence le remettra en file.</p>
+          <div class="field">
+            <label for="hold-comment">Motif (facultatif)</label>
+            <textarea id="hold-comment" name="holdComment" rows="2" maxlength="500" [value]="holdComment()" (input)="holdComment.set(val($event))"></textarea>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" type="submit" [disabled]="busy()">Confirmer la mise en attente</button>
+            <button class="btn" type="button" (click)="holding.set(false)">Retour</button>
+          </div>
+        </form>
+      } @else {
       @switch (t.status) {
         @case ('OFFERED') {
           @if (!rejecting()) {
@@ -144,6 +158,7 @@
           <button class="btn big" type="button" (click)="recall()" [disabled]="busy() || !canRecall()">
             <app-icon name="speaker" [size]="22" /> Rappeler
           </button>
+          <button class="btn big" type="button" (click)="startHold()" [disabled]="busy()">Mettre en attente</button>
           <button class="btn btn-danger big" type="button" (click)="noShow()" [disabled]="busy()">Absent</button>
         }
         @case ('SERVING') {
@@ -152,6 +167,7 @@
               <app-icon name="check" [size]="22" /> Terminer
             </button>
             <button class="btn big" type="button" (click)="startTransfer()" [disabled]="busy() || !transferTargets().length">Transférer</button>
+            <button class="btn big" type="button" (click)="startHold()" [disabled]="busy()">Mettre en attente</button>
           } @else {
             <form class="reject" (submit)="$event.preventDefault(); transfer()">
               <h2>Transférer {{ t.number }}</h2>
@@ -171,6 +187,7 @@
             </form>
           }
         }
+      }
       }
     </section>
   } @else {

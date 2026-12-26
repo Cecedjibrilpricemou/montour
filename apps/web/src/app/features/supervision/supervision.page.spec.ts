@@ -43,6 +43,7 @@ const QUEUE: Ticket[] = [
     createdAt: new Date(Date.now() - 12 * 60_000).toISOString(), calledAt: null, servingAt: null, closedAt: null,
   },
 ];
+const HELD: Ticket = { ...QUEUE[0], id: 't7', number: 'K-003', serviceId: 's-k', priority: 'NORMAL', status: 'ON_HOLD', callCount: 3 };
 const DEVICES: Device[] = [
   { id: 'd1', agencyId: 'a1', type: 'KIOSK', name: 'Borne entrée', lastSeenAt: null, state: null, online: false, problems: [] },
   { id: 'd2', agencyId: 'a1', type: 'KIOSK', name: 'Borne étage', lastSeenAt: '2026-12-26T10:00:00Z', state: null, online: true, problems: ['PAPER_LOW'] },
@@ -61,8 +62,8 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     }
     fixture.detectChanges();
   };
-  const button = (label: string) =>
-    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim().includes(label)) as HTMLButtonElement | undefined;
+  const button = (label: string, root: ParentNode = el) =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.trim().includes(label)) as HTMLButtonElement | undefined;
 
   const create = async (roles: Role[], agencyId: string | null, agencies = [agency('a1', 'Agence de Kaloum')]) => {
     sockets = [];
@@ -115,6 +116,49 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     expect(q).toContain('C-012');
     expect(q).toContain('Urgence');
     expect(q).toMatch(/12\s*min/);
+  });
+
+  it('clients mis de côté : listés à part ; l’accueil les remet en file ou annule avec un commentaire', async () => {
+    await create(['RECEPTION'], 'a1');
+    http.expectOne('/api/agencies/a1/queue').flush([...QUEUE, HELD]);
+    await flush();
+    const held = el.querySelector('[data-testid="held"]')!;
+    expect(held.textContent).toContain('K-003');
+    expect(el.querySelector('[data-testid="queue"]')!.textContent).not.toContain('K-003');
+
+    button('Remettre en file', held)!.click();
+    await flush();
+    http.expectOne('/api/tickets/t7/requeue').flush({ ...HELD, status: 'WAITING' });
+    await flush();
+    http.expectOne('/api/agencies/a1/queue').flush([...QUEUE, HELD]);
+    await flush();
+
+    button('Annuler', el.querySelector('[data-testid="held"]')!)!.click();
+    await flush();
+    const confirm = () => button('Confirmer l’annulation', el.querySelector('[data-testid="held"]')!)!;
+    expect(confirm().disabled).toBe(true);
+    const input = el.querySelector<HTMLInputElement>('input[name=cancelComment]')!;
+    input.value = 'Client reparti';
+    input.dispatchEvent(new Event('input'));
+    await flush();
+    confirm().click();
+    await flush();
+    const req = http.expectOne('/api/tickets/t7/cancel');
+    expect(req.request.body).toEqual({ comment: 'Client reparti' });
+    req.flush({ ...HELD, status: 'CANCELLED' });
+    await flush();
+    http.expectOne('/api/agencies/a1/queue').flush(QUEUE);
+    await flush();
+    expect(el.querySelector('[data-testid="held"]')!).toBeNull();
+  });
+
+  it("l'audit voit les clients mis de côté sans pouvoir agir", async () => {
+    await create(['AUDITOR'], 'a1');
+    http.expectOne('/api/agencies/a1/dashboard').flush(DASHBOARD);
+    http.expectOne('/api/agencies/a1/queue').flush([HELD]);
+    await flush();
+    expect(el.querySelector('[data-testid="held"]')!.textContent).toContain('K-003');
+    expect(button('Remettre en file')).toBeUndefined();
   });
 
   it('équipements : hors ligne et problèmes d’imprimante signalés', async () => {

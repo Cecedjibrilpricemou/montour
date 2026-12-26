@@ -213,6 +213,16 @@ describe('Administration (slides 6 et 11)', () => {
       confirm.mockRestore();
     });
 
+    it("adresses de la borne, du grand écran et de chaque écran de guichet, avec l'identifiant de l'agence", async () => {
+      const p = await setup();
+      const box = p.el.querySelector('[data-testid="addresses"]')!.textContent!;
+      expect(box).toContain('a1');
+      expect(box).toContain(`${location.origin}/borne/a1`);
+      expect(box).toContain(`${location.origin}/ecran/a1`);
+      expect(box).toContain('Guichet 2');
+      expect(box).toContain(`${location.origin}/ecran/a1/guichet/c2`);
+    });
+
     it('verrouiller la borne et les écrans', async () => {
       const p = await setup();
       await p.check('input[name=kioskLocked]', true);

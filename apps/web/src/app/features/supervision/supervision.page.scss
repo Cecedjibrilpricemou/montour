@@ -61,3 +61,12 @@ td.warn { color: var(--alert); font-weight: 700; }
 
 .report { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .report .row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
+.held { border-color: #f3c2c9; }
+.held-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.held-list li { display: grid; gap: 0.4rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+.held-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+.held-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6rem; }
+.held .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cancel { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.cancel input { flex: 1 1 12rem; font: inherit; padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: var(--r-s); }

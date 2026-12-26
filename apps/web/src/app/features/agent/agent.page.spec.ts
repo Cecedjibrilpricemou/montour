@@ -204,6 +204,21 @@ describe('Poste agent (slides 3 et 6)', () => {
     expect(el.textContent).toContain('En attente du prochain client');
   });
 
+  it('mettre en attente après 3 appels (slide 3) : motif facultatif, le poste se libère', async () => {
+    await setup([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }], ticket({ status: 'CALLED', callCount: 3, agentId: ME, offeredToUserId: null }));
+    await click('Mettre en attente');
+    const comment = el.querySelector<HTMLTextAreaElement>('textarea[name=holdComment]')!;
+    comment.value = 'Client parti chercher sa pièce';
+    comment.dispatchEvent(new Event('input'));
+    await flush();
+    await click('Confirmer la mise en attente');
+    const req = http.expectOne('/api/tickets/t1/hold');
+    expect(req.request.body).toEqual({ comment: 'Client parti chercher sa pièce' });
+    req.flush(ticket({ status: 'ON_HOLD', callCount: 3, agentId: ME, offeredToUserId: null }));
+    await flush();
+    expect(el.textContent).toContain('En attente du prochain client');
+  });
+
   it('service en cours : terminer libère le poste ; pause et fermeture bloquées pendant le service', async () => {
     await setup(
       [{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }],

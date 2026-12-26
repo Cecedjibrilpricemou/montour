@@ -56,14 +56,14 @@
 
   <div class="grid">
     <section class="panel queue" data-testid="queue">
-      <h2>File en cours <span class="count">{{ queue().length }}</span></h2>
-      @if (queue().length) {
+      <h2>File en cours <span class="count">{{ inQueue().length }}</span></h2>
+      @if (inQueue().length) {
         <table>
           <thead>
             <tr><th scope="col">Numéro</th><th scope="col">Service</th><th scope="col">Priorité</th><th scope="col">État</th><th scope="col" class="num">Attente</th></tr>
           </thead>
           <tbody>
-            @for (t of queue(); track t.id) {
+            @for (t of inQueue(); track t.id) {
               <tr [class.urgent]="t.priority === 'EMERGENCY'">
                 <td class="ticket-number">{{ t.number }}</td>
                 <td>{{ serviceNames().get(t.serviceId) ?? t.number.charAt(0) }}</td>
@@ -80,6 +80,37 @@
     </section>
 
     <div class="side">
+      @if (held().length) {
+        <section class="panel held" data-testid="held">
+          <h2>Mis de côté <span class="count bad">{{ held().length }}</span></h2>
+          <ul class="held-list">
+            @for (t of held(); track t.id) {
+              <li>
+                <div class="held-head">
+                  <span class="ticket-number">{{ t.number }}</span>
+                  <span class="quiet">{{ serviceNames().get(t.serviceId) ?? '' }}, depuis {{ waitedMinutes(t) }} min</span>
+                </div>
+                @if (canHandleHeld()) {
+                  @if (cancelling() === t.id) {
+                    <form class="cancel" (submit)="$event.preventDefault(); confirmCancel(t)">
+                      <label class="visually-hidden" [for]="'cancel-' + t.id">Motif de l’annulation de {{ t.number }}</label>
+                      <input [id]="'cancel-' + t.id" name="cancelComment" maxlength="500" placeholder="Motif (obligatoire)" [value]="cancelComment()" (input)="cancelComment.set(val($event))" />
+                      <button class="btn small btn-danger" type="submit" [disabled]="acting() || cancelComment().trim().length < 2">Confirmer l’annulation</button>
+                      <button class="btn small" type="button" (click)="cancelling.set(null)">Retour</button>
+                    </form>
+                  } @else {
+                    <div class="row">
+                      <button class="btn small btn-primary" type="button" (click)="requeue(t)" [disabled]="acting()">Remettre en file</button>
+                      <button class="btn small" type="button" (click)="startCancel(t)" [disabled]="acting()">Annuler</button>
+                    </div>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       @if (canDevices()) {
         <section class="panel" data-testid="devices">
           <h2>Équipements

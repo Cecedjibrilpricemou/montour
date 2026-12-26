@@ -223,6 +223,15 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
     signe de vie est désormais journalisé (`[borne] signe de vie …`) pour le dépannage.
 - Vérification : `npm test` → partagé **37/37**, API **88/88**, web **69/69**, borne **24/24**.
 
+### Compléments de la version de base (tests écrits avant le code)
+- **Mise en attente** (slide 3, « absent après 3 appels : mise en attente ») : bouton au poste
+  agent pendant l'appel ou le service, motif facultatif ; le client garde sa place (heure
+  d'arrivée conservée). En supervision, liste « Mis de côté » : l'accueil et le chef d'agence
+  remettent en file ou annulent (motif obligatoire) ; l'audit voit la liste sans agir.
+- **Adresses des équipements** dans Administration > Équipements : identifiant de l'agence,
+  adresse de la borne, du grand écran et de chaque écran de guichet, avec bouton Copier.
+- Vérification : `npm test` → partagé **37/37**, API **88/88**, web **73/73**, borne **24/24**.
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

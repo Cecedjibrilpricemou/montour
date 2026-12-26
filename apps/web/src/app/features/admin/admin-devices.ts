@@ -31,6 +31,23 @@ type Registrable = (typeof REGISTRABLE)[number];
         équipement enregistré ci-dessous. À activer une fois tous les équipements appairés.</p>
     </div>
 
+    <div class="panel" data-testid="addresses">
+      <h3>Adresses à ouvrir sur les équipements</h3>
+      <p class="hint">Identifiant de l’agence : <code>{{ agency().id }}</code>. Quand la borne et les écrans sont
+        verrouillés, utilisez l’adresse avec jeton donnée à l’enregistrement de l’équipement.</p>
+      <table>
+        <tbody>
+          @for (a of addresses(); track a.url) {
+            <tr>
+              <th scope="row">{{ a.label }}</th>
+              <td><code class="url">{{ a.url }}</code></td>
+              <td><div class="actions"><button class="btn small" type="button" (click)="copy(a.url)">Copier</button></div></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
     @if (issued(); as t) {
       <div class="panel token" data-testid="token" role="status">
         <h3>Jeton de « {{ t.name }} »</h3>
@@ -91,6 +108,8 @@ type Registrable = (typeof REGISTRABLE)[number];
     .lock .hint { margin-top: 0.4rem; }
     .token { border: 2px solid var(--ink); display: grid; gap: 0.6rem; }
     .token p { margin: 0; }
+    .url { word-break: break-all; font-size: var(--t-1); }
+    [data-testid='addresses'] th { color: var(--ink); white-space: nowrap; }
     .secret { display: block; padding: 0.6rem 0.8rem; background: var(--paper); border-radius: var(--r-s); word-break: break-all; font-size: var(--t-1); }
   `,
 })
@@ -112,6 +131,16 @@ export class AdminDevices {
   protected readonly valid = computed(
     () => this.name().trim().length >= 2 && (this.type() !== 'COUNTER_DISPLAY' || !!this.counterId()),
   );
+  /** Adresses de la borne, du grand écran et de chaque écran de guichet sur ce serveur. */
+  protected readonly addresses = computed(() => {
+    const a = this.agency().id;
+    const o = location.origin;
+    return [
+      { label: 'Borne', url: `${o}/borne/${a}` },
+      { label: 'Grand écran d’appel', url: `${o}/ecran/${a}` },
+      ...this.counters().map((c) => ({ label: `Écran ${c.label}`, url: `${o}/ecran/${a}/guichet/${c.id}` })),
+    ];
+  });
   protected readonly issued = signal<{ name: string; token: string; link: string | null } | null>(null);
 
   protected readonly registrable = REGISTRABLE;

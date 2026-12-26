@@ -46,12 +46,19 @@ export class SupervisionPage implements OnInit, OnDestroy {
   protected readonly user = this.auth.user;
   protected readonly canDashboard = computed(() => this.auth.hasRole('SUPERVISOR', 'ADMIN', 'AUDITOR'));
   protected readonly canDevices = computed(() => this.auth.hasRole('SUPERVISOR', 'ADMIN'));
+  /** Remise en file et annulation des clients mis de côté (accueil, chef d'agence). */
+  protected readonly canHandleHeld = computed(() => this.auth.hasRole('RECEPTION', 'SUPERVISOR'));
 
   protected readonly agencies = signal<Agency[]>([]);
   protected readonly agencyId = signal<string | null>(null);
   protected readonly agency = computed(() => this.agencies().find((a) => a.id === this.agencyId()) ?? null);
   protected readonly dashboard = signal<Dashboard | null>(null);
   protected readonly queue = signal<Ticket[]>([]);
+  protected readonly inQueue = computed(() => this.queue().filter((t) => t.status !== 'ON_HOLD'));
+  protected readonly held = computed(() => this.queue().filter((t) => t.status === 'ON_HOLD'));
+  protected readonly cancelling = signal<string | null>(null);
+  protected readonly cancelComment = signal('');
+  protected readonly acting = signal(false);
   protected readonly devices = signal<Device[]>([]);
   protected readonly alerts = signal<DeviceAlert[]>([]);
   protected readonly error = signal<string | null>(null);
@@ -183,6 +190,30 @@ export class SupervisionPage implements OnInit, OnDestroy {
   protected waitedMinutes(t: Ticket): number {
     return Math.max(0, Math.floor((this.now() - Date.parse(t.createdAt)) / 60_000));
   }
+
+  private async act(fn: () => Promise<unknown>): Promise<void> {
+    if (this.acting()) return;
+    this.acting.set(true);
+    this.error.set(null);
+    try {
+      await fn();
+      this.cancelling.set(null);
+    } catch (e) {
+      this.error.set(apiMessage(e));
+    } finally {
+      this.acting.set(false);
+    }
+    await this.reload(false);
+  }
+
+  protected requeue = (t: Ticket) => this.act(() => this.api.requeue(t.id));
+
+  protected startCancel(t: Ticket): void {
+    this.cancelComment.set('');
+    this.cancelling.set(t.id);
+  }
+
+  protected confirmCancel = (t: Ticket) => this.act(() => this.api.cancel(t.id, this.cancelComment().trim()));
 
   protected dismiss(id: number): void {
     this.alerts.update((list) => list.filter((a) => a.id !== id));

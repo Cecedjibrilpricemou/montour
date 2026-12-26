@@ -52,7 +52,9 @@ export class Api {
   close = (id: string) => this.post<Ticket>(`/api/tickets/${id}/close`);
   noShow = (id: string) => this.post<Ticket>(`/api/tickets/${id}/no-show`);
   transfer = (id: string, targetServiceId: string) => this.post<Ticket>(`/api/tickets/${id}/transfer`, { targetServiceId });
-  hold = (id: string, comment?: string) => this.post<Ticket>(`/api/tickets/${id}/hold`, { comment });
+  hold = (id: string, comment?: string) => this.post<Ticket>(`/api/tickets/${id}/hold`, comment ? { comment } : {});
+  requeue = (id: string) => this.post<Ticket>(`/api/tickets/${id}/requeue`);
+  cancel = (id: string, comment: string) => this.post<Ticket>(`/api/tickets/${id}/cancel`, { comment });
 
   // Supervision
   agencies = () => this.get<Agency[]>('/api/agencies');

@@ -85,6 +85,9 @@ export class AgentPage implements OnInit, OnDestroy {
 
   // Transfert pendant le service
   protected readonly transferring = signal(false);
+  // Mise en attente (absent après 3 appels, opération à valider…)
+  protected readonly holding = signal(false);
+  protected readonly holdComment = signal('');
 
   protected readonly maxCalls = MAX_CALLS;
   protected readonly priorityLabels = PRIORITY_LABELS;
@@ -181,6 +184,7 @@ export class AgentPage implements OnInit, OnDestroy {
     this.now.set(Date.now());
     if (!mine || t.id !== previous || t.status !== 'OFFERED') this.resetReject();
     if (!mine || t.status !== 'SERVING') this.transferring.set(false);
+    if (!mine || t.id !== previous || (t.status !== 'CALLED' && t.status !== 'SERVING')) this.holding.set(false);
   }
 
   private resetReject(): void {
@@ -246,6 +250,14 @@ export class AgentPage implements OnInit, OnDestroy {
   protected finish = () => this.act(this.api.close);
   protected noShow = () => this.act(this.api.noShow);
   protected transfer = () => this.act((id) => this.api.transfer(id, this.target()));
+
+  protected startHold(): void {
+    this.holdComment.set('');
+    this.transferring.set(false);
+    this.holding.set(true);
+  }
+
+  protected hold = () => this.act((id) => this.api.hold(id, this.holdComment().trim() || undefined));
 
   protected startTransfer(): void {
     this.target.set('');
