@@ -167,7 +167,14 @@ du compte, déconnexion confirmée.
 | `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
 | `/admin?section=…` | Utilisateurs (`users`, par défaut), services, guichets (`counters`), motifs de rejet (`reasons`), équipements (`devices`) | Administrateur |
 | `/profil` | Mon profil : photo, nom, mot de passe, appareils connectés (`#securite`) | Toute personne connectée |
-| `/clients` | Créer un client et ses agences ; dans le cloud, relier une agence (jeton) | Super-administrateur (page d'accueil après connexion) |
+| `/editeur` | Tableau de bord de l'éditeur : clients par secteur (agences, guichets), totaux, dossiers à compléter, derniers clients | Super-administrateur (page d'accueil après connexion) |
+| `/clients?secteur=BANK\|HOSPITAL\|CLINIC&client={id}` | Liste des clients : filtre par secteur, recherche, fiche et dossier ; `client` ouvre directement le dossier d'un client ; dans le cloud, relier une agence (jeton) | Super-administrateur |
+| `/clients/nouveau` | Créer un client : client, administrateur, dossier (création bloquée tant qu'une pièce obligatoire manque) | Super-administrateur |
+| `/parametres` | Paramètres de la plateforme (lecture seule) : serveur, e-mails, connexion et sécurité, règles du dossier ; e-mail de test | Super-administrateur |
+
+Menu du super-administrateur : Tableau de bord, **Clients** (dépliant : tous, banques, hôpitaux,
+cliniques avec leur nombre, nouveau client), Paramètres. Le menu se **réduit en barre d'icônes**
+(choix gardé dans le navigateur, nom de chaque entrée en infobulle).
 
 En production, **l'API sert aussi l'application web** (build Angular `apps/web/dist/web/browser`,
 ou le dossier indiqué par `WEB_DIST`) : borne, écrans et postes s'ouvrent sur
@@ -202,6 +209,16 @@ administrateur**, rien de plus. C'est ensuite le client qui crée ses agences et
 | `DELETE /api/organizations/{id}/documents/{code}` | Retire une pièce **conseillée** (`204`). Une pièce obligatoire se remplace, elle ne se retire pas → `400` |
 
 Les routes du dossier sont réservées au super-administrateur : l'administrateur du client → `403`.
+
+### Paramètres de la plateforme
+
+| Route | Rôle |
+|-------|------|
+| `GET /api/platform/settings` | Réglages en vigueur, **sans aucun secret** : `mode` (`agency`/`cloud`), `publicUrl`, `mail` (`service`, `ready`, `senderName`, `senderEmail`), `loginCode`, `sessionHours`, `kioskLockForced`, `centralServer`, `documents` (`maxBytes`, `types`) |
+| `POST /api/platform/test-email` | Envoie un e-mail de test **à l'adresse du super-administrateur connecté** (aucune autre adresse possible) ; renvoie `sentTo`. Envoi impossible → `502` avec un message pour l'utilisateur ; tracé au journal d'audit (`platform.test-email`) |
+
+Réservées au super-administrateur (autre rôle → `403`). Les réglages se changent au déploiement
+(variables d'environnement), pas depuis l'écran.
 
 ### Dossier du client : pièces à fournir
 

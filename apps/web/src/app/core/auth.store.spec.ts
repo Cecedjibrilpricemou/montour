@@ -114,7 +114,7 @@ describe('AuthStore', () => {
     expect(AuthStore.homeFor(['AGENT'])).toBe('/agent');
     expect(AuthStore.homeFor(['ADMIN'])).toBe('/admin');
     expect(AuthStore.homeFor(['RECEPTION'])).toBe('/supervision');
-    expect(AuthStore.homeFor(['SUPER_ADMIN'])).toBe('/clients');
+    expect(AuthStore.homeFor(['SUPER_ADMIN'])).toBe('/editeur');
   });
 
   it('déconnexion : la session est fermée sur le serveur', async () => {

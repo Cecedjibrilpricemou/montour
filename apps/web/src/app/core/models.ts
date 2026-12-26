@@ -100,6 +100,18 @@ export interface SyncedAgency {
   lastSyncAt: string | null;
 }
 
+/** Réglages de la plateforme, lus par l'éditeur (aucun secret). */
+export interface PlatformSettings {
+  mode: 'agency' | 'cloud';
+  publicUrl: string | null;
+  mail: { service: 'none' | 'brevo' | 'log'; ready: boolean; senderName: string; senderEmail: string | null };
+  loginCode: boolean;
+  sessionHours: number;
+  kioskLockForced: boolean;
+  centralServer: boolean;
+  documents: { maxBytes: number; types: string[] };
+}
+
 export interface Health {
   status: string;
   database: string;

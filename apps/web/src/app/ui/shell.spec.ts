@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { ShellState } from '../core/shell-state';
-import type { Profile } from '../core/models';
+import type { Client, Profile } from '../core/models';
 import { renderPage } from '../../testing/render-page';
 import { Shell } from './shell';
 
@@ -28,25 +28,69 @@ const PROFILE: Profile = {
   createdAt: '2026-01-10T09:00:00Z',
 };
 
-async function setup(roles: Profile['roles'] = ['ADMIN'], profile: Partial<Profile> = {}) {
+const client = (id: string, sector: Client['sector']): Client => ({
+  id, name: id, sector, createdAt: '2026-12-20T09:00:00Z', admins: 1, agencies: [], documents: [],
+});
+
+async function setup(roles: Profile['roles'] = ['ADMIN'], profile: Partial<Profile> = {}, clients: Client[] = []) {
   const p = await renderPage(Shell, { roles, providers: [ROUTES] });
   p.http.expectOne('/api/me').flush({ ...PROFILE, roles, ...profile });
+  // L'éditeur : le menu compte ses clients par secteur.
+  if (roles.includes('SUPER_ADMIN')) p.http.expectOne('/api/organizations').flush(clients);
   await p.flush();
   return p;
 }
-const navLinks = (el: HTMLElement) => [...el.querySelectorAll('.nav > a')].map((a) => a.getAttribute('href'));
+const navLinks = (el: HTMLElement) => [...el.querySelectorAll('.nav a.item')].map((a) => a.getAttribute('href'));
 const dialog = (el: HTMLElement) => el.querySelector<HTMLElement>('[role=alertdialog]');
 
 describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
   it('le menu ne montre que les espaces permis par le rôle', async () => {
     expect(navLinks((await setup(['ADMIN'])).el)).toEqual(['/supervision', '/admin']);
     TestBed.resetTestingModule();
-    // L'éditeur ne gère que ses clients : ni supervision ni administration d'une agence.
-    expect(navLinks((await setup(['SUPER_ADMIN'])).el)).toEqual(['/clients']);
+    // L'éditeur a son espace : ni supervision ni administration d'une agence.
+    expect(navLinks((await setup(['SUPER_ADMIN'])).el)).toEqual(['/editeur', '/clients', '/parametres']);
     TestBed.resetTestingModule();
     expect(navLinks((await setup(['AGENT'])).el)).toEqual(['/agent']);
     TestBed.resetTestingModule();
     expect(navLinks((await setup(['AGENT', 'SUPERVISOR'])).el)).toEqual(['/agent', '/supervision']);
+  });
+
+  it('éditeur : « Clients » se déplie sur les secteurs, avec le nombre de clients de chacun', async () => {
+    const p = await setup(['SUPER_ADMIN'], {}, [client('a', 'BANK'), client('b', 'BANK'), client('c', 'HOSPITAL')]);
+    const subs = () => [...p.el.querySelectorAll('#menu-clients a')];
+    expect(subs().map((a) => a.textContent!.replace(/\s+/g, ' ').trim())).toEqual([
+      'Tous les clients 3',
+      'Banques 2',
+      'Hôpitaux 1',
+      'Cliniques 0',
+      'Nouveau client',
+    ]);
+    expect(subs().map((a) => a.getAttribute('href'))).toEqual([
+      '/clients',
+      '/clients?secteur=BANK',
+      '/clients?secteur=HOSPITAL',
+      '/clients?secteur=CLINIC',
+      '/clients/nouveau',
+    ]);
+    const toggle = p.el.querySelector<HTMLButtonElement>('button[aria-controls="menu-clients"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    toggle.click();
+    await p.flush();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(p.el.querySelector('#menu-clients')).toBeNull();
+  });
+
+  it('menu réduit à ses icônes, choix retenu sur ce poste', async () => {
+    const p = await setup(['SUPER_ADMIN']);
+    const host = p.fixture.nativeElement as HTMLElement;
+    await p.click('Réduire le menu');
+    expect(host.classList).toContain('rail');
+    expect(localStorage.getItem('qms.menu.reduit')).toBe('1');
+    // Chaque icône garde son nom (infobulle et lecteur d'écran).
+    expect(p.el.querySelector('.nav a.item[href="/editeur"]')!.getAttribute('title')).toBe('Tableau de bord');
+    await p.click('Agrandir le menu');
+    expect(host.classList).not.toContain('rail');
+    expect(localStorage.getItem('qms.menu.reduit')).toBe('0');
   });
 
   it('« Mon profil » et « Déconnexion » sont toujours en bas du menu', async () => {

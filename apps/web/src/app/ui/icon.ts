@@ -75,6 +75,10 @@ const PATHS: Record<string, string> = {
   'user-x': 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2.5 20.5c1.2-3.4 4-5.5 7.5-5.5 1.4 0 2.7.3 3.8.9M16 15l5 5M21 15l-5 5',
   stethoscope: 'M6 3.5v5a4 4 0 0 0 8 0v-5M10 12.5v2a5 5 0 0 0 10 0v-1.5M20 13a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z',
   bank: 'M3 9.5 12 4l9 5.5H3ZM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18',
+  hospital: 'M4.5 20.5V8.5L12 4l7.5 4.5v12M2.5 20.5h19M12 8.5v5M9.5 11h5M10 20.5v-3.5h4v3.5',
+  dashboard: 'M4 4h7v9H4V4ZM13 4h7v5h-7V4ZM13 11h7v9h-7v-9ZM4 15h7v5H4v-5Z',
+  'panel-left': 'M4 4.5h16v15H4v-15ZM9.5 4.5v15M15.5 10l-2 2 2 2',
+  'panel-right': 'M4 4.5h16v15H4v-15ZM9.5 4.5v15M13.5 10l2 2-2 2',
   copy: 'M9 9h11v11H9V9ZM15 9V4H4v11h5',
 };
 

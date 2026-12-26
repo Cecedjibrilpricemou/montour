@@ -1,91 +1,88 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import {
-  clientDocuments,
-  DOCUMENT_ACCEPT,
-  formatSize,
-  MAX_DOCUMENT_BYTES,
-  missingDocuments,
-  SECTOR_TEMPLATES,
-  type ClientDocument,
-} from '@qms/shared';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
+import { clientDocuments, DOCUMENT_ACCEPT, formatSize, MAX_DOCUMENT_BYTES, type ClientDocument } from '@qms/shared';
 import { documentFileProblem } from '../../core/document-file';
 import { Api } from '../../core/api';
 import { Toaster } from '../../core/toast';
-import { apiMessage, AuthStore } from '../../core/auth.store';
-import { SECTOR_LABELS } from '../../core/labels';
-import type { Agency, Client, ClientDocumentFile, SyncedAgency } from '../../core/models';
+import { apiMessage } from '../../core/auth.store';
+import { ClientsStore } from '../../core/clients.store';
+import { SECTOR_LABELS, SECTOR_PLURAL, SECTORS, type ClientSector } from '../../core/labels';
+import type { Client, ClientDocumentFile, SyncedAgency } from '../../core/models';
+import { ClientMark } from '../../ui/client-mark';
 import { Icon } from '../../ui/icon';
 
-type Sector = Agency['sector'];
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Comparaison sans accents ni majuscules, pour la recherche. */
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /**
- * Clients de l'éditeur (super-administrateur). On crée le compte du client (banque, clinique…) et
- * son administrateur, qui reçoit par e-mail son lien de connexion et son mot de passe ; c'est lui
- * qui crée ensuite ses agences et son personnel. Sur le serveur central : on y relie une agence
- * en lui délivrant son jeton.
+ * Clients de l'éditeur (super-administrateur) : liste filtrée par secteur (adresse `?secteur=`),
+ * recherche, et pour chacun ses agences et son dossier (pièces déposées, à déposer). `?client=`
+ * ouvre le dossier d'un client. La création a sa page (/clients/nouveau). Sur le serveur central :
+ * on y relie une agence en lui délivrant son jeton.
  */
 @Component({
   selector: 'app-clients',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Icon],
+  imports: [DatePipe, Icon, RouterLink, ClientMark],
   templateUrl: './clients.page.html',
   styleUrls: ['../admin/admin-section.scss', './clients.page.scss'],
 })
 export class ClientsPage implements OnInit {
   private readonly api = inject(Api);
   private readonly toast = inject(Toaster);
-  private readonly auth = inject(AuthStore);
+  private readonly store = inject(ClientsStore);
+  private readonly route = inject(ActivatedRoute);
 
-  protected readonly user = this.auth.user;
   protected readonly sectorLabels = SECTOR_LABELS;
-  protected readonly sectors: Sector[] = ['BANK', 'HOSPITAL', 'CLINIC'];
+  protected readonly plural = SECTOR_PLURAL;
+  protected readonly sectors = SECTORS;
   protected readonly origin = location.origin;
+  protected readonly accept = DOCUMENT_ACCEPT;
+  protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
 
   protected readonly mode = signal<'agency' | 'cloud' | null>(null);
-  protected readonly clients = signal<Client[]>([]);
+  protected readonly clients = this.store.clients;
+  protected readonly counts = this.store.counts;
   protected readonly linked = signal<SyncedAgency[]>([]);
   /** Page impossible à charger : reste affiché dans la page. */
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
 
-  // Nouveau client
-  protected readonly orgName = signal('');
-  protected readonly sector = signal<Sector | ''>('');
-  protected readonly adminName = signal('');
-  protected readonly adminEmail = signal('');
-  /** Fichier choisi pour chaque pièce du dossier, par code. */
-  protected readonly picked = signal<Record<string, File>>({});
-  /** Fichier refusé sur place, par code : la raison, affichée sous la pièce. */
-  protected readonly refused = signal<Record<string, string>>({});
-  protected readonly documents = computed(() => clientDocuments(this.sector()));
-  /** Pièces jointes qui comptent pour le secteur choisi. */
-  protected readonly attached = computed(() => this.documents().map((d) => d.code).filter((c) => !!this.picked()[c]));
-  /** Pièces obligatoires encore à joindre : la création reste bloquée tant qu'il en manque. */
-  protected readonly missing = computed(() => (this.sector() ? missingDocuments(this.sector(), this.attached()) : []));
-  protected readonly accept = DOCUMENT_ACCEPT;
-  protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
-  protected readonly template = computed(() => {
-    const s = this.sector();
-    return s ? (SECTOR_TEMPLATES[s]?.services ?? []) : [];
+  private readonly params = toSignal(this.route.queryParamMap.pipe(map((q) => ({ sector: q.get('secteur'), client: q.get('client') }))), {
+    initialValue: { sector: null, client: null },
   });
-  protected readonly canCreate = computed(
-    () =>
-      this.orgName().trim().length >= 2 &&
-      !!this.sector() &&
-      this.adminName().trim().length >= 2 &&
-      EMAIL.test(this.adminEmail().trim()) &&
-      this.missing().length === 0,
-  );
+  /** Secteur filtré (adresse `?secteur=`), ou tous. */
+  protected readonly filter = computed<ClientSector | null>(() => {
+    const s = this.params().sector;
+    return SECTORS.includes(s as ClientSector) ? (s as ClientSector) : null;
+  });
+  protected readonly query = signal('');
+  protected readonly shown = computed(() => {
+    const f = this.filter();
+    const q = fold(this.query());
+    return this.clients().filter((c) => (!f || c.sector === f) && (!q || fold(c.name).includes(q)));
+  });
 
   // Serveur central : relier une agence
   protected readonly lOrg = signal('');
   protected readonly lAgency = signal('');
   protected readonly token = signal<string | null>(null);
   protected readonly canLink = computed(() => UUID.test(this.lOrg().trim()) && UUID.test(this.lAgency().trim()));
+
+  constructor() {
+    // Lien du tableau de bord ou d'une création : le dossier de ce client s'ouvre.
+    effect(() => {
+      const id = this.params().client;
+      if (id && this.clients().some((c) => c.id === id)) {
+        this.editing.set(id);
+        queueMicrotask(() => document.querySelector(`[data-client="${id}"]`)?.scrollIntoView?.({ block: 'start' }));
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -97,11 +94,10 @@ export class ClientsPage implements OnInit {
   }
 
   private async reload(): Promise<void> {
-    const [clients, linked] = await Promise.all([
-      this.api.clients(),
+    const [, linked] = await Promise.all([
+      this.store.refresh(),
       this.mode() === 'cloud' ? this.api.syncAgencies() : Promise.resolve(null),
     ]);
-    this.clients.set(clients);
     if (linked) this.linked.set(linked);
   }
 
@@ -131,30 +127,6 @@ export class ClientsPage implements OnInit {
     return (e.target as HTMLInputElement).value;
   }
 
-  protected create(): Promise<void> {
-    return this.run('Client non créé', async () => {
-      const sector = this.sector();
-      if (!this.canCreate() || !sector) return;
-      const files = Object.fromEntries(this.attached().map((c) => [c, this.picked()[c]!]));
-      const r = await this.api.provisionClient({
-        organizationName: this.orgName().trim(),
-        sector,
-        admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim() },
-        files,
-      });
-      this.toast.success(
-        `Client « ${r.organization.name} » créé`,
-        `Le lien de connexion et le mot de passe de son administrateur ont été envoyés à ${r.accessSentTo}. ` +
-          'Il créera ensuite ses agences, son personnel et ses équipements.',
-      );
-      for (const s of [this.orgName, this.adminName, this.adminEmail]) s.set('');
-      this.sector.set('');
-      this.picked.set({});
-      this.refused.set({});
-      await this.refreshList();
-    });
-  }
-
   /** Fichier choisi dans un champ : vérifié sur place, rendu au champ vide pour pouvoir le rechoisir. */
   private async chosen(e: Event): Promise<{ file: File; problem: string | null } | null> {
     const input = e.target as HTMLInputElement;
@@ -164,32 +136,8 @@ export class ClientsPage implements OnInit {
     return { file, problem: await documentFileProblem(file) };
   }
 
-  protected async pick(code: string, e: Event): Promise<void> {
-    const r = await this.chosen(e);
-    if (!r) return;
-    const { [code]: _, ...others } = this.refused();
-    if (r.problem) {
-      this.refused.set({ ...others, [code]: r.problem });
-      this.unpick(code);
-    } else {
-      this.refused.set(others);
-      this.picked.update((p) => ({ ...p, [code]: r.file }));
-    }
-  }
-
-  protected unpick(code: string): void {
-    const { [code]: _, ...others } = this.picked();
-    this.picked.set(others);
-  }
-
   protected size(bytes: number): string {
     return formatSize(bytes);
-  }
-
-  /** « Joignez encore 2 pièces obligatoires pour créer le client : A, B. » */
-  protected missingText(missing: readonly ClientDocument[]): string {
-    const n = missing.length;
-    return `Joignez encore ${n} ${n > 1 ? 'pièces obligatoires' : 'pièce obligatoire'} pour créer le client : ${missing.map((d) => d.label).join(', ')}.`;
   }
 
   // Dossier d'un client existant
@@ -230,16 +178,10 @@ export class ClientsPage implements OnInit {
   }
 
   private setDocuments(id: string, documents: (c: Client) => ClientDocumentFile[]): Client {
-    let updated!: Client;
-    this.clients.update((list) =>
-      list.map((x) => {
-        if (x.id !== id) return x;
-        const order = this.docsOf(x.sector).map((d) => d.code);
-        updated = { ...x, documents: documents(x).sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code)) };
-        return updated;
-      }),
-    );
-    return updated;
+    return this.store.patch(id, (x) => {
+      const order = this.docsOf(x.sector).map((d) => d.code);
+      return { ...x, documents: documents(x).sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code)) };
+    })!;
   }
 
   /** Dépose ou remplace le fichier d'une pièce, aussitôt choisi. */

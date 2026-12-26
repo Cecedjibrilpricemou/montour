@@ -5,9 +5,10 @@ import { roleGuard } from './core/role.guard';
  * Adresses de l'application :
  * - /borne/:agencyId, /ecran/:agencyId, /ecran/:agencyId/guichet/:counterId : équipements
  *   (appairés par `?jeton=…`, voir docs/api.md) ;
- * - /connexion ; puis, dans le cadre commun : /agent, /supervision, /admin, /clients, /profil
- *   (personnel connecté, selon son rôle). Le super-administrateur (l'éditeur) n'a que /clients et
- *   /profil : la supervision et l'administration d'une agence appartiennent au client.
+ * - /connexion ; puis, dans le cadre commun : /agent, /supervision, /admin, /profil (personnel
+ *   connecté, selon son rôle). Le super-administrateur (l'éditeur) a son espace : /editeur
+ *   (tableau de bord), /clients (?secteur=, ?client=), /clients/nouveau, /parametres et /profil ;
+ *   la supervision et l'administration d'une agence appartiennent au client.
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
@@ -43,10 +44,28 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin.page').then((m) => m.AdminPage),
       },
       {
+        path: 'editeur',
+        title: 'Tableau de bord',
+        canActivate: [roleGuard('SUPER_ADMIN')],
+        loadComponent: () => import('./features/editor/dashboard.page').then((m) => m.DashboardPage),
+      },
+      {
         path: 'clients',
         title: 'Clients',
         canActivate: [roleGuard('SUPER_ADMIN')],
         loadComponent: () => import('./features/clients/clients.page').then((m) => m.ClientsPage),
+      },
+      {
+        path: 'clients/nouveau',
+        title: 'Nouveau client',
+        canActivate: [roleGuard('SUPER_ADMIN')],
+        loadComponent: () => import('./features/clients/new-client.page').then((m) => m.NewClientPage),
+      },
+      {
+        path: 'parametres',
+        title: 'Paramètres',
+        canActivate: [roleGuard('SUPER_ADMIN')],
+        loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage),
       },
       {
         path: 'profil',

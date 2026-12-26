@@ -1,0 +1,158 @@
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import {
+  clientDocuments,
+  DOCUMENT_ACCEPT,
+  formatSize,
+  MAX_DOCUMENT_BYTES,
+  missingDocuments,
+  SECTOR_TEMPLATES,
+  type ClientDocument,
+} from '@qms/shared';
+import { Api } from '../../core/api';
+import { apiMessage } from '../../core/auth.store';
+import { ClientsStore } from '../../core/clients.store';
+import { documentFileProblem } from '../../core/document-file';
+import { SECTOR_ICONS, SECTOR_LABELS, SECTORS, type ClientSector } from '../../core/labels';
+import { Toaster } from '../../core/toast';
+import { Icon } from '../../ui/icon';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Création d'un client par l'éditeur : son compte (banque, hôpital, clinique), son dossier (un
+ * fichier par pièce, toutes les pièces obligatoires avant de pouvoir créer) et son administrateur,
+ * qui reçoit ses accès par e-mail et crée ensuite ses agences.
+ */
+@Component({
+  selector: 'app-new-client',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Icon, RouterLink],
+  templateUrl: './new-client.page.html',
+  styleUrls: ['../admin/admin-section.scss', './clients.page.scss', './new-client.page.scss'],
+})
+export class NewClientPage implements OnInit {
+  private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
+  private readonly store = inject(ClientsStore);
+  private readonly router = inject(Router);
+
+  protected readonly sectorLabels = SECTOR_LABELS;
+  protected readonly sectorIcons = SECTOR_ICONS;
+  protected readonly sectors = SECTORS;
+  protected readonly mode = signal<'agency' | 'cloud' | null>(null);
+  protected readonly error = signal<string | null>(null);
+  protected readonly busy = signal(false);
+
+  protected readonly orgName = signal('');
+  protected readonly sector = signal<ClientSector | ''>('');
+  protected readonly adminName = signal('');
+  protected readonly adminEmail = signal('');
+  /** Fichier choisi pour chaque pièce du dossier, par code. */
+  protected readonly picked = signal<Record<string, File>>({});
+  /** Fichier refusé sur place, par code : la raison, affichée sous la pièce. */
+  protected readonly refused = signal<Record<string, string>>({});
+  protected readonly documents = computed(() => clientDocuments(this.sector()));
+  /** Pièces jointes qui comptent pour le secteur choisi. */
+  protected readonly attached = computed(() => this.documents().map((d) => d.code).filter((c) => !!this.picked()[c]));
+  /** Pièces obligatoires encore à joindre : la création reste bloquée tant qu'il en manque. */
+  protected readonly missing = computed(() => (this.sector() ? missingDocuments(this.sector(), this.attached()) : []));
+  protected readonly accept = DOCUMENT_ACCEPT;
+  protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
+  protected readonly template = computed(() => {
+    const s = this.sector();
+    return s ? (SECTOR_TEMPLATES[s]?.services ?? []) : [];
+  });
+  protected readonly canCreate = computed(
+    () =>
+      this.orgName().trim().length >= 2 &&
+      !!this.sector() &&
+      this.adminName().trim().length >= 2 &&
+      EMAIL.test(this.adminEmail().trim()) &&
+      this.missing().length === 0,
+  );
+
+  async ngOnInit(): Promise<void> {
+    try {
+      this.mode.set((await this.api.health()).mode);
+    } catch (e) {
+      this.error.set(apiMessage(e));
+    }
+  }
+
+  protected val(e: Event): string {
+    return (e.target as HTMLInputElement).value;
+  }
+
+  protected async create(): Promise<void> {
+    const sector = this.sector();
+    if (this.busy() || !this.canCreate() || !sector) return;
+    this.busy.set(true);
+    let createdId: string | null = null;
+    try {
+      const files = Object.fromEntries(this.attached().map((c) => [c, this.picked()[c]!]));
+      const r = await this.api.provisionClient({
+        organizationName: this.orgName().trim(),
+        sector,
+        admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim() },
+        files,
+      });
+      createdId = r.organization.id;
+      this.toast.success(
+        `Client « ${r.organization.name} » créé`,
+        `Le lien de connexion et le mot de passe de son administrateur ont été envoyés à ${r.accessSentTo}. ` +
+          'Il créera ensuite ses agences, son personnel et ses équipements.',
+      );
+    } catch (e) {
+      this.toast.failure('Client non créé', e);
+    } finally {
+      this.busy.set(false);
+    }
+    if (!createdId) return;
+    try {
+      await this.store.refresh();
+    } catch {
+      // La liste se relira à l'ouverture de la page Clients.
+    }
+    void this.router.navigate(['/clients'], { queryParams: { client: createdId } });
+  }
+
+  /** Fichier choisi dans un champ : vérifié sur place, rendu au champ vide pour pouvoir le rechoisir. */
+  protected async pick(code: string, e: Event): Promise<void> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const problem = await documentFileProblem(file);
+    const { [code]: _, ...others } = this.refused();
+    if (problem) {
+      this.refused.set({ ...others, [code]: problem });
+      this.unpick(code);
+    } else {
+      this.refused.set(others);
+      this.picked.update((p) => ({ ...p, [code]: file }));
+    }
+  }
+
+  protected unpick(code: string): void {
+    const { [code]: _, ...others } = this.picked();
+    this.picked.set(others);
+  }
+
+  protected size(bytes: number): string {
+    return formatSize(bytes);
+  }
+
+  /** « 2 sur 7 pièces obligatoires jointes », ou complet. */
+  protected progress(): { done: number; total: number; complete: boolean } {
+    const required = this.documents().filter((d) => d.required);
+    const done = required.filter((d) => this.attached().includes(d.code)).length;
+    return { done, total: required.length, complete: done === required.length };
+  }
+
+  /** « Joignez encore 2 pièces obligatoires pour créer le client : A, B. » */
+  protected missingText(missing: readonly ClientDocument[]): string {
+    const n = missing.length;
+    return `Joignez encore ${n} ${n > 1 ? 'pièces obligatoires' : 'pièce obligatoire'} pour créer le client : ${missing.map((d) => d.label).join(', ')}.`;
+  }
+}

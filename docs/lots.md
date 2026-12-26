@@ -62,6 +62,7 @@ Branche : `lot2/frontend`
 | 2.12 | Écran « Agences » de l'administrateur du client ; écrans Clients et Utilisateurs sans mot de passe (accès envoyé par e-mail, confirmation avant nouvel envoi) | 2, 11 | ✅ 4 + 6 tests |
 | 2.13 | Notifications passagères (toasts) sur toutes les actions du personnel : administration, poste agent, supervision, clients, profil, connexion ; session terminée, connexion rétablie | — | ✅ 8 + 30 tests |
 | 2.14 | Espace du super-administrateur réduit à Clients et Mon profil ; dossier du client dans l'écran Clients (un fichier par pièce, refus immédiat, création bloquée avec la liste des pièces manquantes, dépôt depuis la fiche) | 2 | ✅ 4 + 9 tests |
+| 2.15 | Tableau de bord de l'éditeur : statistiques par secteur, dossiers à compléter, derniers clients ; menu Clients dépliant par secteur, menu réductible en icônes ; liste des clients filtrée et cherchable ; page « Nouveau client » ; Paramètres de la plateforme et e-mail de test | 2 | ✅ 6 + 30 tests |
 | 2.11 | Tableau de bord du personnel : menu de gauche selon le rôle, menu du compte, déconnexion confirmée ; « Mon profil » (photo, nom, mot de passe, appareils connectés) | — | ✅ 9 + 27 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

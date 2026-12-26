@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, Profile, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, PlatformSettings, Profile, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -90,6 +90,10 @@ export class Api {
   /** Par l'administrateur du client : une nouvelle agence (services du modèle, guichets). */
   addAgency = (organizationId: string, body: { agencyCode: string; agencyName: string; counterCount: number }) =>
     this.post<CreatedAgency>(`/api/organizations/${organizationId}/agencies`, body);
+  /** Réglages de la plateforme (éditeur). */
+  platformSettings = () => this.get<PlatformSettings>('/api/platform/settings');
+  /** E-mail de test envoyé à l'éditeur connecté. */
+  sendTestEmail = () => this.post<{ sentTo: string }>('/api/platform/test-email');
   syncAgencies = () => this.get<SyncedAgency[]>('/api/sync/agencies');
   issueSyncToken = (organizationId: string, agencyId: string) =>
     this.post<{ token: string }>('/api/sync/credentials', { organizationId, agencyId });

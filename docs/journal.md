@@ -513,6 +513,25 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Tests : API 217/217 (messages vérifiés : e-mail, synchronisation, validation, pièce hors liste),
   web 172/172 (5 tests sur les messages).
 
+### Tableau de bord de l'éditeur (26/12/2026)
+- Demande : un vrai tableau de bord pour le super-administrateur, avec les chiffres par secteur,
+  un endroit pour créer les clients, un onglet Paramètres et un menu dépliant avec des icônes.
+- Menu : Tableau de bord, **Clients** (dépliant : tous, banques, hôpitaux, cliniques avec leur
+  nombre, nouveau client), Paramètres. Bouton « Réduire le menu » : barre d'icônes, choix gardé.
+- `/editeur` (page d'accueil) : total et une tuile par secteur (agences, guichets) qui ouvre la
+  liste filtrée ; agences, guichets, administrateurs, dossiers complets ; dossiers à compléter
+  (bouton « Compléter » qui ouvre le dossier) ; derniers clients.
+- `/clients` : filtres par secteur, recherche (sans tenir compte des accents), fiches avec un
+  monogramme par client. `/clients/nouveau` : le formulaire de création, en trois étapes, avec la
+  barre « Créer le client » toujours visible.
+- `/parametres` et `GET /api/platform/settings` : serveur, e-mails (prêt / mode essai / non
+  configuré), connexion et sécurité, règles du dossier ; aucun secret renvoyé.
+  `POST /api/platform/test-email` n'écrit qu'à l'adresse du super-administrateur connecté.
+- Vérifié dans le navigateur (API de test sans e-mail) : tableau de bord, menu dépliant et réduit,
+  filtre Banques, page de création (blocage par pièces manquantes), Paramètres. Corrigé : marges
+  des panneaux, monogramme limité à deux lettres, en-tête des fiches sur deux lignes.
+- Tests : API 223/223 (6 sur les paramètres), web 194/194.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

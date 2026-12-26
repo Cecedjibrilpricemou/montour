@@ -1,0 +1,96 @@
+<header class="context">
+  <div class="title">
+    <h1>Tableau de bord</h1>
+    <p>Vos clients et ce qui est déployé chez eux.</p>
+  </div>
+  @if (mode() === 'agency') {
+    <a class="btn btn-primary" routerLink="/clients/nouveau"><app-icon name="plus" [size]="18" /> Nouveau client</a>
+  }
+</header>
+
+<div class="content">
+  @if (error(); as e) { <p class="banner" role="alert">{{ e }}</p> }
+
+  @if (loaded()) {
+    <section class="sectors" aria-label="Clients par secteur">
+      <a class="total" data-testid="total" routerLink="/clients">
+        <span class="num">{{ counts().all }}</span>&ngsp;
+        <span class="lbl">{{ counts().all > 1 ? 'Clients' : 'Client' }}</span>
+        <span class="go">Voir tous les clients <app-icon name="chevron-right" [size]="16" /></span>
+      </a>
+      @for (s of sectors; track s) {
+        <a class="sector s-{{ s }}" [attr.data-sector]="s" routerLink="/clients" [queryParams]="{ secteur: s }">
+          <span class="ico"><app-icon [name]="icons[s]" [size]="26" /></span>
+          <span class="num">{{ counts()[s] }}</span>&ngsp;
+          <span class="lbl">{{ plural[s] }}</span>&ngsp;
+          <span class="sub">{{ plural_(bySector()[s].agencies, 'agence', 'agences') }} · {{ plural_(bySector()[s].counters, 'guichet', 'guichets') }}</span>
+        </a>
+      }
+    </section>
+
+    @if (counts().all) {
+      <dl class="stats" data-testid="stats">
+        <div><dt>Agences</dt>&ngsp;<dd>{{ totals().agencies }}</dd></div>
+        <div><dt>Guichets</dt>&ngsp;<dd>{{ totals().counters }}</dd></div>
+        <div><dt>Administrateurs</dt>&ngsp;<dd>{{ totals().admins }}</dd></div>
+        @if (mode() === 'agency') {
+          <div [class.warn]="totals().complete < counts().all">
+            <dt>Dossiers complets</dt>&ngsp;
+            <dd>{{ totals().complete }} <small>sur {{ counts().all }}</small></dd>
+          </div>
+        }
+      </dl>
+
+      <div class="panels">
+        @if (mode() === 'agency') {
+          <section class="panel" data-testid="todo" aria-labelledby="todo-title">
+            <h2 id="todo-title"><app-icon name="alert" [size]="18" /> Dossiers à compléter</h2>
+            @if (todo().length) {
+              <ul class="rows">
+                @for (t of todo(); track t.client.id) {
+                  <li>
+                    <app-client-mark [name]="t.client.name" [sector]="t.client.sector" [size]="36" />
+                    <span class="who">
+                      <strong>{{ t.client.name }}</strong>
+                      <small class="miss">{{ plural_(t.missing, 'pièce obligatoire manquante', 'pièces obligatoires manquantes') }}</small>
+                    </span>
+                    <a class="btn small" routerLink="/clients" [queryParams]="{ client: t.client.id }">Compléter</a>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="quiet ok"><app-icon name="check" [size]="18" /> Tous les dossiers sont complets.</p>
+            }
+          </section>
+        }
+
+        <section class="panel" data-testid="recent" aria-labelledby="recent-title">
+          <h2 id="recent-title"><app-icon name="clock" [size]="18" /> Derniers clients</h2>
+          <ul class="rows">
+            @for (c of recent(); track c.id) {
+              <li>
+                <app-client-mark [name]="c.name" [sector]="c.sector" [size]="36" />
+                <span class="who">
+                  <strong>{{ c.name }}</strong>
+                  <small>{{ labels[c.sector] }} · {{ plural_(c.agencies.length, 'agence', 'agences') }}</small>
+                </span>
+                <span class="when">{{ c.createdAt | date: 'dd/MM/yyyy' }}</span>
+              </li>
+            }
+          </ul>
+        </section>
+      </div>
+    } @else {
+      <section class="panel empty">
+        <app-icon name="building" [size]="32" />
+        <h2>Aucun client pour l’instant</h2>
+        @if (mode() === 'agency') {
+          <p>Créez le compte d’une banque, d’un hôpital ou d’une clinique : son administrateur recevra ses accès par e-mail.</p>
+          <a class="btn btn-primary" routerLink="/clients/nouveau"><app-icon name="plus" [size]="18" /> Créer le premier client</a>
+        } @else {
+          <p>Les clients arrivent ici au premier envoi de leurs agences.</p>
+        }
+      </section>
+    }
+  }
+</div>

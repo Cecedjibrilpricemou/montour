@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -7,6 +7,8 @@ import { AuthStore } from '../core/auth.store';
 import { ProfileStore } from '../core/profile.store';
 import { Toaster } from '../core/toast';
 import { ShellState } from '../core/shell-state';
+import { ClientsStore } from '../core/clients.store';
+import { SECTOR_ICONS, SECTOR_PLURAL, SECTORS } from '../core/labels';
 import { Icon } from './icon';
 
 interface NavItem {
@@ -16,6 +18,8 @@ interface NavItem {
   roles: Role[];
   /** Sous-rubriques (paramètre `section` de l'adresse) ; `clientOnly` : administrateur du client seulement. */
   sections?: { id: string; label: string; icon: string; clientOnly?: boolean }[];
+  /** Menu dépliant des clients de l'éditeur, par secteur. */
+  clientsMenu?: true;
 }
 
 /** Les espaces du personnel, dans l'ordre du travail : servir, piloter, paramétrer, déployer. */
@@ -36,8 +40,14 @@ export const NAV: NavItem[] = [
       { id: 'devices', label: 'Équipements', icon: 'monitor' },
     ],
   },
-  { path: '/clients', label: 'Clients', icon: 'building', roles: ['SUPER_ADMIN'] },
+  // L'éditeur : son tableau de bord, ses clients (menu dépliant par secteur), les paramètres.
+  { path: '/editeur', label: 'Tableau de bord', icon: 'dashboard', roles: ['SUPER_ADMIN'] },
+  { path: '/clients', label: 'Clients', icon: 'building', roles: ['SUPER_ADMIN'], clientsMenu: true },
+  { path: '/parametres', label: 'Paramètres', icon: 'settings', roles: ['SUPER_ADMIN'] },
 ];
+
+/** Menu réduit à ses icônes, retenu sur ce poste. */
+const RAIL_KEY = 'qms.menu.reduit';
 
 /**
  * Cadre des postes du personnel : menu à gauche (espaces permis par le rôle, profil,
@@ -48,7 +58,7 @@ export const NAV: NavItem[] = [
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, RouterLink, Icon],
-  host: { '(document:keydown.escape)': 'closeAll()' },
+  host: { '(document:keydown.escape)': 'closeAll()', '[class.rail]': 'rail()' },
   template: `
     <a class="skip" href="#contenu">Aller au contenu</a>
 
@@ -63,14 +73,42 @@ export const NAV: NavItem[] = [
 
       <nav class="nav" aria-label="Espaces">
         @for (item of links(); track item.path) {
-          <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.aria-current]="isActive(item.path) && !item.sections ? 'page' : null" (click)="drawer.set(false)">
-            <app-icon [name]="item.icon" [size]="20" />
-            <span>{{ item.label }}</span>
-          </a>
+          @if (item.clientsMenu) {
+            <div class="group">
+              <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.title]="rail() ? item.label : null" (click)="drawer.set(false)">
+                <app-icon [name]="item.icon" [size]="20" />
+                <span class="label">{{ item.label }}</span>
+              </a>
+              <button class="toggle" type="button" aria-controls="menu-clients" [attr.aria-expanded]="clientsOpen()"
+                [attr.aria-label]="clientsOpen() ? 'Replier le menu Clients' : 'Déplier le menu Clients'" (click)="clientsOpen.set(!clientsOpen())">
+                <app-icon name="chevron-down" [size]="18" />
+              </button>
+            </div>
+            @if (clientsOpen()) {
+              <div class="sub" id="menu-clients">
+                <a class="sub-item" routerLink="/clients" [class.active]="path() === '/clients' && !secteur()" [attr.aria-current]="path() === '/clients' && !secteur() ? 'page' : null" (click)="drawer.set(false)">
+                  <app-icon name="list" [size]="16" /><span>Tous les clients</span>&ngsp;<span class="n">{{ counts().all }}</span>
+                </a>
+                @for (s of sectors; track s) {
+                  <a class="sub-item" routerLink="/clients" [queryParams]="{ secteur: s }" [class.active]="path() === '/clients' && secteur() === s" [attr.aria-current]="path() === '/clients' && secteur() === s ? 'page' : null" (click)="drawer.set(false)">
+                    <app-icon [name]="sectorIcons[s]" [size]="16" /><span>{{ plural[s] }}</span>&ngsp;<span class="n">{{ counts()[s] }}</span>
+                  </a>
+                }
+                <a class="sub-item add" routerLink="/clients/nouveau" [class.active]="path() === '/clients/nouveau'" [attr.aria-current]="path() === '/clients/nouveau' ? 'page' : null" (click)="drawer.set(false)">
+                  <app-icon name="plus" [size]="16" /><span>Nouveau client</span>
+                </a>
+              </div>
+            }
+          } @else {
+            <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.aria-current]="isActive(item.path) && !item.sections ? 'page' : null" [attr.title]="rail() ? item.label : null" (click)="drawer.set(false)">
+              <app-icon [name]="item.icon" [size]="20" />
+              <span class="label">{{ item.label }}</span>
+            </a>
+          }
           @if (item.sections && isActive(item.path)) {
             <div class="sub">
               @for (s of sectionsOf(item); track s.id) {
-                <a class="sub-item" [routerLink]="item.path" [queryParams]="{ section: s.id }" [class.active]="section() === s.id" [attr.aria-current]="section() === s.id ? 'page' : null" (click)="drawer.set(false)">
+                <a class="sub-item" [routerLink]="item.path" [queryParams]="{ section: s.id }" [class.active]="section() === s.id" [attr.aria-current]="section() === s.id ? 'page' : null" [attr.title]="rail() ? s.label : null" (click)="drawer.set(false)">
                   <app-icon [name]="s.icon" [size]="16" />
                   <span>{{ s.label }}</span>
                 </a>
@@ -81,13 +119,17 @@ export const NAV: NavItem[] = [
       </nav>
 
       <div class="side-foot">
-        <a class="item" routerLink="/profil" [class.active]="isActive('/profil')" [attr.aria-current]="isActive('/profil') ? 'page' : null" (click)="drawer.set(false)">
+        <a class="item" routerLink="/profil" [class.active]="isActive('/profil')" [attr.aria-current]="isActive('/profil') ? 'page' : null" [attr.title]="rail() ? 'Mon profil' : null" (click)="drawer.set(false)">
           <app-icon name="user" [size]="20" />
-          <span>Mon profil</span>
+          <span class="label">Mon profil</span>
         </a>
-        <button class="item" type="button" (click)="askLogout()">
+        <button class="item" type="button" [attr.title]="rail() ? 'Déconnexion' : null" (click)="askLogout()">
           <app-icon name="logout" [size]="20" />
-          <span>Déconnexion</span>
+          <span class="label">Déconnexion</span>
+        </button>
+        <button class="item collapse" type="button" [attr.title]="rail() ? 'Agrandir le menu' : null" (click)="toggleRail()">
+          <app-icon [name]="rail() ? 'panel-right' : 'panel-left'" [size]="20" />
+          <span class="label">{{ rail() ? 'Agrandir le menu' : 'Réduire le menu' }}</span>
         </button>
       </div>
     </aside>
@@ -209,6 +251,32 @@ export const NAV: NavItem[] = [
     .sub-item:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
     .sub-item.active { color: var(--signal); }
     .side-foot { display: grid; gap: 0.15rem; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+    .group { position: relative; }
+    .group .item { padding-right: 2.75rem; }
+    .toggle {
+      position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
+      width: 36px; height: 36px; border: 0; border-radius: var(--r-s); background: transparent; color: rgba(255, 255, 255, 0.7);
+    }
+    .toggle:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .toggle app-icon { transition: transform 0.18s var(--ease); }
+    .toggle[aria-expanded='false'] app-icon { transform: rotate(-90deg); }
+    .sub-item .n {
+      margin-left: auto; min-width: 1.6rem; padding: 0 0.4rem; border-radius: 999px; text-align: center;
+      background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.85); font-size: var(--t-2); font-variant-numeric: tabular-nums;
+    }
+    .sub-item.active .n { background: var(--signal); color: var(--signal-ink); }
+    .sub-item.add { color: var(--signal); }
+    .collapse { color: rgba(255, 255, 255, 0.55); }
+
+    /* Menu réduit : icônes seules, nom en infobulle. */
+    :host(.rail) { grid-template-columns: 76px minmax(0, 1fr); }
+    :host(.rail) .side { padding-inline: 0.6rem; }
+    :host(.rail) .brand { justify-content: center; padding-inline: 0; }
+    :host(.rail) .brand-text, :host(.rail) .toggle, :host(.rail) .sub { display: none; }
+    :host(.rail) .item { justify-content: center; padding: 0; }
+    :host(.rail) .group .item { padding-right: 0; }
+    :host(.rail) .item .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    :host(.rail) .item.active::before { left: -0.6rem; }
     .side :focus-visible { outline-color: var(--signal); }
 
     .main { display: flex; flex-direction: column; min-width: 0; }
@@ -279,6 +347,11 @@ export const NAV: NavItem[] = [
       .side.open { transform: none; }
       .scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(19, 35, 63, 0.4); }
       .menu-btn { display: grid; }
+      :host(.rail) { grid-template-columns: minmax(0, 1fr); }
+      :host(.rail) .brand-text, :host(.rail) .sub, :host(.rail) .toggle { display: revert; }
+      :host(.rail) .item { justify-content: flex-start; padding: 0 0.75rem; }
+      :host(.rail) .item .label { position: static; width: auto; height: auto; clip: auto; }
+      .collapse { display: none; }
     }
     @media (max-width: 560px) { .who { display: none; } }
   `,
@@ -289,6 +362,16 @@ export class Shell {
   protected readonly shell = inject(ShellState);
   private readonly router = inject(Router);
   private readonly toast = inject(Toaster);
+
+  private readonly clients = inject(ClientsStore);
+  protected readonly counts = this.clients.counts;
+  protected readonly sectors = SECTORS;
+  protected readonly plural = SECTOR_PLURAL;
+  protected readonly sectorIcons = SECTOR_ICONS;
+  /** Menu des clients déplié. */
+  protected readonly clientsOpen = signal(true);
+  /** Menu réduit à ses icônes (grand écran), retenu sur ce poste. */
+  protected readonly rail = signal(localStorage.getItem(RAIL_KEY) === '1');
 
   protected readonly drawer = signal(false);
   protected readonly menu = signal(false);
@@ -304,7 +387,21 @@ export class Shell {
     ),
     { initialValue: this.router.url },
   );
-  private readonly path = computed(() => this.url().split(/[?#]/)[0]);
+  protected readonly path = computed(() => this.url().split(/[?#]/)[0]);
+  /** Secteur filtré dans la liste des clients (`?secteur=`). */
+  protected readonly secteur = computed(() => new URLSearchParams(this.url().split('?')[1]?.split('#')[0] ?? '').get('secteur'));
+
+  constructor() {
+    // L'éditeur : le menu compte ses clients par secteur (liste partagée avec ses pages).
+    effect(() => {
+      if (this.auth.user()?.roles.includes('SUPER_ADMIN')) untracked(() => void this.clients.load().catch(() => undefined));
+    });
+  }
+
+  protected toggleRail(): void {
+    this.rail.set(!this.rail());
+    localStorage.setItem(RAIL_KEY, this.rail() ? '1' : '0');
+  }
   protected readonly section = computed(() => {
     const q = this.url().split('?')[1]?.split('#')[0] ?? '';
     return new URLSearchParams(q).get('section') ?? 'users';

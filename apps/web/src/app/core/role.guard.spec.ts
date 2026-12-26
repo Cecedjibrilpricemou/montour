@@ -22,19 +22,20 @@ function visit(path: string, roles: Role[] | null): true | string {
 describe('Accès aux pages selon le rôle', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('super-administrateur (éditeur) : ses clients et son profil seulement', () => {
-    expect(visit('clients', ['SUPER_ADMIN'])).toBe(true);
-    expect(visit('profil', ['SUPER_ADMIN'])).toBe(true);
+  it('super-administrateur (éditeur) : tableau de bord, clients, paramètres et profil seulement', () => {
+    for (const page of ['editeur', 'clients', 'clients/nouveau', 'parametres', 'profil']) {
+      expect(visit(page, ['SUPER_ADMIN']), page).toBe(true);
+    }
     for (const page of ['supervision', 'admin', 'agent']) {
-      TestBed.resetTestingModule();
-      expect(visit(page, ['SUPER_ADMIN'])).toBe('/clients');
+      expect(visit(page, ['SUPER_ADMIN'])).toBe('/editeur');
     }
   });
 
-  it('le personnel du client n’ouvre pas la page Clients', () => {
-    expect(visit('clients', ['ADMIN'])).toBe('/admin');
-    TestBed.resetTestingModule();
-    expect(visit('clients', ['AGENT'])).toBe('/agent');
+  it('le personnel du client n’ouvre pas les pages de l’éditeur', () => {
+    for (const page of ['editeur', 'clients', 'clients/nouveau', 'parametres']) {
+      expect(visit(page, ['ADMIN']), page).toBe('/admin');
+      expect(visit(page, ['AGENT']), page).toBe('/agent');
+    }
   });
 
   it('les rôles du client gardent leurs pages', () => {
