@@ -5,6 +5,7 @@ import { filter, map } from 'rxjs';
 import type { Role } from '@qms/shared';
 import { AuthStore } from '../core/auth.store';
 import { ProfileStore } from '../core/profile.store';
+import { Toaster } from '../core/toast';
 import { ShellState } from '../core/shell-state';
 import { Icon } from './icon';
 
@@ -287,6 +288,7 @@ export class Shell {
   protected readonly profile = inject(ProfileStore);
   protected readonly shell = inject(ShellState);
   private readonly router = inject(Router);
+  private readonly toast = inject(Toaster);
 
   protected readonly drawer = signal(false);
   protected readonly menu = signal(false);
@@ -348,16 +350,20 @@ export class Shell {
     if (policy.blocked) return;
     this.leaving.set(true);
     try {
+      let counterLeftOpen = false;
       if (policy.before) {
         try {
           await policy.before();
         } catch {
-          /* le chef d'agence pourra finir à sa place */
+          counterLeftOpen = true; // le chef d'agence pourra le fermer à sa place
         }
       }
       await this.auth.logout();
       this.confirming.set(false);
       await this.router.navigateByUrl('/connexion');
+      if (counterLeftOpen)
+        this.toast.warning('Déconnecté, guichet resté ouvert', 'Il n’a pas pu être fermé : prévenez votre chef d’agence, qui peut le fermer.');
+      else this.toast.success('Vous êtes déconnecté', policy.note ? 'Votre guichet est fermé.' : 'À bientôt.');
     } finally {
       this.leaving.set(false);
     }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Api } from '../../core/api';
+import { Toaster } from '../../core/toast';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import type { Agency } from '../../core/models';
 import { Icon } from '../../ui/icon';
@@ -73,6 +74,7 @@ const AGENCY_TABS: Tab[] = ['users', 'services', 'counters', 'reasons', 'devices
 })
 export class AdminPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
   private readonly auth = inject(AuthStore);
 
   protected readonly user = this.auth.user;
@@ -113,7 +115,7 @@ export class AdminPage implements OnInit {
       this.agencies.set(await this.api.agencies());
       this.agencyId.set(id);
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure('Liste des agences non rechargée', e, 'Rechargez la page pour voir la nouvelle agence.');
     }
   }
 

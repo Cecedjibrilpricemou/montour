@@ -5,6 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import type { Role } from '@qms/shared';
 import { AuthStore } from '../app/core/auth.store';
+import { Toaster, type ToastKind } from '../app/core/toast';
 import { SOCKET_FACTORY } from '../app/core/realtime';
 import { FakeSocket, fakeSocketFactory } from './fake-socket';
 
@@ -75,6 +76,12 @@ export async function renderPage<T>(
   const row = (text: string) =>
     [...el.querySelectorAll('tr, li')].find((r) => r.textContent?.includes(text)) as HTMLElement | undefined;
 
+  /** Notifications passagères affichées, « titre — détail », filtrées par sorte si demandé. */
+  const toaster = TestBed.inject(Toaster);
+  toaster.clear();
+  const toasts = (kind?: ToastKind) =>
+    toaster.items().filter((t) => !kind || t.kind === kind).map((t) => (t.text ? `${t.title} — ${t.text}` : t.title));
+
   await flush();
-  return { fixture, http, el, sockets, flush, button, click, type, check, row };
+  return { fixture, http, el, sockets, flush, button, click, type, check, row, toasts };
 }

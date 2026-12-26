@@ -1,3 +1,4 @@
+import { Toaster } from '../../core/toast';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { LoginPage } from './login.page';
@@ -113,7 +114,7 @@ describe('Connexion du personnel', () => {
       await vi.advanceTimersByTimeAsync(0);
       fixture.detectChanges();
       expect(auth.resendOtp).toHaveBeenCalledWith('c'.repeat(43));
-      expect(el.querySelector('[role=status]')!.textContent).toContain('Nouveau code envoyé');
+      expect(TestBed.inject(Toaster).items().map((t) => `${t.title} — ${t.text}`)[0]).toMatch(/^Nouveau code envoyé — À .+\. Le précédent ne fonctionne plus\.$/);
       expect(resend().disabled).toBe(true);
     } finally {
       vi.useRealTimers();

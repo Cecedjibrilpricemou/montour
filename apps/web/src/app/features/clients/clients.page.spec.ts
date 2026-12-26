@@ -83,16 +83,13 @@ describe('Clients (super-administrateur, slide 2)', () => {
       http.expectOne('/api/organizations').flush(CLIENTS);
       await p.flush();
 
-      const done = p.el.querySelector('[data-testid="created"]')!.textContent!.replace(/\s+/g, ' ');
-      expect(done).toContain('Banque de l’Ouest');
-      expect(done).toContain('admin@ouest.gn');
-      expect(done).toMatch(/lien de connexion et (son|le) mot de passe/i);
-      expect(done).toMatch(/crée(ra)? (ensuite )?ses agences/i);
-      expect(done).not.toMatch(/Mot de passe :/);
+      expect(p.toasts('success')).toEqual([
+        'Client « Banque de l’Ouest » créé — Le lien de connexion et le mot de passe de son administrateur ont été envoyés ' +
+          'à admin@ouest.gn. Il créera ensuite ses agences, son personnel et ses équipements.',
+      ]);
+      expect(p.el.textContent).not.toMatch(/Mot de passe :/);
       // Le formulaire est vidé pour le client suivant.
       expect(p.el.querySelector<HTMLInputElement>('#c-org')!.value).toBe('');
-      await p.click('Compris');
-      expect(p.el.querySelector('[data-testid="created"]')).toBeNull();
     });
 
     it('ni mot de passe, ni agence à saisir : le client crée ses agences lui-même', async () => {
@@ -132,8 +129,12 @@ describe('Clients (super-administrateur, slide 2)', () => {
         { status: 502, statusText: 'Bad Gateway' },
       );
       await p.flush();
-      expect(p.el.querySelector('[role=alert]')!.textContent).toContain('rien n’a été créé');
-      expect(p.el.querySelector('[data-testid="created"]')).toBeNull();
+      expect(p.toasts('error')).toEqual([
+        'Client non créé — L’e-mail n’a pas pu être envoyé à admin@b.gn (Service d’envoi injoignable) : rien n’a été créé.',
+      ]);
+      expect(p.toasts('success')).toEqual([]);
+      // Saisie gardée : on corrige et on réessaie.
+      expect(p.el.querySelector<HTMLInputElement>('#c-admin-email')!.value).toBe('admin@b.gn');
     });
   });
 
@@ -168,6 +169,7 @@ describe('Clients (super-administrateur, slide 2)', () => {
       http.expectOne('/api/sync/agencies').flush([]);
       await p.flush();
 
+      expect(p.toasts('success')).toEqual(['Jeton de l’agence délivré — Notez-le maintenant : il ne sera plus affiché.']);
       const box = p.el.querySelector('[data-testid="sync-token"]')!.textContent!;
       expect(box).toContain(`CLOUD_URL=${location.origin}`);
       expect(box).toContain('SYNC_TOKEN=jeton-secret-0123456789');

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { Api } from '../../core/api';
-import { apiMessage } from '../../core/auth.store';
+import { Toaster } from '../../core/toast';
 import type { Agency } from '../../core/models';
 
 const counterCount = (v: string): number | null => {
@@ -18,8 +18,6 @@ const counterCount = (v: string): number | null => {
   styleUrl: './admin-section.scss',
   template: `
     <div class="head"><h2>Agences</h2></div>
-    @if (error(); as e) { <p class="error banner" role="alert">{{ e }}</p> }
-    @if (notice(); as n) { <p class="ok" role="status">{{ n }}</p> }
 
     @if (!agencies().length) {
       <div class="panel first">
@@ -64,13 +62,12 @@ export class AdminAgencies {
   /** Agence créée : la page recharge la liste et l'affiche. */
   readonly created = output<string>();
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
 
   protected readonly code = signal('');
   protected readonly name = signal('');
   protected readonly counters = signal('5');
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly valid = computed(
     () => this.code().trim().length >= 1 && this.name().trim().length >= 2 && counterCount(this.counters()) !== null,
   );
@@ -82,8 +79,6 @@ export class AdminAgencies {
   protected async create(): Promise<void> {
     if (!this.valid() || this.busy()) return;
     this.busy.set(true);
-    this.error.set(null);
-    this.notice.set(null);
     try {
       const n = counterCount(this.counters())!;
       const r = await this.api.addAgency(this.organizationId(), {
@@ -94,13 +89,14 @@ export class AdminAgencies {
       this.code.set('');
       this.name.set('');
       this.counters.set('5');
-      this.notice.set(
-        `Agence « ${r.agency.name} » créée avec ${n} ${n > 1 ? 'guichets' : 'guichet'} et les services de votre secteur. ` +
-          'Créez maintenant son personnel (Utilisateurs) et enregistrez ses équipements.',
+      this.toast.success(
+        `Agence « ${r.agency.name} » créée`,
+        `${n} ${n > 1 ? 'guichets' : 'guichet'} et les services de votre secteur. Créez maintenant son personnel ` +
+          '(Utilisateurs) et enregistrez ses équipements.',
       );
       this.created.emit(r.agency.id);
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure('Agence non créée', e);
     } finally {
       this.busy.set(false);
     }

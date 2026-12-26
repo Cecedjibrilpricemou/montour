@@ -1,3 +1,4 @@
+import { Toaster, type ToastKind } from '../../core/toast';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -102,6 +103,12 @@ describe('Poste agent (slides 3 et 6)', () => {
     await flush();
   };
 
+  const toasts = (kind?: ToastKind) =>
+    TestBed.inject(Toaster)
+      .items()
+      .filter((t) => !kind || t.kind === kind)
+      .map((t) => (t.text ? `${t.title} — ${t.text}` : t.title));
+
   const openCounter = async () => {
     await click('Ouvrir Guichet 1');
     http.expectOne('/api/counters/c1/open').flush({ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME });
@@ -122,6 +129,21 @@ describe('Poste agent (slides 3 et 6)', () => {
     await openCounter();
     expect(el.textContent).toContain('Guichet 1');
     expect(el.textContent).toContain('En attente du prochain client');
+    expect(toasts('success')).toEqual(['Guichet 1 ouvert — Les clients de vos services vont vous être proposés.']);
+  });
+
+  it('action refusée par le serveur : notification d’erreur avec le numéro, puis état relu', async () => {
+    await setup();
+    await openCounter();
+    await offer();
+    await click('Accepter');
+    http.expectOne('/api/tickets/t1/accept').flush({ message: 'Ce ticket a été proposé à un autre agent' }, { status: 409, statusText: 'Conflict' });
+    await flush();
+    expect(toasts('error')).toEqual(['C-045 : client non accepté — Ce ticket a été proposé à un autre agent']);
+    http.expectOne('/api/agencies/a1/counters').flush([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }, COUNTERS[1]]);
+    http.expectOne('/api/agent/current').flush(null);
+    await flush();
+    expect(el.textContent).not.toContain('Une personne vous attend');
   });
 
   it('guichet déjà ouvert par l’agent : repris tel quel', async () => {
@@ -170,6 +192,7 @@ describe('Poste agent (slides 3 et 6)', () => {
     req.flush(ticket({ status: 'WAITING', offeredToUserId: null }));
     await flush();
     expect(el.textContent).toContain('En attente du prochain client');
+    expect(toasts('success')).toContain('C-045 rejeté et remis en file — Il sera proposé à un autre agent.');
   });
 
   it('rejeter en transférant : le service de destination est envoyé', async () => {
@@ -202,6 +225,7 @@ describe('Poste agent (slides 3 et 6)', () => {
     http.expectOne('/api/tickets/t1/no-show').flush(ticket({ status: 'NO_SHOW' }));
     await flush();
     expect(el.textContent).toContain('En attente du prochain client');
+    expect(toasts('info')).toEqual(['C-045 marqué absent — Le client suivant vous sera proposé dès qu’il y en a un.']);
   });
 
   it('mettre en attente après 3 appels (slide 3) : motif facultatif, le poste se libère', async () => {
@@ -217,6 +241,7 @@ describe('Poste agent (slides 3 et 6)', () => {
     req.flush(ticket({ status: 'ON_HOLD', callCount: 3, agentId: ME, offeredToUserId: null }));
     await flush();
     expect(el.textContent).toContain('En attente du prochain client');
+    expect(toasts('success')).toEqual(['C-045 mis en attente — Le client garde sa place ; l’accueil ou le chef d’agence le remettra en file.']);
   });
 
   it('service en cours : terminer libère le poste ; pause et fermeture bloquées pendant le service', async () => {
@@ -230,6 +255,7 @@ describe('Poste agent (slides 3 et 6)', () => {
     http.expectOne('/api/tickets/t1/close').flush(ticket({ status: 'DONE' }));
     await flush();
     expect(button('Pause')!.disabled).toBe(false);
+    expect(toasts('success')).toEqual(['C-045 terminé — Le client suivant vous sera proposé dès qu’il y en a un.']);
   });
 
   it('proposition reprise par le serveur (30 s sans réponse) : la carte disparaît', async () => {
@@ -238,5 +264,22 @@ describe('Poste agent (slides 3 et 6)', () => {
     sockets[0].serverEmit('ticket.updated', ticket({ status: 'WAITING', offeredToUserId: null }));
     await flush();
     expect(el.textContent).not.toContain('Une personne vous attend');
+  });
+
+  it('connexion temps réel perdue puis rétablie : indicateur, notification, état relu', async () => {
+    await setup([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }]);
+    sockets[0].serverEmit('connect');
+    await flush();
+    expect(toasts()).toEqual([]); // première connexion : rien à signaler
+    sockets[0].serverEmit('disconnect');
+    await flush();
+    expect(el.textContent).toContain('Hors ligne');
+    sockets[0].serverEmit('connect');
+    await flush();
+    expect(toasts('success')).toEqual(['Connexion rétablie — Votre poste est de nouveau à jour.']);
+    http.expectOne('/api/agencies/a1/counters').flush([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }]);
+    http.expectOne('/api/agent/current').flush(null);
+    await flush();
+    expect(el.textContent).not.toContain('Hors ligne');
   });
 });

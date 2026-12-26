@@ -96,7 +96,7 @@ describe('Mon profil', () => {
     expect(req.request.body).toEqual({ fullName: 'Kadiatou Barry-Camara' });
     req.flush({ ...ME, fullName: 'Kadiatou Barry-Camara' });
     await p.flush();
-    expect(p.el.textContent).toContain('Nom enregistré.');
+    expect(p.toasts('success')).toEqual(['Nom enregistré — Vous apparaissez désormais sous le nom « Kadiatou Barry-Camara ».']);
     expect(p.el.querySelector('.identity h2')!.textContent).toBe('Kadiatou Barry-Camara');
     expect(TestBed.inject(AuthStore).user()!.fullName).toBe('Kadiatou Barry-Camara');
   });
@@ -126,7 +126,7 @@ describe('Mon profil', () => {
     p.http.expectOne('/api/me').flush({ ...ME, hasPhoto: true, photoUpdatedAt: '2026-12-26T10:00:00Z' });
     await p.flush();
     expect(p.el.querySelector('.identity .avatar img')!.getAttribute('src')).toContain('/api/me/photo?v=');
-    expect(p.el.textContent).toContain('Photo enregistrée.');
+    expect(p.toasts('success')[0]).toMatch(/^Photo enregistrée — /);
   });
 
   it('photo : « Retirer la photo » n’apparaît qu’avec une photo', async () => {
@@ -139,7 +139,7 @@ describe('Mon profil', () => {
     p.http.expectOne('/api/me').flush(ME);
     await p.flush();
     expect(p.button('Retirer la photo')).toBeUndefined();
-    expect(p.el.textContent).toContain('Photo retirée.');
+    expect(p.toasts('success')).toEqual(['Photo retirée — Vos initiales la remplacent.']);
   });
 
   describe('mot de passe', () => {
@@ -181,7 +181,7 @@ describe('Mon profil', () => {
       await p.flush();
       p.http.expectOne('/api/me/sessions').flush([SESSIONS[0]]);
       await p.flush();
-      expect(p.el.textContent).toContain('Vos autres appareils ont été déconnectés.');
+      expect(p.toasts('success')).toEqual(['Mot de passe changé — Vos autres appareils ont été déconnectés ; cet appareil reste connecté.']);
       expect(p.el.querySelector<HTMLInputElement>('input[name=currentPassword]')!.value).toBe('');
       expect(p.el.querySelectorAll('.devices li')).toHaveLength(1);
     });
@@ -196,7 +196,9 @@ describe('Mon profil', () => {
         .expectOne('/api/me/password')
         .flush({ message: 'Mot de passe actuel incorrect' }, { status: 400, statusText: 'Bad Request' });
       await p.flush();
-      expect(p.el.textContent).toContain('Mot de passe actuel incorrect');
+      expect(p.toasts('error')).toEqual(['Mot de passe non changé — Mot de passe actuel incorrect']);
+      // La saisie est gardée pour corriger le mot de passe actuel.
+      expect(p.el.querySelector<HTMLInputElement>('input[name=newPassword]')!.value).toBe('Nouveau-mdp-2026');
       p.http.expectNone('/api/me/sessions');
     });
   });
@@ -223,7 +225,7 @@ describe('Mon profil', () => {
       req.flush(null, { status: 204, statusText: 'No Content' });
       await p.flush();
       expect(p.row('Chrome sur Android')).toBeUndefined();
-      expect(p.el.textContent).toContain('Chrome sur Android : déconnecté.');
+      expect(p.toasts('success')).toEqual(['Chrome sur Android déconnecté — Il devra se reconnecter avec votre mot de passe.']);
     });
 
     it('déconnecte tous les autres appareils', async () => {
@@ -233,7 +235,7 @@ describe('Mon profil', () => {
       req.flush({ closed: 2 });
       await p.flush();
       expect(p.el.querySelectorAll('.devices li')).toHaveLength(1);
-      expect(p.el.textContent).toContain('2 appareils déconnectés.');
+      expect(p.toasts('success')).toEqual(['2 appareils déconnectés — Seul cet appareil reste connecté à votre compte.']);
       expect(p.button('Déconnecter les autres appareils')).toBeUndefined();
     });
 

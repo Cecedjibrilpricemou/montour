@@ -453,6 +453,20 @@ Demande : le super-administrateur se définit dans Dokploy, rien ne s'affiche da
 - Tests : 5 (`super-admin-deploiement.e2e-spec.ts`), dont l'absence du mot de passe dans tout ce
   qui est écrit au démarrage.
 
+### Notifications passagères (toasts) (26/12/2026)
+Demande : des toasts partout où il en faut, avec des messages clairs.
+- `core/toast.ts` (service) et `ui/toasts.ts` (affichage, posé une fois à la racine) : succès,
+  information, attention, erreur ; titre + détail ; durée, pause au survol, croix, pas de doublon.
+- Branchés sur : comptes (création, désactivation, photo, nouveau mot de passe), services (nom,
+  durée, quota, borne ; valeur refusée expliquée), guichets, motifs, équipements (enregistrement,
+  retrait, verrouillage, copie), agences, poste agent (guichet, chaque action sur le ticket, avec
+  son numéro), supervision (remise en file, annulation, rapport), clients, profil, déconnexion,
+  nouveau code, session terminée, connexion rétablie.
+- Corrigé au passage : un rapport refusé affichait le message technique d'Angular au lieu de
+  celui du serveur (réponse en fichier, désormais lue).
+- Vérifié dans le navigateur : copie d'adresse, création refusée (adresse déjà prise),
+  déconnexion. Web 154/154, build de production OK.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

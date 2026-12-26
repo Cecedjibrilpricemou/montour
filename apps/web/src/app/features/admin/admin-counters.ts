@@ -1,9 +1,17 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
+import { Toaster } from '../../core/toast';
 import type { Agency, Counter, ServiceAdmin } from '../../core/models';
 
 const STATUS: Record<Counter['status'], string> = { OPEN: 'Ouvert', PAUSED: 'En pause', CLOSED: 'Fermé' };
+
+/** Ce que montrent désormais les écrans de guichet, après un changement de réglage. */
+const AGENT_DISPLAY_DONE: Record<Agency['counterAgentDisplay'], string> = {
+  NONE: 'Les écrans de guichet montrent seulement le guichet et le numéro appelé.',
+  NAME: 'Les écrans de guichet montrent le prénom de l’agent présent.',
+  NAME_PHOTO: 'Les écrans de guichet montrent le prénom et la photo de l’agent présent.',
+};
 
 const AGENT_DISPLAY: { value: Agency['counterAgentDisplay']; label: string; hint: string }[] = [
   { value: 'NONE', label: 'Rien', hint: 'Seulement le guichet et le numéro.' },
@@ -78,6 +86,7 @@ export class AdminCounters {
   protected readonly agentDisplay = AGENT_DISPLAY;
   protected readonly mode = linkedSignal(() => this.agency().counterAgentDisplay ?? 'NONE');
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
   protected readonly counters = signal<Counter[]>([]);
   protected readonly services = signal<ServiceAdmin[]>([]);
   protected readonly error = signal<string | null>(null);
@@ -103,14 +112,14 @@ export class AdminCounters {
 
   protected async setMode(value: Agency['counterAgentDisplay']): Promise<void> {
     this.busy.set(true);
-    this.error.set(null);
     this.mode.set(value);
     try {
       const res = await this.api.updateAgency(this.agency().id, { counterAgentDisplay: value });
       this.agencyChange.emit({ ...this.agency(), counterAgentDisplay: res.counterAgentDisplay });
+      this.toast.success('Écran de guichet mis à jour', AGENT_DISPLAY_DONE[res.counterAgentDisplay]);
     } catch (e) {
       this.mode.set(this.agency().counterAgentDisplay);
-      this.error.set(apiMessage(e));
+      this.toast.failure('Réglage de l’écran de guichet non enregistré', e);
     } finally {
       this.busy.set(false);
     }
@@ -123,13 +132,17 @@ export class AdminCounters {
     const ordered = this.services()
       .map((s) => s.id)
       .filter((id) => next.includes(id));
+    const added = next.includes(serviceId);
+    const service = this.services().find((s) => s.id === serviceId);
+    const name = service ? `${service.prefix} ${service.name.fr}` : 'ce service';
     this.busy.set(true);
-    this.error.set(null);
     try {
       const updated = await this.api.setCounterServices(c.id, ordered);
       this.counters.update((list) => list.map((x) => (x.id === c.id ? { ...x, ...updated, serviceIds: ordered } : x)));
+      if (added) this.toast.success(`${c.label} traite désormais « ${name} »`, 'Les clients de ce service peuvent y être appelés.');
+      else this.toast.success(`${c.label} ne traite plus « ${name} »`, 'Ses clients sont appelés aux autres guichets qui traitent ce service.');
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure(`${c.label} non modifié`, e);
       await this.load(this.agency().id);
     } finally {
       this.busy.set(false);

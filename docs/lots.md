@@ -59,6 +59,7 @@ Branche : `lot2/frontend`
 | 2.9 | Installateur Windows de la borne (NSIS) : démarrage automatique, configuration au premier démarrage par lien d'appairage | 12, 13 | ✅ 4 tests |
 | 2.10 | Refonte visuelle des postes du personnel : bandeau commun selon le rôle, barre de contexte, couleurs de service, états vides et chargement | — | ✅ 4 tests |
 | 2.12 | Écran « Agences » de l'administrateur du client ; écrans Clients et Utilisateurs sans mot de passe (accès envoyé par e-mail, confirmation avant nouvel envoi) | 2, 11 | ✅ 4 + 6 tests |
+| 2.13 | Notifications passagères (toasts) sur toutes les actions du personnel : administration, poste agent, supervision, clients, profil, connexion ; session terminée, connexion rétablie | — | ✅ 8 + 30 tests |
 | 2.11 | Tableau de bord du personnel : menu de gauche selon le rôle, menu du compte, déconnexion confirmée ; « Mon profil » (photo, nom, mot de passe, appareils connectés) | — | ✅ 9 + 27 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

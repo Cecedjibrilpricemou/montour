@@ -3,6 +3,7 @@ import type { Role } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { ROLE_LABELS } from '../../core/labels';
+import { Toaster } from '../../core/toast';
 import type { Agency, User } from '../../core/models';
 import { PHOTO_RESIZER } from '../../ui/photo';
 
@@ -25,7 +26,6 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
       }
     </div>
     @if (error(); as e) { <p class="error banner" role="alert">{{ e }}</p> }
-    @if (notice(); as n) { <p class="ok" role="status">{{ n }}</p> }
 
     @if (creating()) {
       <form class="panel form" (submit)="$event.preventDefault(); create()">
@@ -106,6 +106,7 @@ export class AdminUsers implements OnInit {
   readonly agency = input.required<Agency>();
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
+  private readonly toast = inject(Toaster);
   private readonly resize = inject(PHOTO_RESIZER);
   protected readonly me = computed(() => this.auth.user()?.id);
 
@@ -113,8 +114,8 @@ export class AdminUsers implements OnInit {
   protected readonly visible = computed(() =>
     this.users().filter((u) => u.agencyId === this.agency().id || !u.agencyId),
   );
+  /** Liste impossible à charger : reste affiché dans la page. */
   protected readonly error = signal<string | null>(null);
-  protected readonly notice = signal<string | null>(null);
   protected readonly busy = signal(false);
 
   protected readonly creating = signal(false);
@@ -153,7 +154,6 @@ export class AdminUsers implements OnInit {
     this.fullName.set('');
     this.roles.set([]);
     this.scope.set('agency');
-    this.notice.set(null);
     this.creating.set(true);
   }
 
@@ -161,21 +161,20 @@ export class AdminUsers implements OnInit {
     this.roles.update((list) => (list.includes(r) ? list.filter((x) => x !== r) : [...list, r]));
   }
 
-  private async run(fn: () => Promise<void>): Promise<void> {
+  /** Une action : en cas d'échec, une notification dit ce qui n'a pas été fait et pourquoi. */
+  private async run(failure: string, fn: () => Promise<void>): Promise<void> {
     this.busy.set(true);
-    this.error.set(null);
-    this.notice.set(null);
     try {
       await fn();
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure(failure, e);
     } finally {
       this.busy.set(false);
     }
   }
 
   protected create = () =>
-    this.run(async () => {
+    this.run('Compte non créé', async () => {
       const created = await this.api.createUser({
         email: this.email().trim(),
         fullName: this.fullName().trim(),
@@ -184,13 +183,18 @@ export class AdminUsers implements OnInit {
       });
       this.users.update((list) => [...list, created]);
       this.creating.set(false);
-      this.notice.set(`Compte créé pour ${created.fullName}. Son lien de connexion et son mot de passe ont été envoyés à ${created.accessSentTo}.`);
+      this.toast.success(
+        `Compte créé pour ${created.fullName}`,
+        `Son lien de connexion et son mot de passe ont été envoyés à ${created.accessSentTo}.`,
+      );
     });
 
   protected toggleActive = (u: User) =>
-    this.run(async () => {
+    this.run(u.active ? 'Compte non désactivé' : 'Compte non réactivé', async () => {
       const updated = await this.api.updateUser(u.id, { active: !u.active });
       this.users.update((list) => list.map((x) => (x.id === u.id ? updated : x)));
+      if (updated.active) this.toast.success(`Compte de ${u.fullName} réactivé`, 'La personne peut de nouveau se connecter.');
+      else this.toast.success(`Compte de ${u.fullName} désactivé`, 'Ses sessions sont fermées ; elle ne peut plus se connecter.');
     });
 
   /** Photo pour l'écran de guichet : recadrée et réduite dans le navigateur, puis envoyée. */
@@ -198,21 +202,23 @@ export class AdminUsers implements OnInit {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return Promise.resolve();
-    return this.run(async () => {
+    return this.run('Photo non enregistrée', async () => {
       await this.api.setUserPhoto(u.id, await this.resize(file));
-      this.notice.set(`Photo de ${u.fullName} enregistrée. Elle s’affiche si l’agence montre la photo sur l’écran de guichet.`);
+      this.toast.success(
+        `Photo de ${u.fullName} enregistrée`,
+        'Elle s’affiche sur l’écran de guichet si l’agence a choisi de montrer la photo.',
+      );
     }).finally(() => (input.value = ''));
   }
 
   protected startReset(u: User): void {
-    this.notice.set(null);
     this.resetFor.set(u.id);
   }
 
   protected sendPassword = (u: User) =>
-    this.run(async () => {
+    this.run('Mot de passe non envoyé', async () => {
       const r = await this.api.resetPassword(u.id);
       this.resetFor.set(null);
-      this.notice.set(`Nouveau mot de passe envoyé à ${r.accessSentTo}.`);
+      this.toast.success('Nouveau mot de passe envoyé', `À ${r.accessSentTo}. L’ancien ne fonctionne plus.`);
     });
 }

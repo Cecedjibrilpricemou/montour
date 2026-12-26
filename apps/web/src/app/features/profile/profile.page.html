@@ -34,9 +34,6 @@
         }
       </div>
       <p class="hint">La photo apparaît dans votre compte et, si votre agence l’a choisi, sur l’écran de votre guichet.</p>
-      @if (photoMsg(); as m) {
-        <p class="notice" [class.is-ok]="m.ok" [class.is-alert]="!m.ok" role="status">{{ m.text }}</p>
-      }
     </aside>
 
     <div class="sections">
@@ -58,9 +55,6 @@
             <span class="hint" id="p-email-hint">Pour changer d’adresse, demandez à votre administrateur.</span>
           </div>
           <div class="actions">
-            @if (nameMsg(); as m) {
-              <span class="msg" [class.ok]="m.ok" [class.error]="!m.ok" role="status">{{ m.text }}</span>
-            }
             <button class="btn btn-primary" type="submit" [disabled]="!nameChanged() || savingName()">
               {{ savingName() ? 'Enregistrement…' : 'Enregistrer' }}
             </button>
@@ -97,9 +91,6 @@
             @if (mismatch()) { <span class="hint error">Les deux saisies ne correspondent pas.</span> }
           </div>
           <div class="actions">
-            @if (pwMsg(); as m) {
-              <span class="msg" [class.ok]="m.ok" [class.error]="!m.ok" role="status">{{ m.text }}</span>
-            }
             <button class="btn btn-primary" type="submit" [disabled]="!pwValid() || savingPw()">
               {{ savingPw() ? 'Changement…' : 'Changer le mot de passe' }}
             </button>
@@ -142,8 +133,8 @@
               }
             </ul>
           }
-          @if (sessionsMsg(); as m) {
-            <p class="msg" [class.ok]="m.ok" [class.error]="!m.ok" role="status">{{ m.text }}</p>
+          @if (sessionsError(); as e) {
+            <p class="msg error" role="alert">{{ e }}</p>
           }
         </div>
       </section>

@@ -137,6 +137,20 @@ describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
     await p.flush();
     expect(go).toHaveBeenCalledWith('/connexion');
     expect(dialog(p.el)).toBeNull();
+    expect(p.toasts('success')).toEqual(['Vous êtes déconnecté — Votre guichet est fermé.']);
+  });
+
+  it('guichet impossible à fermer : déconnecté quand même, avec la consigne', async () => {
+    const p = await setup(['AGENT']);
+    TestBed.inject(ShellState).setLogoutPolicy({ note: 'Votre guichet (G2) sera fermé.', before: vi.fn().mockRejectedValue(new Error('hors ligne')) });
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await p.click('Déconnexion', p.el.querySelector('.side-foot'));
+    await p.click('Se déconnecter', dialog(p.el));
+    p.http.expectOne('/api/auth/logout').flush({});
+    await p.flush();
+    expect(p.toasts('warning')).toEqual([
+      'Déconnecté, guichet resté ouvert — Il n’a pas pu être fermé : prévenez votre chef d’agence, qui peut le fermer.',
+    ]);
   });
 
   it('déconnexion depuis le menu du compte : même confirmation', async () => {

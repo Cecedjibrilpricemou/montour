@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { Toaster } from '../../core/toast';
 import { AuthStore } from '../../core/auth.store';
 import type { OtpChallenge } from '../../core/models';
 import { Icon } from '../../ui/icon';
@@ -98,9 +99,6 @@ import { Icon } from '../../ui/icon';
             @if (error()) {
               <p class="notice is-alert" role="alert"><app-icon name="alert" [size]="18" />{{ error() }}</p>
             }
-            @if (info()) {
-              <p class="notice is-ok" role="status"><app-icon name="check" [size]="18" />{{ info() }}</p>
-            }
             <button class="btn btn-primary submit" type="submit" [disabled]="busy() || digits().length !== 6">
               {{ busy() ? 'Vérification…' : 'Valider le code' }}
             </button>
@@ -173,13 +171,13 @@ import { Icon } from '../../ui/icon';
 export class LoginPage implements OnInit {
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly toast = inject(Toaster);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly showPassword = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly info = signal<string | null>(null);
   protected readonly busy = signal(false);
 
   protected readonly otp = signal<OtpChallenge | null>(null);
@@ -226,7 +224,6 @@ export class LoginPage implements OnInit {
     e.preventDefault();
     const otp = this.otp();
     if (!otp) return;
-    this.info.set(null);
     await this.run(async () => {
       await this.auth.verifyOtp(otp.challenge, this.digits(), this.trust());
       await this.router.navigateByUrl(this.auth.homePath());
@@ -236,11 +233,10 @@ export class LoginPage implements OnInit {
   protected async resend(): Promise<void> {
     const otp = this.otp();
     if (!otp) return;
-    this.info.set(null);
     await this.run(async () => {
       const res = await this.auth.resendOtp(otp.challenge);
       this.code.set('');
-      this.info.set('Nouveau code envoyé. Le précédent ne fonctionne plus.');
+      this.toast.info('Nouveau code envoyé', `À ${otp.email}. Le précédent ne fonctionne plus.`);
       this.startCountdown(res.resendInSeconds);
     });
   }
@@ -250,7 +246,6 @@ export class LoginPage implements OnInit {
     this.otp.set(null);
     this.code.set('');
     this.error.set(null);
-    this.info.set(null);
     this.countdown.set(0);
   }
 

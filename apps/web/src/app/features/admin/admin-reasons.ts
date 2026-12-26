@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
+import { Toaster } from '../../core/toast';
 import type { Agency, RejectReason } from '../../core/models';
 
 /** Motifs proposés à l'agent quand il rejette un client (communs à toutes les agences du client). */
@@ -36,6 +37,7 @@ import type { Agency, RejectReason } from '../../core/models';
 export class AdminReasons {
   readonly agency = input.required<Agency>();
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
   protected readonly reasons = signal<RejectReason[]>([]);
   protected readonly label = signal('');
   protected readonly busy = signal(false);
@@ -62,13 +64,13 @@ export class AdminReasons {
 
   protected async add(): Promise<void> {
     this.busy.set(true);
-    this.error.set(null);
     try {
       const r = await this.api.addRejectReason(this.agency().organizationId, this.label().trim());
       this.reasons.update((list) => [...list, r].sort((a, b) => a.label.localeCompare(b.label, 'fr')));
       this.label.set('');
+      this.toast.success(`Motif « ${r.label} » ajouté`, `Les agents de toutes les agences de ${this.agency().organizationName} peuvent le choisir.`);
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure('Motif non ajouté', e);
     } finally {
       this.busy.set(false);
     }

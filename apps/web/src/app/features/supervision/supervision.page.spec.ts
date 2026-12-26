@@ -1,3 +1,4 @@
+import { Toaster, type ToastKind } from '../../core/toast';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -58,6 +59,11 @@ describe('Supervision en direct (slides 6 et 12)', () => {
   let el: HTMLElement;
   let sockets: FakeSocket[];
 
+  const toasts = (kind?: ToastKind) =>
+    TestBed.inject(Toaster)
+      .items()
+      .filter((t) => !kind || t.kind === kind)
+      .map((t) => (t.text ? `${t.title} — ${t.text}` : t.title));
   const flush = async () => {
     for (let i = 0; i < 3; i++) {
       await Promise.resolve();
@@ -139,6 +145,7 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     await flush();
     http.expectOne('/api/tickets/t7/requeue').flush({ ...HELD, status: 'WAITING' });
     await flush();
+    expect(toasts('success')).toEqual(['K-003 remis en file — Il sera proposé au prochain agent libre de son service.']);
     http.expectOne('/api/agencies/a1/queue').flush([...QUEUE, HELD]);
     await flush();
 
@@ -156,6 +163,7 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     expect(req.request.body).toEqual({ comment: 'Client reparti' });
     req.flush({ ...HELD, status: 'CANCELLED' });
     await flush();
+    expect(toasts('success')).toContain('K-003 annulé — Le client devra reprendre un ticket à la borne.');
     http.expectOne('/api/agencies/a1/queue').flush(QUEUE);
     await flush();
     expect(el.querySelector('[data-testid="held"]')!).toBeNull();
@@ -257,6 +265,20 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     req.flush(new Blob(['x']));
     await flush();
     expect(createObjectURL).toHaveBeenCalled();
+    expect(toasts('success')).toEqual([
+      'Rapport Excel téléchargé — Du 01/12/2026 au 26/12/2026 : rapport-a1-2026-12-01-2026-12-26.xlsx, dans le dossier Téléchargements.',
+    ]);
+  });
+
+  it('rapport refusé : le message du serveur, lu dans la réponse', async () => {
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    button('Télécharger PDF')!.click();
+    await flush();
+    const body = new Blob([JSON.stringify({ message: 'Période trop longue : un an au plus' })], { type: 'application/json' });
+    http.expectOne((r) => r.url.startsWith('/api/agencies/a1/reports')).flush(body, { status: 400, statusText: 'Bad Request' });
+    for (let i = 0; i < 5; i++) await flush();
+    expect(toasts('error')).toEqual(['Rapport non produit — Période trop longue : un an au plus']);
   });
 
   it('accueil : voit la file, pas les indicateurs ni les équipements', async () => {

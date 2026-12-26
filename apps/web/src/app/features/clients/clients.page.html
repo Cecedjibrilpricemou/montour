@@ -8,20 +8,6 @@
 
 <div class="content">
   @if (error(); as e) { <p class="banner" role="alert">{{ e }}</p> }
-  @if (notice(); as n) { <p class="ok" role="status">{{ n }}</p> }
-
-  @if (created(); as c) {
-    <section class="panel handover" data-testid="created" role="status">
-      <h2>Client « {{ c.name }} » créé</h2>
-      <p>Un e-mail avec le lien de connexion et son mot de passe a été envoyé à <strong>{{ c.email }}</strong>.</p>
-      <p class="hint">À la réception, l’administrateur du client se connecte, change son mot de passe dans
-        « Mon profil », puis crée ses agences, son personnel, et enregistre ses bornes et ses écrans.</p>
-      <div class="row">
-        <button class="btn btn-primary" type="button" (click)="created.set(null)">Compris</button>
-      </div>
-    </section>
-  }
-
   <div class="layout">
     @if (mode() === 'agency') {
       <form class="panel create" (submit)="$event.preventDefault(); create()">
@@ -96,7 +82,7 @@
             <pre>CLOUD_URL={{ origin }}
 SYNC_TOKEN={{ t }}</pre>
             <div class="row">
-              <button class="btn" type="button" (click)="copy('CLOUD_URL=' + origin + '\nSYNC_TOKEN=' + t)">Copier</button>
+              <button class="btn" type="button" (click)="copy('CLOUD_URL=' + origin + '\nSYNC_TOKEN=' + t)">Copier les deux lignes</button>
               <button class="btn btn-primary" type="button" (click)="token.set(null)">J’ai noté le jeton</button>
             </div>
           </section>

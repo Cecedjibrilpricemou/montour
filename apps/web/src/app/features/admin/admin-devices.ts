@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, li
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { DEVICE_TYPE_LABELS, PROBLEM_LABELS } from '../../core/labels';
+import { Toaster } from '../../core/toast';
 import type { Agency, Counter, Device } from '../../core/models';
 
 /** Types d'équipement que l'on appaire depuis l'interface web. */
@@ -49,7 +50,7 @@ type Registrable = (typeof REGISTRABLE)[number];
             <tr>
               <th scope="row">{{ a.label }}</th>
               <td><code class="url">{{ a.url }}</code></td>
-              <td><div class="actions"><button class="btn small" type="button" (click)="copy(a.url)">Copier</button></div></td>
+              <td><div class="actions"><button class="btn small" type="button" (click)="copy(a.url, 'Adresse « ' + a.label + ' » copiée')">Copier</button></div></td>
             </tr>
           }
         </tbody>
@@ -63,7 +64,7 @@ type Registrable = (typeof REGISTRABLE)[number];
         <code class="secret">{{ t.token }}</code>
         @if (t.link) { <code class="secret">{{ t.link }}</code> }
         <div class="row">
-          <button class="btn" type="button" (click)="copy(t.link ?? t.token)">Copier</button>
+          <button class="btn" type="button" (click)="copy(t.link ?? t.token, t.link ? 'Adresse d’appairage copiée' : 'Valeur du jeton copiée')">Copier</button>
           <button class="btn btn-primary" type="button" (click)="issued.set(null)">J’ai noté le jeton</button>
         </div>
       </div>
@@ -126,6 +127,7 @@ export class AdminDevices {
   /** L'agence modifiée (verrouillage), pour que la page tienne sa liste à jour. */
   readonly agencyChange = output<Agency>();
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
 
   protected readonly devices = signal<Device[]>([]);
   protected readonly counters = signal<Counter[]>([]);
@@ -185,48 +187,59 @@ export class AdminDevices {
     return path ? `${location.origin}${path}?jeton=${encodeURIComponent(token)}` : null;
   }
 
-  private async run(fn: () => Promise<void>): Promise<void> {
+  /** Une action : en cas d'échec, une notification dit ce qui n'a pas été fait et pourquoi. */
+  private async run(failure: string, fn: () => Promise<void>): Promise<void> {
     this.busy.set(true);
-    this.error.set(null);
     try {
       await fn();
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure(failure, e);
     } finally {
       this.busy.set(false);
     }
   }
 
   protected register = () =>
-    this.run(async () => {
+    this.run('Équipement non enregistré', async () => {
       const type = this.type();
       const { device, token } = await this.api.registerDevice(this.agency().id, type, this.name().trim());
       this.devices.update((list) => [...list, device].sort((x, y) => x.name.localeCompare(y.name, 'fr')));
       this.issued.set({ name: device.name, token, link: this.pairingLink(type, token) });
       this.name.set('');
+      this.toast.success(`« ${device.name} » enregistré`, 'Notez son jeton maintenant : il ne sera plus affiché.');
     });
 
   protected remove = (d: Device) => {
     if (!confirm(`Retirer « ${d.name} » ? Son jeton ne fonctionnera plus.`)) return Promise.resolve();
-    return this.run(async () => {
+    return this.run(`« ${d.name} » non retiré`, async () => {
       await this.api.removeDevice(d.id);
       this.devices.update((list) => list.filter((x) => x.id !== d.id));
+      this.toast.success(`« ${d.name} » retiré`, 'Son jeton ne fonctionne plus.');
     });
   };
 
   protected setLocked = (value: boolean) =>
-    this.run(async () => {
+    this.run('Verrouillage non modifié', async () => {
       try {
         const res = await this.api.updateAgency(this.agency().id, { kioskLocked: value });
         this.locked.set(res.kioskLocked);
         this.agencyChange.emit({ ...this.agency(), kioskLocked: res.kioskLocked });
+        if (res.kioskLocked)
+          this.toast.success('Borne et écrans verrouillés', 'Seuls les équipements enregistrés, avec leur jeton, fonctionnent désormais.');
+        else this.toast.success('Borne et écrans déverrouillés', 'Les adresses de la borne et des écrans s’ouvrent sans jeton sur le réseau.');
       } catch (e) {
         this.locked.set(this.agency().kioskLocked);
         throw e;
       }
     });
 
-  protected copy(text: string): void {
-    void navigator.clipboard?.writeText(text);
+  protected async copy(text: string, done: string): Promise<void> {
+    try {
+      if (!navigator.clipboard) throw new Error('presse-papiers indisponible');
+      await navigator.clipboard.writeText(text);
+      this.toast.info(done, 'Collez-la avec Ctrl+V là où elle doit servir.');
+    } catch {
+      this.toast.warning('Copie impossible', 'Le navigateur refuse l’accès au presse-papiers : sélectionnez le texte et copiez-le à la main.');
+    }
   }
 }

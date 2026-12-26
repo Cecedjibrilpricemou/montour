@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
+import { Toaster } from '../../core/toast';
 import type { SessionInfo } from '../../core/models';
 import { ProfileStore, ROLE_LABELS } from '../../core/profile.store';
 import { Icon } from '../../ui/icon';
@@ -78,6 +79,7 @@ const STRENGTH_LABELS = ['Trop court', 'Faible', 'Moyen', 'Bon', 'Excellent'];
 })
 export class ProfilePage implements OnInit {
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
   private readonly resize = inject(PHOTO_RESIZER);
   protected readonly store = inject(ProfileStore);
   protected readonly p = this.store.profile;
@@ -86,7 +88,6 @@ export class ProfilePage implements OnInit {
   // Informations
   protected readonly fullName = signal('');
   protected readonly savingName = signal(false);
-  protected readonly nameMsg = signal<{ ok: boolean; text: string } | null>(null);
   protected readonly nameChanged = computed(() => {
     const v = this.fullName().trim();
     return v.length >= 2 && v !== this.p()?.fullName;
@@ -94,7 +95,6 @@ export class ProfilePage implements OnInit {
 
   // Photo
   protected readonly photoBusy = signal(false);
-  protected readonly photoMsg = signal<{ ok: boolean; text: string } | null>(null);
 
   // Mot de passe
   protected readonly current = signal('');
@@ -102,7 +102,6 @@ export class ProfilePage implements OnInit {
   protected readonly confirm = signal('');
   protected readonly reveal = signal(false);
   protected readonly savingPw = signal(false);
-  protected readonly pwMsg = signal<{ ok: boolean; text: string } | null>(null);
   protected readonly score = computed(() => strength(this.next()));
   protected readonly scoreLabel = computed(() => STRENGTH_LABELS[this.score()]);
   protected readonly mismatch = computed(() => !!this.confirm() && this.confirm() !== this.next());
@@ -113,7 +112,8 @@ export class ProfilePage implements OnInit {
   // Appareils
   protected readonly sessions = signal<SessionInfo[]>([]);
   protected readonly sessionsLoading = signal(true);
-  protected readonly sessionsMsg = signal<{ ok: boolean; text: string } | null>(null);
+  /** Liste des appareils impossible à charger : reste affiché dans la page. */
+  protected readonly sessionsError = signal<string | null>(null);
   protected readonly closing = signal<string | null>(null);
   protected readonly others = computed(() => this.sessions().filter((s) => !s.current).length);
   protected readonly describe = describeDevice;
@@ -136,14 +136,13 @@ export class ProfilePage implements OnInit {
   protected async saveName(): Promise<void> {
     if (!this.nameChanged() || this.savingName()) return;
     this.savingName.set(true);
-    this.nameMsg.set(null);
     try {
       const updated = await this.api.updateProfile(this.fullName().trim());
       this.store.set(updated);
       this.fullName.set(updated.fullName);
-      this.nameMsg.set({ ok: true, text: 'Nom enregistré.' });
+      this.toast.success('Nom enregistré', `Vous apparaissez désormais sous le nom « ${updated.fullName} ».`);
     } catch (e) {
-      this.nameMsg.set({ ok: false, text: apiMessage(e) });
+      this.toast.failure('Nom non enregistré', e);
     } finally {
       this.savingName.set(false);
     }
@@ -155,13 +154,12 @@ export class ProfilePage implements OnInit {
     input.value = '';
     if (!file) return;
     this.photoBusy.set(true);
-    this.photoMsg.set(null);
     try {
       await this.api.setUserPhoto('me', await this.resize(file));
       await this.store.load();
-      this.photoMsg.set({ ok: true, text: 'Photo enregistrée.' });
+      this.toast.success('Photo enregistrée', 'Elle apparaît dans votre compte et, si votre agence l’a choisi, sur l’écran de votre guichet.');
     } catch (err) {
-      this.photoMsg.set({ ok: false, text: apiMessage(err) });
+      this.toast.failure('Photo non enregistrée', err);
     } finally {
       this.photoBusy.set(false);
     }
@@ -169,13 +167,12 @@ export class ProfilePage implements OnInit {
 
   protected async removePhoto(): Promise<void> {
     this.photoBusy.set(true);
-    this.photoMsg.set(null);
     try {
       await this.api.removeUserPhoto('me');
       await this.store.load();
-      this.photoMsg.set({ ok: true, text: 'Photo retirée.' });
+      this.toast.success('Photo retirée', 'Vos initiales la remplacent.');
     } catch (err) {
-      this.photoMsg.set({ ok: false, text: apiMessage(err) });
+      this.toast.failure('Photo non retirée', err);
     } finally {
       this.photoBusy.set(false);
     }
@@ -184,16 +181,15 @@ export class ProfilePage implements OnInit {
   protected async changePassword(): Promise<void> {
     if (!this.pwValid() || this.savingPw()) return;
     this.savingPw.set(true);
-    this.pwMsg.set(null);
     try {
       await this.api.changePassword(this.current(), this.next());
       this.current.set('');
       this.next.set('');
       this.confirm.set('');
-      this.pwMsg.set({ ok: true, text: 'Mot de passe changé. Vos autres appareils ont été déconnectés.' });
+      this.toast.success('Mot de passe changé', 'Vos autres appareils ont été déconnectés ; cet appareil reste connecté.');
       await this.loadSessions();
     } catch (e) {
-      this.pwMsg.set({ ok: false, text: apiMessage(e) });
+      this.toast.failure('Mot de passe non changé', e);
     } finally {
       this.savingPw.set(false);
     }
@@ -203,7 +199,7 @@ export class ProfilePage implements OnInit {
     try {
       this.sessions.set(await this.api.mySessions());
     } catch (e) {
-      this.sessionsMsg.set({ ok: false, text: apiMessage(e) });
+      this.sessionsError.set(apiMessage(e));
     } finally {
       this.sessionsLoading.set(false);
     }
@@ -211,13 +207,12 @@ export class ProfilePage implements OnInit {
 
   protected async closeSession(s: SessionInfo): Promise<void> {
     this.closing.set(s.id);
-    this.sessionsMsg.set(null);
     try {
       await this.api.closeSession(s.id);
       this.sessions.update((list) => list.filter((x) => x.id !== s.id));
-      this.sessionsMsg.set({ ok: true, text: `${describeDevice(s.userAgent).label} : déconnecté.` });
+      this.toast.success(`${describeDevice(s.userAgent).label} déconnecté`, 'Il devra se reconnecter avec votre mot de passe.');
     } catch (e) {
-      this.sessionsMsg.set({ ok: false, text: apiMessage(e) });
+      this.toast.failure('Appareil non déconnecté', e);
     } finally {
       this.closing.set(null);
     }
@@ -225,13 +220,15 @@ export class ProfilePage implements OnInit {
 
   protected async closeOthers(): Promise<void> {
     this.closing.set('others');
-    this.sessionsMsg.set(null);
     try {
       const { closed } = await this.api.closeOtherSessions();
       this.sessions.update((list) => list.filter((x) => x.current));
-      this.sessionsMsg.set({ ok: true, text: closed > 1 ? `${closed} appareils déconnectés.` : 'Appareil déconnecté.' });
+      this.toast.success(
+        closed > 1 ? `${closed} appareils déconnectés` : closed === 1 ? 'Un appareil déconnecté' : 'Aucun autre appareil connecté',
+        'Seul cet appareil reste connecté à votre compte.',
+      );
     } catch (e) {
-      this.sessionsMsg.set({ ok: false, text: apiMessage(e) });
+      this.toast.failure('Appareils non déconnectés', e);
     } finally {
       this.closing.set(null);
     }

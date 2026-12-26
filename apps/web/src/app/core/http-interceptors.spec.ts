@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { authInterceptor, deviceInterceptor } from './http-interceptors';
 import { AuthStore } from './auth.store';
 import { DeviceStore } from './device.store';
+import { Toaster } from './toast';
 
 const user = {
   id: 'u1', email: 'a@b.gn', fullName: 'A', roles: ['AGENT' as const], organizationId: 'o1', agencyId: 'a1', active: true,
@@ -48,6 +49,7 @@ describe('Intercepteurs HTTP', () => {
     ctrl.expectOne('/api/agent/current').flush({}, { status: 401, statusText: 'Unauthorized' });
     expect(auth.isLoggedIn()).toBe(false);
     expect(nav).toHaveBeenCalledWith('/connexion');
+    expect(TestBed.inject(Toaster).items().map((t) => t.title)).toEqual(['Session terminée']);
   });
 
   it('401 sans être connecté (borne, écran) : pas de redirection', () => {

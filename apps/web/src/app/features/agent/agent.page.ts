@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { canApply, RealtimeEvent, TicketAction, type RejectOutcome } from '@qms/shared';
 import { Api } from '../../core/api';
 import { Announcer } from '../../core/announcer';
+import { Toaster } from '../../core/toast';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { PRIORITY_LABELS } from '../../core/labels';
 import type { Counter, RejectReason, ServiceAdmin, Ticket } from '../../core/models';
@@ -29,6 +30,7 @@ const OFFER_SECONDS = 30;
 })
 export class AgentPage implements OnInit, OnDestroy {
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
   private readonly auth = inject(AuthStore);
   private readonly realtime = inject(Realtime);
   private readonly announcer = inject(Announcer);
@@ -125,7 +127,10 @@ export class AgentPage implements OnInit, OnDestroy {
       let first = true;
       conn.onConnect(() => {
         this.connected.set(true);
-        if (!first) void this.refresh();
+        if (!first) {
+          void this.refresh();
+          this.toast.success('Connexion rétablie', 'Votre poste est de nouveau à jour.');
+        }
         first = false;
       });
       conn
@@ -211,15 +216,17 @@ export class AgentPage implements OnInit, OnDestroy {
     this.counters.update((list) => list.map((x) => (x.id === c.id ? { ...x, ...c } : x)));
   }
 
-  /** Exécute une action ; en cas de refus du serveur, affiche le motif et recharge l'état. */
-  private async run<T>(action: () => Promise<T>, then: (r: T) => void): Promise<void> {
+  /**
+   * Exécute une action ; en cas de refus du serveur, une notification dit ce qui n'a pas été fait
+   * et pourquoi, puis l'état du serveur est relu.
+   */
+  private async run<T>(failure: string, action: () => Promise<T>, then: (r: T) => void): Promise<void> {
     if (this.busy()) return;
     this.busy.set(true);
-    this.error.set(null);
     try {
       then(await action());
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure(failure, e);
       await this.refresh();
     } finally {
       this.busy.set(false);
@@ -242,26 +249,59 @@ export class AgentPage implements OnInit, OnDestroy {
   }
 
   // Guichet
-  protected openCounter = (c: Counter) => this.run(() => this.api.openCounter(c.id), (r) => this.replaceCounter(r));
-  protected pause = () => this.run(() => this.api.pauseCounter(this.counter()!.id), (r) => this.replaceCounter(r));
-  protected resume = () => this.run(() => this.api.openCounter(this.counter()!.id), (r) => this.replaceCounter(r));
+  protected openCounter = (c: Counter) =>
+    this.run(`${c.label} non ouvert`, () => this.api.openCounter(c.id), (r) => {
+      this.replaceCounter(r);
+      this.toast.success(`${r.label} ouvert`, 'Les clients de vos services vont vous être proposés.');
+    });
+  protected pause = () =>
+    this.run('Pause non prise', () => this.api.pauseCounter(this.counter()!.id), (r) => {
+      this.replaceCounter(r);
+      this.toast.info(`${r.label} en pause`, 'Aucun client ne vous est proposé jusqu’à la reprise.');
+    });
+  protected resume = () =>
+    this.run('Reprise impossible', () => this.api.openCounter(this.counter()!.id), (r) => {
+      this.replaceCounter(r);
+      this.toast.success(`${r.label} rouvert`, 'Les clients vont de nouveau vous être proposés.');
+    });
   protected closeCounter = () =>
     this.run(
+      'Guichet non fermé',
       () => this.api.closeCounter(this.counter()!.id),
       (r) => {
         this.replaceCounter(r);
         this.ticket.set(null);
+        this.toast.success(`${r.label} fermé`, 'Plus aucun client ne vous est proposé.');
       },
     );
 
   // Ticket
-  private act = (fn: (id: string) => Promise<Ticket>) => this.run(() => fn(this.ticket()!.id), (t) => this.apply(t));
-  protected accept = () => this.act(this.api.accept);
-  protected recall = () => this.act(this.api.recall);
-  protected start = () => this.act(this.api.start);
-  protected finish = () => this.act(this.api.close);
-  protected noShow = () => this.act(this.api.noShow);
-  protected transfer = () => this.act((id) => this.api.transfer(id, this.target()));
+  /** Action sur le ticket en cours ; `done` reçoit le numéro pour la notification de réussite. */
+  private act = (failure: string, fn: (id: string) => Promise<Ticket>, done?: (number: string) => void) => {
+    const number = this.ticket()!.number;
+    return this.run(`${number} : ${failure}`, () => fn(this.ticket()!.id), (t) => {
+      this.apply(t);
+      done?.(number);
+    });
+  };
+  protected accept = () => this.act('client non accepté', this.api.accept);
+  protected recall = () =>
+    this.act('rappel impossible', this.api.recall, (n) => this.toast.info(`${n} rappelé`, 'Le numéro est de nouveau annoncé sur les écrans.'));
+  protected start = () => this.act('service non commencé', this.api.start);
+  protected finish = () =>
+    this.act('service non terminé', this.api.close, (n) =>
+      this.toast.success(`${n} terminé`, 'Le client suivant vous sera proposé dès qu’il y en a un.'),
+    );
+  protected noShow = () =>
+    this.act('absence non enregistrée', this.api.noShow, (n) =>
+      this.toast.info(`${n} marqué absent`, 'Le client suivant vous sera proposé dès qu’il y en a un.'),
+    );
+  protected transfer = () => {
+    const to = this.serviceName(this.target());
+    return this.act('transfert non fait', (id) => this.api.transfer(id, this.target()), (n) =>
+      this.toast.success(`${n} transféré vers « ${to} »`, 'Le client attend maintenant dans cette file.'),
+    );
+  };
 
   protected startHold(): void {
     this.holdComment.set('');
@@ -269,7 +309,10 @@ export class AgentPage implements OnInit, OnDestroy {
     this.holding.set(true);
   }
 
-  protected hold = () => this.act((id) => this.api.hold(id, this.holdComment().trim() || undefined));
+  protected hold = () =>
+    this.act('mise en attente impossible', (id) => this.api.hold(id, this.holdComment().trim() || undefined), (n) =>
+      this.toast.success(`${n} mis en attente`, 'Le client garde sa place ; l’accueil ou le chef d’agence le remettra en file.'),
+    );
 
   protected startTransfer(): void {
     this.target.set('');
@@ -283,7 +326,14 @@ export class AgentPage implements OnInit, OnDestroy {
     };
     if (this.reasonId()) body.reasonId = this.reasonId();
     if (body.outcome === 'TRANSFER') body.targetServiceId = this.target();
-    return this.act((id) => this.api.reject(id, body));
+    const to = this.serviceName(this.target());
+    const done: Record<RejectOutcome, [string, string]> = {
+      REQUEUE: ['rejeté et remis en file', 'Il sera proposé à un autre agent.'],
+      TRANSFER: [`rejeté et envoyé vers « ${to} »`, 'Le client attend maintenant dans cette file.'],
+      CANCEL: ['rejeté et annulé', 'Le client devra reprendre un ticket.'],
+    };
+    const [title, text] = done[body.outcome];
+    return this.act('rejet non enregistré', (id) => this.api.reject(id, body), (n) => this.toast.success(`${n} ${title}`, text));
   }
 
   /** Avant la déconnexion : le guichet tenu est fermé (sinon le chef d'agence le fermera). */

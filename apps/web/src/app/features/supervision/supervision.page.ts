@@ -1,8 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RealtimeEvent } from '@qms/shared';
 import { Api } from '../../core/api';
+import { Toaster } from '../../core/toast';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { minutes, PRIORITY_LABELS, PROBLEM_LABELS, STATUS_LABELS } from '../../core/labels';
 import type { Agency, Dashboard, Device, SyncStatus, Ticket } from '../../core/models';
@@ -12,6 +14,20 @@ import { Icon } from '../../ui/icon';
 /** Rafraîchissement de secours si un événement temps réel est perdu. */
 const FALLBACK_REFRESH_MS = 30_000;
 /** Regroupe les rafales de changements de file (heure de pointe). */
+/**
+ * Un fichier demandé (responseType blob) revient en erreur sous forme de Blob : on y lit le
+ * message JSON du serveur pour l'afficher tel quel.
+ */
+async function blobError(e: unknown): Promise<unknown> {
+  if (!(e instanceof HttpErrorResponse) || !(e.error instanceof Blob)) return e;
+  try {
+    const body = JSON.parse(await e.error.text()) as unknown;
+    return new HttpErrorResponse({ status: e.status, statusText: e.statusText, error: body, url: e.url ?? undefined });
+  } catch {
+    return new HttpErrorResponse({ status: e.status, statusText: e.statusText, error: { message: 'Le rapport n’a pas pu être produit. Vérifiez la période (un an au plus).' } });
+  }
+}
+
 const DEBOUNCE_MS = 500;
 
 interface DeviceAlert {
@@ -38,6 +54,7 @@ function today(): string {
 })
 export class SupervisionPage implements OnInit, OnDestroy {
   private readonly api = inject(Api);
+  private readonly toast = inject(Toaster);
   private readonly auth = inject(AuthStore);
   private readonly realtime = inject(Realtime);
   private readonly destroyRef = inject(DestroyRef);
@@ -123,7 +140,10 @@ export class SupervisionPage implements OnInit, OnDestroy {
     conn.onConnect(() => {
       this.connected.set(true);
       this.watch();
-      if (!first) void this.reload(true);
+      if (!first) {
+        void this.reload(true);
+        this.toast.success('Connexion rétablie', 'Le suivi en direct a repris.');
+      }
       first = false;
     });
     conn
@@ -209,29 +229,32 @@ export class SupervisionPage implements OnInit, OnDestroy {
     return Math.max(0, Math.floor((this.now() - Date.parse(t.createdAt)) / 60_000));
   }
 
-  private async act(fn: () => Promise<unknown>): Promise<void> {
+  /** Action sur un ticket de la file : notification de réussite ou d'échec, puis file relue. */
+  private async act(failure: string, fn: () => Promise<unknown>, title: string, text: string): Promise<void> {
     if (this.acting()) return;
     this.acting.set(true);
-    this.error.set(null);
     try {
       await fn();
       this.cancelling.set(null);
+      this.toast.success(title, text);
     } catch (e) {
-      this.error.set(apiMessage(e));
+      this.toast.failure(failure, e);
     } finally {
       this.acting.set(false);
     }
     await this.reload(false);
   }
 
-  protected requeue = (t: Ticket) => this.act(() => this.api.requeue(t.id));
+  protected requeue = (t: Ticket) =>
+    this.act(`${t.number} non remis en file`, () => this.api.requeue(t.id), `${t.number} remis en file`, 'Il sera proposé au prochain agent libre de son service.');
 
   protected startCancel(t: Ticket): void {
     this.cancelComment.set('');
     this.cancelling.set(t.id);
   }
 
-  protected confirmCancel = (t: Ticket) => this.act(() => this.api.cancel(t.id, this.cancelComment().trim()));
+  protected confirmCancel = (t: Ticket) =>
+    this.act(`${t.number} non annulé`, () => this.api.cancel(t.id, this.cancelComment().trim()), `${t.number} annulé`, 'Le client devra reprendre un ticket à la borne.');
 
   protected dismiss(id: number): void {
     this.alerts.update((list) => list.filter((a) => a.id !== id));
@@ -245,7 +268,6 @@ export class SupervisionPage implements OnInit, OnDestroy {
     const id = this.agencyId();
     if (!id || this.downloading()) return;
     this.downloading.set(format);
-    this.error.set(null);
     try {
       const blob = await this.api.reportFile(id, this.from(), this.to(), format);
       const url = URL.createObjectURL(blob);
@@ -254,8 +276,13 @@ export class SupervisionPage implements OnInit, OnDestroy {
       a.download = `rapport-${this.agency()?.code ?? 'agence'}-${this.from()}-${this.to()}.${format}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR');
+      this.toast.success(
+        `Rapport ${format === 'pdf' ? 'PDF' : 'Excel'} téléchargé`,
+        `Du ${day(this.from())} au ${day(this.to())} : ${a.download}, dans le dossier Téléchargements.`,
+      );
     } catch (e) {
-      this.error.set(apiMessage(e, 'Le rapport n’a pas pu être produit. Vérifiez la période (un an au plus).'));
+      this.toast.failure('Rapport non produit', await blobError(e), 'Le serveur ne répond pas. Vérifiez le réseau, puis réessayez.');
     } finally {
       this.downloading.set(null);
     }

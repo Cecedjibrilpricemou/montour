@@ -56,7 +56,22 @@ describe('Administration (slides 6 et 11)', () => {
       req.flush({ ...user('u5', 'Mariama Diallo'), accessSentTo: 'mariama@banque.demo' });
       await p.flush();
       expect(p.el.textContent).toContain('Mariama Diallo');
-      expect(p.el.querySelector('[role=status]')!.textContent).toMatch(/envoyés à mariama@banque\.demo/);
+      expect(p.toasts('success')).toEqual([
+        'Compte créé pour Mariama Diallo — Son lien de connexion et son mot de passe ont été envoyés à mariama@banque.demo.',
+      ]);
+    });
+
+    it('création refusée par le serveur : notification d’erreur, formulaire gardé', async () => {
+      const p = await setup();
+      await p.click('Ajouter un utilisateur');
+      await p.type('#u-email', 'pris@banque.demo');
+      await p.type('#u-name', 'Déjà Là');
+      await p.check('input[name=role][value=AGENT]', true);
+      await p.click('Créer le compte');
+      http.expectOne('/api/users').flush({ message: 'Un compte existe déjà avec cet e-mail' }, { status: 409, statusText: 'Conflict' });
+      await p.flush();
+      expect(p.toasts('error')).toEqual(['Compte non créé — Un compte existe déjà avec cet e-mail']);
+      expect(p.el.querySelector<HTMLInputElement>('#u-email')!.value).toBe('pris@banque.demo');
     });
 
     it('e-mail invalide ou aucun rôle : création impossible', async () => {
@@ -80,6 +95,7 @@ describe('Administration (slides 6 et 11)', () => {
       patch.flush(user('u2', 'Mamadou Camara', { active: false }));
       await p.flush();
       expect(p.row('Mamadou Camara')!.textContent).toContain('Désactivé');
+      expect(p.toasts('success')).toEqual(['Compte de Mamadou Camara désactivé — Ses sessions sont fermées ; elle ne peut plus se connecter.']);
 
       await p.click('Nouveau mot de passe', p.row('Aïssatou Bah'));
       expect(p.el.querySelector('input[name=newPassword]')).toBeNull();
@@ -93,7 +109,7 @@ describe('Administration (slides 6 et 11)', () => {
       expect(reset.request.body).toEqual({});
       reset.flush({ ok: true, accessSentTo: 'aissatou@banque.demo' });
       await p.flush();
-      expect(p.el.textContent).toContain('Nouveau mot de passe envoyé à aissatou@banque.demo');
+      expect(p.toasts('success')).toContain('Nouveau mot de passe envoyé — À aissatou@banque.demo. L’ancien ne fonctionne plus.');
     });
 
     it('photo d’un agent : réduite dans le navigateur puis envoyée', async () => {
@@ -113,7 +129,7 @@ describe('Administration (slides 6 et 11)', () => {
       expect(req.request.body).toEqual({ image: 'data:image/jpeg;base64,AAAA' });
       req.flush(null, { status: 204, statusText: 'No Content' });
       await p.flush();
-      expect(p.el.querySelector('[role=status]')!.textContent).toContain('Photo de Mamadou Camara enregistrée');
+      expect(p.toasts('success')[0]).toMatch(/^Photo de Mamadou Camara enregistrée — /);
     });
 
     it("on ne désactive pas son propre compte", async () => {
@@ -138,6 +154,7 @@ describe('Administration (slides 6 et 11)', () => {
       expect(req.request.body).toEqual({ active: false });
       req.flush({ ...SERVICES[1], active: false });
       await p.flush();
+      expect(p.toasts('success')).toEqual(['« Crédit » retiré de la borne — La borne ne délivre plus de ticket pour ce service.']);
     });
 
     it('modifier la durée moyenne et le quota', async () => {
@@ -150,7 +167,32 @@ describe('Administration (slides 6 et 11)', () => {
       await p.type('input[name=quota]', '', p.row('Caisse'));
       expect(http.match('/api/services/s-c')).toHaveLength(0);
       await p.type('input[name=quota]', '120', p.row('Caisse'));
-      expect(http.expectOne('/api/services/s-c').request.body).toEqual({ dailyQuota: 120 });
+      http.expectOne('/api/services/s-c').flush({ ...SERVICES[0], dailyQuota: 120 });
+      await p.flush();
+      expect(p.toasts('success')).toEqual([
+        'Durée moyenne de « Crédit » : 25 min — Elle sert à estimer l’attente annoncée sur le ticket.',
+        'Quota de « Caisse » : 120 tickets par jour — Au-delà, la borne ne délivre plus de ticket pour ce service jusqu’au lendemain.',
+      ]);
+    });
+
+    it('valeur refusée : rien n’est envoyé, le champ reprend sa valeur, une notification dit quoi saisir', async () => {
+      const p = await setup();
+      const avg = p.row('Crédit')!.querySelector<HTMLInputElement>('input[name=avg]')!;
+      const before = avg.value;
+      await p.type('input[name=avg]', '0', p.row('Crédit'));
+      expect(http.match('/api/services/s-k')).toHaveLength(0);
+      expect(avg.value).toBe(before);
+      expect(p.toasts('warning')).toEqual(['Durée non enregistrée — Indiquez un nombre entier de minutes, de 1 à 240.']);
+    });
+
+    it('refus du serveur : notification d’erreur et liste rechargée', async () => {
+      const p = await setup();
+      await p.check('input[name=active]', false, p.row('Crédit'));
+      http.expectOne('/api/services/s-k').flush({ message: 'Ce service est le seul du guichet 2' }, { status: 409, statusText: 'Conflict' });
+      await p.flush();
+      expect(p.toasts('error')).toEqual(['Service K non enregistré — Ce service est le seul du guichet 2']);
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
     });
   });
 
@@ -167,6 +209,7 @@ describe('Administration (slides 6 et 11)', () => {
       expect(req.request.body).toEqual({ serviceIds: ['s-c', 's-k'] });
       req.flush({ ...COUNTERS[0], serviceIds: ['s-c', 's-k'] });
       await p.flush();
+      expect(p.toasts('success')).toEqual(['Guichet 1 traite désormais « K Crédit » — Les clients de ce service peuvent y être appelés.']);
     });
 
     it('écran de guichet : afficher le nom (et la photo) de l’agent présent', async () => {
@@ -182,6 +225,9 @@ describe('Administration (slides 6 et 11)', () => {
       expect(req.request.body).toEqual({ counterAgentDisplay: 'NAME_PHOTO' });
       req.flush({ ...AGENCY, counterAgentDisplay: 'NAME_PHOTO' });
       await p.flush();
+      expect(p.toasts('success')).toEqual([
+        'Écran de guichet mis à jour — Les écrans de guichet montrent le prénom et la photo de l’agent présent.',
+      ]);
     });
 
     it('un guichet garde au moins un service', async () => {
@@ -210,6 +256,9 @@ describe('Administration (slides 6 et 11)', () => {
       await p.flush();
       expect(p.el.textContent).toContain('Système bancaire indisponible');
       expect(p.el.querySelector<HTMLInputElement>('input[name=label]')!.value).toBe('');
+      expect(p.toasts('success')).toEqual([
+        'Motif « Système bancaire indisponible » ajouté — Les agents de toutes les agences de Banque de démonstration peuvent le choisir.',
+      ]);
     });
   });
 
@@ -239,6 +288,7 @@ describe('Administration (slides 6 et 11)', () => {
         token: 'JETON-SECRET',
       });
       await p.flush();
+      expect(p.toasts('success')).toEqual(['« Écran guichet 2 » enregistré — Notez son jeton maintenant : il ne sera plus affiché.']);
       const once = p.el.querySelector('[data-testid="token"]')!.textContent!;
       expect(once).toContain('JETON-SECRET');
       expect(once).toContain('/ecran/a1/guichet/c2?jeton=JETON-SECRET');
@@ -255,7 +305,20 @@ describe('Administration (slides 6 et 11)', () => {
       http.expectOne('/api/devices/d1').flush({});
       await p.flush();
       expect(p.el.textContent).not.toContain('Borne entrée');
+      expect(p.toasts('success')).toEqual(['« Borne entrée » retiré — Son jeton ne fonctionne plus.']);
       confirm.mockRestore();
+    });
+
+    it('copier une adresse : notification, ou consigne si le presse-papiers est refusé', async () => {
+      const p = await setup();
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      await p.click('Copier', p.row('Borne'));
+      expect(writeText).toHaveBeenCalledWith(`${location.origin}/borne/a1`);
+      expect(p.toasts('info')).toEqual(['Adresse « Borne » copiée — Collez-la avec Ctrl+V là où elle doit servir.']);
+      writeText.mockRejectedValue(new Error('refusé'));
+      await p.click('Copier', p.row('Borne'));
+      expect(p.toasts('warning')[0]).toMatch(/^Copie impossible — /);
     });
 
     it("adresses de la borne, du grand écran et de chaque écran de guichet, avec l'identifiant de l'agence", async () => {
@@ -277,6 +340,7 @@ describe('Administration (slides 6 et 11)', () => {
       expect(req.request.body).toEqual({ kioskLocked: true });
       req.flush({ ...AGENCY, kioskLocked: true });
       await p.flush();
+      expect(p.toasts('success')).toEqual(['Borne et écrans verrouillés — Seuls les équipements enregistrés, avec leur jeton, fonctionnent désormais.']);
     });
 
     it('plateforme sur Internet : verrouillage imposé, case cochée et grisée, avec l’explication', async () => {
@@ -328,7 +392,9 @@ describe('Administration (slides 6 et 11)', () => {
       await p.flush();
       http.expectOne('/api/agencies').flush([AGENCY, KIPE]);
       await p.flush();
-      expect(p.el.querySelector('[role=status]')!.textContent).toContain('Agence « Agence de Kipé » créée');
+      expect(p.toasts('success')).toEqual([
+        'Agence « Agence de Kipé » créée — 3 guichets et les services de votre secteur. Créez maintenant son personnel (Utilisateurs) et enregistrez ses équipements.',
+      ]);
       expect(p.el.querySelector<HTMLSelectElement>('select#agency')!.value).toBe('a2');
       expect(p.el.querySelector<HTMLInputElement>('#ag-code')!.value).toBe('');
     });
@@ -345,7 +411,8 @@ describe('Administration (slides 6 et 11)', () => {
         .expectOne('/api/organizations/o1/agencies')
         .flush({ message: 'Code d’agence déjà utilisé chez ce client' }, { status: 409, statusText: 'Conflict' });
       await p.flush();
-      expect(p.el.querySelector('[role=alert]')!.textContent).toContain('déjà utilisé');
+      expect(p.toasts('error')).toEqual(['Agence non créée — Code d’agence déjà utilisé chez ce client']);
+      expect(p.el.querySelector<HTMLInputElement>('#ag-name')!.value).toBe('Doublon');
     });
 
     it('un administrateur d’agence ne crée pas d’agence : retour aux utilisateurs', async () => {
