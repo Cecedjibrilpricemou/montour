@@ -287,7 +287,7 @@ export class ClientsPage implements OnInit {
     try {
       if (!navigator.clipboard) throw new Error('presse-papiers indisponible');
       await navigator.clipboard.writeText(text);
-      this.toast.info('Réglages copiés', 'Collez-les dans apps/api/.env sur le serveur de l’agence, puis redémarrez l’API.');
+      this.toast.info('Réglages copiés', 'Transmettez-les au technicien chargé du serveur de l’agence : il les enregistre puis relance le serveur.');
     } catch {
       this.toast.warning('Copie impossible', 'Le navigateur refuse l’accès au presse-papiers : sélectionnez les deux lignes et copiez-les à la main.');
     }

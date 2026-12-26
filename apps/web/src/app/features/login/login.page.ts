@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Toaster } from '../../core/toast';
-import { AuthStore } from '../../core/auth.store';
+import { apiMessage, AuthStore } from '../../core/auth.store';
 import type { OtpChallenge } from '../../core/models';
 import { Icon } from '../../ui/icon';
 
@@ -266,7 +266,7 @@ export class LoginPage implements OnInit {
     try {
       await fn();
     } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Connexion impossible');
+      this.error.set(apiMessage(err));
     } finally {
       this.busy.set(false);
     }

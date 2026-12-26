@@ -127,7 +127,8 @@ describe('Dossier du client : pièces à fournir', () => {
       expect(empty.status).toBe(400);
       expect(empty.body.message).toMatch(/vide/);
       const unknown = await postClient(http, superAdmin, client(), { ...pdfs(BANK_REQUIRED), AUTORISATION_SANTE: PDF }).expect(400);
-      expect(unknown.body.message).toContain('AUTORISATION_SANTE');
+      expect(unknown.body.message).toContain('« Autorisation d’ouverture et d’exploitation » ne fait pas partie du dossier');
+      expect(unknown.body.message).not.toContain('AUTORISATION_SANTE');
       const twice = await postClient(http, superAdmin, client(), pdfs(BANK_REQUIRED)).attach('RCCM', PDF, 'rccm-2.pdf').expect(400);
       expect(twice.body.message).toMatch(/Extrait du RCCM.*deux fois/);
       await nothingCreated();

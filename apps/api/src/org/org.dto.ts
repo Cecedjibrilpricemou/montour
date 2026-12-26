@@ -70,7 +70,7 @@ export class ProvisionDto {
   sector: Sector;
 
   @ApiProperty({ type: AdminAccountDto, description: 'Premier administrateur du client (toutes ses agences)' })
-  @IsDefined({ message: 'admin : le premier administrateur du client est requis' })
+  @IsDefined({ message: 'Le premier administrateur du client est requis' })
   @ValidateNested()
   @Type(() => AdminAccountDto)
   admin: AdminAccountDto;

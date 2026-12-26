@@ -105,6 +105,9 @@ describe('Accès envoyés par e-mail (aucun mot de passe affiché ni saisi)', ()
       const res = await postClient(http, superAdmin, newClient()).expect(502);
       expect(res.body.message).toMatch(/e-mail.*gouro@uba\.test/i);
       expect(res.body.message).toMatch(/rien n’a été créé/i);
+      expect(res.body.message).toMatch(/réessayez dans quelques minutes/i);
+      // Message pour l'utilisateur : la raison technique reste dans le journal du serveur.
+      expect(res.body.message).not.toContain('Service d’envoi injoignable');
       const db = getDb(app);
       expect(await db.select().from(organizations).where(eq(organizations.name, 'United Bank'))).toHaveLength(0);
       expect(await db.select().from(users).where(eq(users.email, 'gouro@uba.test'))).toHaveLength(0);

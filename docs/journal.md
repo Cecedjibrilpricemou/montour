@@ -497,6 +497,22 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   conservé, téléchargement en PDF. Pièces de test retirées ensuite de la base locale.
 - Tests : partagé 45, API 217/217 (dont 13 sur le dossier), web 167/167 ; builds OK.
 
+### Notifications sans message technique (26/12/2026)
+- Remarque : pendant le test, une notification affichait la raison technique de l'échec de
+  l'e-mail (nom de la variable de configuration).
+- Serveur : e-mail non envoyé → « L’e-mail d’accès n’a pas pu être envoyé à … : rien n’a été créé.
+  Réessayez dans quelques minutes ; si le problème persiste, contactez le support de la
+  plateforme. » La raison va au journal du serveur. Synchronisation : « serveur central
+  injoignable… » ou « accès refusé… : le jeton de l’agence est absent, invalide ou retiré… », sans
+  code HTTP. Validation : messages français, sinon phrase générale (détail dans `details`).
+  Pièce hors liste : nommée par son libellé, plus par son code.
+- Web : `apiMessage` (désormais `core/api-message.ts`) écarte tout message technique (anglais du
+  serveur ou du navigateur, variable de configuration, code système, adresse, trace) et le remplace
+  par une phrase selon le statut (400, 401, 403, 404, 409, 413, 429, 5xx, réseau).
+  « Réglages copiés » ne parle plus de fichier `.env` ni d'API.
+- Tests : API 217/217 (messages vérifiés : e-mail, synchronisation, validation, pièce hors liste),
+  web 172/172 (5 tests sur les messages).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

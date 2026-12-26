@@ -93,7 +93,7 @@ describe('Notifications passagères (toasts)', () => {
     toaster.failure('Agence non créée', new HttpErrorResponse({ status: 0 }));
     expect(toaster.items().map((t) => t.text)).toEqual([
       'Code déjà utilisé chez ce client',
-      'Le serveur ne répond pas. Vérifiez le réseau.',
+      'Le serveur ne répond pas. Vérifiez la connexion puis réessayez.',
     ]);
   });
 });

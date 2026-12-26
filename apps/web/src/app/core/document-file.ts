@@ -21,7 +21,7 @@ export async function documentFileProblem(file: File): Promise<string | null> {
   if (file.size > MAX_DOCUMENT_BYTES) {
     const size = formatSize(file.size);
     const max = formatSize(MAX_DOCUMENT_BYTES);
-    return `Fichier trop lourd : ${size === max ? `plus de ${max}` : size}, ${max} au plus. Réduisez-le (scan en 150 ppp ou PDF compressé).`;
+    return `Fichier trop lourd : ${size === max ? `plus de ${max}` : size}, ${max} au plus. Réduisez sa taille (numérisez en qualité standard ou compressez le PDF).`;
   }
   try {
     if (!documentType(await head(file))) return 'Ce fichier n’est ni un PDF ni une image JPEG ou PNG.';

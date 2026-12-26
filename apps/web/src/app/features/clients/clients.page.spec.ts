@@ -302,7 +302,7 @@ describe('Clients (super-administrateur, slide 2)', () => {
       await choose(p, 'input[name=upload-o1-RCCM]', new File([new Uint8Array(6 * 1024 * 1024)], 'enorme.pdf'), card());
       http.expectNone('/api/organizations/o1/documents/RCCM');
       expect(p.toasts('warning')).toEqual([
-        'Fichier refusé — « Extrait du RCCM » : fichier trop lourd : 6 Mo, 5 Mo au plus. Réduisez-le (scan en 150 ppp ou PDF compressé).',
+        'Fichier refusé — « Extrait du RCCM » : fichier trop lourd : 6 Mo, 5 Mo au plus. Réduisez sa taille (numérisez en qualité standard ou compressez le PDF).',
       ]);
 
       await choose(p, 'input[name=upload-o1-RCCM]', pdf('rccm-2027.pdf'), card());

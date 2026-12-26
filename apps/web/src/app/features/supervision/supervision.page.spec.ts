@@ -224,9 +224,9 @@ describe('Supervision en direct (slides 6 et 12)', () => {
 
     it('en échec : le dit, avec le nombre d’événements gardés sur le serveur de l’agence', async () => {
       await create(['SUPERVISOR'], 'a1');
-      await flushAll({ dashboard: true, devices: true, sync: sync({ pending: 12, lastError: 'Cloud injoignable (fetch failed)' }) });
+      await flushAll({ dashboard: true, devices: true, sync: sync({ pending: 12, lastError: 'serveur central injoignable (connexion Internet de l’agence ou adresse du serveur central)' }) });
       expect(text()).toContain('en échec');
-      expect(text()).toContain('Cloud injoignable');
+      expect(text()).toContain('serveur central injoignable');
       expect(text()).toContain('12 événements en attente');
       expect(el.querySelector('[data-testid="sync"]')!.classList).toContain('bad');
     });

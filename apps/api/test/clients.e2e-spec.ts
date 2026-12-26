@@ -77,9 +77,16 @@ describe('Clients : le compte par l’éditeur, les agences par le client', () =
 
     it('valide les champs (e-mail, secteur inconnu, administrateur manquant)', async () => {
       const post = (body: Record<string, unknown>) => postClient(http, superAdmin, body);
-      await post(newClient({ admin: { email: 'pas-un-email', fullName: 'A B' } })).expect(400);
+      const bad = await post(newClient({ admin: { email: 'pas-un-email', fullName: 'A B' } })).expect(400);
+      // Message lisible par l'utilisateur, en français ; le détail technique reste à part.
+      expect(bad.body.message).toBe('Certaines informations ne sont pas valides. Vérifiez la saisie puis réessayez.');
+      expect(bad.body.details.join(' ')).toMatch(/email/);
       await post(newClient({ sector: 'TELECOM' })).expect(400);
-      await post(newClient({ admin: undefined })).expect(400);
+      // Un message écrit pour l'utilisateur est gardé tel quel.
+      const missing = await post(newClient({ admin: undefined })).expect(400);
+      expect(missing.body.message).toBe('Le premier administrateur du client est requis.');
+      const extra = await post({ ...newClient(), agencyCode: 'X' }).expect(400);
+      expect(extra.body.message).not.toMatch(/should not exist|property/);
     });
 
     it('réservé au super-administrateur, et tracé dans le journal d’audit', async () => {

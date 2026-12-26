@@ -77,7 +77,7 @@ export class OrgService {
   private template(sector: Sector) {
     const template = SECTOR_TEMPLATES[sector];
     if (!template)
-      throw new BadRequestException(`Aucun modèle pour le secteur ${sector}`);
+      throw new BadRequestException('Ce secteur d’activité n’est pas proposé.');
     return template;
   }
 
@@ -191,7 +191,7 @@ export class OrgService {
   private checkDossier(sector: Sector, files: UploadedDocument[]) {
     const codes = files.map((f) => f.fieldname);
     const unknown = unknownDocuments(sector, codes);
-    if (unknown.length) throw new BadRequestException(`Pièce inconnue pour ce secteur : ${unknown.join(', ')}`);
+    if (unknown.length) throw this.notInDossier(unknown);
     const twice = codes.find((c, i) => codes.indexOf(c) !== i);
     if (twice) throw new BadRequestException(`« ${documentLabel(twice)} » est jointe deux fois : gardez un seul fichier.`);
     const pieces = files.map((f) => this.piece(f.fieldname, f));
@@ -205,6 +205,13 @@ export class OrgService {
     }
     const order = sectorDocuments(sector).map((d) => d.code);
     return pieces.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
+  }
+
+  private notInDossier(codes: string[]) {
+    const names = codes.map((c) => `« ${documentLabel(c)} »`).join(', ');
+    return new BadRequestException(
+      `${names} ne fait pas partie du dossier d’un client de ce secteur. Rechargez la page puis réessayez.`,
+    );
   }
 
   /** Fichier d'une pièce, vérifié : non vide, PDF, JPEG ou PNG d'après son contenu. */
@@ -233,7 +240,7 @@ export class OrgService {
   async putDocument(organizationId: string, code: string, file: UploadedDocument | undefined, uploadedBy: string) {
     const organization = await this.organization(organizationId);
     if (unknownDocuments(organization.sector, [code]).length) {
-      throw new BadRequestException(`Pièce inconnue pour ce secteur : ${code}`);
+      throw this.notInDossier([code]);
     }
     const piece = this.piece(code, file);
     const [before] = await this.db

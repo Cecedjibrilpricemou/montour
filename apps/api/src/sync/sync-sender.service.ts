@@ -237,7 +237,8 @@ export class SyncSender implements OnApplicationBootstrap, OnApplicationShutdown
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (e) {
-      throw new Error(`Cloud injoignable (${(e as Error).message})`);
+      this.logger.warn(`Cloud injoignable : ${(e as Error).message}`);
+      throw new Error('serveur central injoignable (connexion Internet de l’agence ou adresse du serveur central)');
     }
     const text = await res.text();
     if (!res.ok) {
@@ -248,7 +249,12 @@ export class SyncSender implements OnApplicationBootstrap, OnApplicationShutdown
       } catch {
         /* réponse non JSON */
       }
-      throw new Error(`Le cloud a répondu ${res.status} : ${message}`);
+      this.logger.warn(`Le cloud a répondu ${res.status} : ${message}`);
+      // Pour l'écran de supervision : ce qui se passe et quoi faire, sans code technique.
+      if (res.status === 401 || res.status === 403) {
+        throw new Error('accès refusé par le serveur central : le jeton de l’agence est absent, invalide ou retiré. Demandez-en un nouveau à l’éditeur');
+      }
+      throw new Error('le serveur central a refusé l’envoi ; il sera retenté automatiquement');
     }
     return text ? JSON.parse(text) : null;
   }

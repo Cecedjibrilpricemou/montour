@@ -225,7 +225,7 @@ describe('Synchronisation agence → cloud', () => {
       await serveOne();
       const res = await sender().syncOnce();
       expect(res.ok).toBe(false);
-      expect(res.error).toMatch(/401/);
+      expect(res.error).toMatch(/jeton de l’agence/);
       const pending = await agencyDb().select().from(outbox).where(isNull(outbox.syncedAt));
       expect(pending.length).toBeGreaterThan(0);
 
@@ -242,7 +242,9 @@ describe('Synchronisation agence → cloud', () => {
         .set('Cookie', await login(agencyHttp, 'chef@agence.test'))
         .expect(200);
       expect(status.body).toMatchObject({ mode: 'agency', enabled: true, pending: pending.length, lastSuccessAt: null });
-      expect(status.body.lastError).toMatch(/401/);
+      // Dit à l'agence quoi faire, sans code technique.
+      expect(status.body.lastError).toMatch(/jeton de l’agence/);
+      expect(status.body.lastError).not.toMatch(/401/);
 
       // Le cloud accepte ensuite : tout part, l'erreur s'efface.
       await authorize(bank);

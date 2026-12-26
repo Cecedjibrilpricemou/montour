@@ -294,9 +294,21 @@ du cloud portent sur la copie reçue, pour toutes les agences du client.
 
 ## Erreurs
 
-Format Nest standard : `{ statusCode, message, error }`, messages en français.
-`400` données invalides · `401` connexion requise · `403` droits insuffisants ou autre agence ·
-`404` introuvable · `409` transition interdite, ticket modifié entre-temps, quota atteint.
+Format Nest standard : `{ statusCode, message, error }`. `400` données invalides · `401` connexion
+requise · `403` droits insuffisants ou autre agence · `404` introuvable · `409` transition
+interdite, ticket modifié entre-temps, quota atteint · `413` fichier trop lourd · `502` e-mail non
+envoyé.
+
+**`message` est écrit pour l'utilisateur** : en français, il dit ce qui s'est passé et quoi faire,
+sans jargon. Les détails techniques (raison donnée par le service d'envoi, configuration, réponse
+du serveur central) vont dans le **journal du serveur**, jamais dans la réponse.
+
+- Saisie refusée par la validation : les messages écrits en français dans les DTO sont rendus tels
+  quels ; sinon `message` vaut « Certaines informations ne sont pas valides. Vérifiez la saisie
+  puis réessayez. » Les messages techniques du validateur sont dans `details` (intégrateurs).
+- L'application web filtre aussi : un message technique (anglais, nom de variable, code système,
+  adresse, trace) ou une erreur réseau est remplacé par une phrase claire selon le statut
+  (`apps/web/src/app/core/api-message.ts`).
 
 ## Données de démonstration
 

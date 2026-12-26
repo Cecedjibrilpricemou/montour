@@ -1,4 +1,4 @@
-import { BadGatewayException, Injectable } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
@@ -18,6 +18,8 @@ type Recipient = { email: string; fullName: string };
  */
 @Injectable()
 export class AccountAccessService {
+  private readonly logger = new Logger(AccountAccessService.name);
+
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly users: UsersService,
@@ -74,8 +76,12 @@ export class AccountAccessService {
         }),
       );
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      throw new BadGatewayException(`L’e-mail n’a pas pu être envoyé à ${user.email} (${reason}) : ${consequence}.`);
+      // La raison technique (service d'envoi, configuration) va au journal du serveur, jamais à l'écran.
+      this.logger.error(`E-mail « ${kind} » non envoyé à ${user.email} : ${e instanceof Error ? e.message : String(e)}`);
+      throw new BadGatewayException(
+        `L’e-mail d’accès n’a pas pu être envoyé à ${user.email} : ${consequence}. ` +
+          'Réessayez dans quelques minutes ; si le problème persiste, contactez le support de la plateforme.',
+      );
     }
   }
 

@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Env } from './config/env.js';
 import { join } from 'node:path';
+import { validationException } from './validation.js';
 
 /** Configuration commune à l'application réelle et aux tests (préfixe, validation, Swagger). */
 export function configureApp(app: INestApplication): INestApplication {
@@ -22,6 +23,8 @@ export function configureApp(app: INestApplication): INestApplication {
       whitelist: true,
       transform: true,
       forbidNonWhitelisted: true,
+      // Messages pour l'utilisateur, en français ; le détail technique part dans `details`.
+      exceptionFactory: validationException,
     }),
   );
   app.enableShutdownHooks();

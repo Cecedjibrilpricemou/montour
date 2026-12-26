@@ -33,7 +33,7 @@ function translate(err: unknown): Error {
       const piece = err.field && err.field !== 'file' ? `« ${documentLabel(err.field)} » : le fichier` : 'Le fichier';
       return new PayloadTooLargeException(
         `${piece} dépasse la taille maximale de ${formatSize(MAX_DOCUMENT_BYTES)}. ` +
-          'Réduisez-le (scan en 150 ppp, ou PDF compressé) puis déposez-le à nouveau.',
+          'Réduisez sa taille (numérisez en qualité standard ou compressez le PDF) puis déposez-le à nouveau.',
       );
     }
     case 'LIMIT_FILE_COUNT':
@@ -44,7 +44,7 @@ function translate(err: unknown): Error {
     case 'LIMIT_PART_COUNT':
       return new BadRequestException('Formulaire trop volumineux.');
     default:
-      return new BadRequestException(`Envoi du fichier impossible (${err.message}).`);
+      return new BadRequestException('Le fichier n’a pas pu être reçu. Choisissez-le à nouveau puis réessayez.');
   }
 }
 

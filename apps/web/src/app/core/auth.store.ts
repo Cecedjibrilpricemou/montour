@@ -1,19 +1,12 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Role } from '@qms/shared';
 import type { OtpChallenge, User } from './models';
 
-/** Message d'erreur lisible à partir d'une réponse de l'API. */
-export function apiMessage(e: unknown, fallback = 'Le serveur ne répond pas. Vérifiez le réseau.'): string {
-  if (e instanceof HttpErrorResponse) {
-    const m = e.error?.message;
-    if (Array.isArray(m)) return m.join(' ');
-    if (typeof m === 'string') return m;
-    if (e.status === 0) return fallback;
-  }
-  return e instanceof Error ? e.message : fallback;
-}
+/** Raison d'un échec à montrer à l'utilisateur, sans jargon technique (voir api-message.ts). */
+import { apiMessage } from './api-message';
+export { apiMessage };
 
 /**
  * Session du personnel (agent, chef d'agence, administrateur). La session elle-même est un cookie
