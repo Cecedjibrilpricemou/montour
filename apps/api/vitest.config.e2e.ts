@@ -16,7 +16,7 @@ export default defineConfig({
     hookTimeout: 60_000,
     env: {
       NODE_ENV: 'test',
-      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://qms:qms@localhost:5433/qms_test',
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://djibril:djibril_dev@localhost:3005/qms_test',
       JWT_SECRET: 'test-secret-test-secret-test-secret-0123',
     },
   },

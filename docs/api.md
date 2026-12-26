@@ -4,8 +4,8 @@ La documentation de référence est **Swagger**, générée à partir du code :
 
 | URL | Contenu |
 |-----|---------|
-| `http://<serveur>:3000/api/docs` | Interface Swagger (essayer les routes depuis le navigateur) |
-| `http://<serveur>:3000/api/docs-json` | Contrat OpenAPI (JSON) pour générer des clients (Angular, mobile, intégrateurs) |
+| `http://<serveur>:3004/api/docs` | Interface Swagger (essayer les routes depuis le navigateur) |
+| `http://<serveur>:3004/api/docs-json` | Contrat OpenAPI (JSON) pour générer des clients (Angular, mobile, intégrateurs) |
 
 Pour tester une route protégée dans Swagger : `POST /api/auth/login`, copier `accessToken`,
 cliquer sur **Authorize** et coller le jeton.
@@ -41,9 +41,9 @@ autre agent. Au-delà de 3 appels : `no-show` ou `hold`.
 
 ```js
 // Poste agent : jeton de connexion
-io('http://serveur:3000', { auth: { token } });
+io('http://serveur:3004', { auth: { token } });
 // Grand écran ou écran de guichet : identifiant de l'agence, sans compte
-io('http://serveur:3000', { auth: { agencyId } });
+io('http://serveur:3004', { auth: { agencyId } });
 ```
 
 | Événement | Destinataires | Contenu |

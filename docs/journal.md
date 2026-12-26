@@ -52,7 +52,7 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
 - **Temps réel** : passerelle Socket.IO, salles agent / agence / affichage ; aucun téléphone
   ni donnée personnelle dans les messages.
 - **Démonstration** : `npm run db:seed` crée banque, hôpital et clinique avec leurs comptes.
-- Base de développement sur le port **5433** (le 5432 était déjà occupé sur le poste).
+- Base de développement sur le port 5433 (remplacé ensuite par 3005, voir ci-dessous).
 - Vérification : `npm test` → paquet partagé **32/32**, API **44/44** (dont 500 tickets
   simultanés sans doublon, alerte agent < 2 s). `tsc --noEmit` sans erreur. Serveur réel
   démarré : `/api/health` OK, Swagger servi, connexion OK.
@@ -65,6 +65,14 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
   ni perte ni doublon.
 - Le commit précédent (`ba2bf0b`) avait été enregistré alors que ce test échouait. Désormais,
   chaque commit n'est fait que si `npm test` réussit (vérification du code de sortie).
+
+### Ports et utilisateur de la base (validés le 2026-12-26)
+- **API : port 3004** ; **PostgreSQL : port 3005** (d'autres projets utilisent le 3000 sur le poste).
+- Utilisateur PostgreSQL : **djibril** (mot de passe de développement `djibril_dev`,
+  modifiable avec la variable `QMS_DB_PASSWORD` de docker compose).
+- `docker/initdb/01-test-db.sql` crée automatiquement la base de test `qms_test`.
+- Conteneur recréé, migrations appliquées, démonstration rechargée.
+- Vérification : `npm test` → 32/32 et 44/44 ; `http://localhost:3004/api/health` OK ; Swagger servi.
 
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
