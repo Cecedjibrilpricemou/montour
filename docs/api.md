@@ -104,6 +104,11 @@ Adresses de l'application web (port **4204** en développement, `npm run dev:web
 | `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
 | `/admin` | Utilisateurs, services, guichets, motifs de rejet, équipements, verrouillage | Administrateur |
 
+En production, **l'API sert aussi l'application web** (build Angular `apps/web/dist/web/browser`,
+ou le dossier indiqué par `WEB_DIST`) : borne, écrans et postes s'ouvrent sur
+`http://<serveur>:3004/…`, sans Internet. Les adresses `/api/…` et `/socket.io/…` restent
+réservées à l'API.
+
 **Appairer un écran ou une borne** : ouvrir une fois l'adresse avec `?jeton=<jeton d'appairage>`.
 Le jeton est rangé dans le navigateur de l'équipement puis retiré de la barre d'adresse.
 

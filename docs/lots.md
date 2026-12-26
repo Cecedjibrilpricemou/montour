@@ -43,7 +43,7 @@ Branche : `lot2/frontend`
 | 2.4 | Écran de guichet : numéro en cours, ouvert / fermé | 6, 12 | ✅ |
 | 2.5 | Administration : services, guichets, utilisateurs, rôles, motifs de rejet | 6, 11 | ✅ |
 | 2.6 | Tableau de bord superviseur en direct | 6, 12 | ✅ |
-| 2.7 | Application Electron de la borne : impression ESC/POS, état de l'imprimante, mode kiosque | 12, 13 | à faire |
+| 2.7 | Application Electron de la borne : impression ESC/POS, état de l'imprimante, mode kiosque | 12, 13 | ✅ (à valider sur l'imprimante réelle) |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;
 fonctionnement complet sans Internet sur le réseau local ; 2 semaines de pilote.

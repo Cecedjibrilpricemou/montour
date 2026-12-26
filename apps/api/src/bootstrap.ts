@@ -1,5 +1,8 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Configuration commune à l'application réelle et aux tests (préfixe, validation, Swagger). */
 export function configureApp(app: INestApplication): INestApplication {
@@ -39,4 +42,29 @@ export function configureApp(app: INestApplication): INestApplication {
     },
   );
   return app;
+}
+
+/** Adresses réservées au serveur : jamais renvoyées vers l'application web. */
+const SERVER_PATHS = /^\/(api|socket\.io)(\/|$)/;
+
+/**
+ * Sert l'application web (build Angular) depuis le serveur local : la borne, les écrans et les
+ * postes fonctionnent sans Internet. Les fichiers à empreinte sont mis en cache un an ; toute
+ * autre adresse de l'application renvoie `index.html`, jamais mis en cache.
+ * Renvoie false si le dossier n'existe pas (API seule).
+ */
+export function serveWebApp(app: NestExpressApplication, dir: string): boolean {
+  const index = join(dir, 'index.html');
+  if (!existsSync(index)) return false;
+  app.useStaticAssets(dir, {
+    index: false,
+    maxAge: '365d',
+    immutable: true,
+  });
+  app.use((req: { method: string; path: string }, res: { setHeader(k: string, v: string): void; sendFile(p: string): void }, next: () => void) => {
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || SERVER_PATHS.test(req.path)) return next();
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(index);
+  });
+  return true;
 }

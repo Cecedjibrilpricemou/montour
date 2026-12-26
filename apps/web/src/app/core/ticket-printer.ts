@@ -1,20 +1,13 @@
 import { Injectable } from '@angular/core';
+import type { KioskBridge, PrintableTicket } from '@qms/shared';
 import type { TicketReceipt } from './models';
 
-/** Contenu imprimé sur le ticket de 80 mm. */
-export interface PrintableTicket {
-  agencyName: string;
-  number: string;
-  serviceName: string;
-  peopleAhead: number;
-  estimatedWaitMinutes: number;
-  createdAt: string;
-}
+export type { PrintableTicket };
 
 declare global {
   interface Window {
     /** Pont exposé par l'application Electron de la borne (lot 2.7) : impression ESC/POS directe. */
-    qmsKiosk?: { printTicket(ticket: PrintableTicket): Promise<void> };
+    qmsKiosk?: KioskBridge;
   }
 }
 

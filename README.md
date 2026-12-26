@@ -36,7 +36,11 @@ npm run db:seed             # données de démonstration (banque, hôpital, clin
 npm run build:shared        # compile le paquet partagé
 npm run dev:api             # API sur http://localhost:3004 (Swagger : /api/docs)
 npm run dev:web             # app web sur http://localhost:4204 (/connexion, /borne/<agence>, /ecran/<agence>)
+npm run dev:kiosk           # borne Electron (voir apps/kiosk/README.md)
 ```
+
+En production, `npm run build` puis `npm run start:prod -w @qms/api` : l'API sert aussi
+l'application web sur le port 3004 (borne, écrans, postes), sans Internet.
 
 ## Tests
 

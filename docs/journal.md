@@ -174,6 +174,37 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
 - Utilitaire de test commun `src/testing/render-page.ts` (utilisateur connecté, faux serveur).
 - Vérification : `npm test` → API **85/85**, web **68/68**.
 
+### Lot 2.7 — Application Electron de la borne (tests écrits avant le code)
+- `apps/kiosk` : fenêtre plein écran verrouillée sur la page de la borne du serveur local,
+  pont `window.qmsKiosk.printTicket` (contrat `KioskBridge` déplacé dans `@qms/shared`, commun
+  à la page Angular et à Electron).
+- Impression **ESC/POS sans dépendance** : numéro en 4 × 4, service, personnes devant, attente,
+  date, coupe partielle ; accents en CP858. Imprimante réseau (port 9100) ou partagée sous
+  Windows.
+- **État de l'imprimante** lu par `DLE EOT 1-4` (papier bas ou épuisé, capot ouvert, erreur de
+  coupe, hors ligne) et envoyé dans le signe de vie toutes les 15 s : l'alerte arrive en
+  supervision (lot 1.8).
+- Robustesse : nouvel essai toutes les 5 s si le serveur est injoignable, rechargement si la
+  page plante, pas de veille d'écran, une seule instance, navigation limitée au serveur.
+- **L'API sert l'application web** (test d'abord) : fichiers à empreinte en cache un an,
+  `index.html` jamais en cache, `/api` et `/socket.io` intacts. Tout fonctionne depuis le
+  serveur de l'agence, sans Internet.
+- Tests sous `node --test` : le mode « suppression des types » de Node refuse les propriétés
+  de paramètre de constructeur ; écrites en champs explicites.
+- npm bloque ici les scripts d'installation : l'exécutable Electron n'est pas téléchargé tant
+  que `npm approve-scripts electron` n'a pas été lancé. La logique de la borne est testée sans
+  lui ; **l'essai sur la borne et l'imprimante réelles reste à faire** à la réception du matériel.
+- Vérification : `npm test` → partagé **37/37**, API **88/88**, web **68/68**, borne **20/20**.
+
+### Vérification dans un navigateur (API réelle, données de démonstration)
+- Supervision, poste agent (propositions successives après expiration de 30 s, appel), grand
+  écran et borne contrôlés sur `http://localhost:4204` avec l'API sur 3004.
+
+### Bilan du lot 2
+Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
+imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,
+maninka et poular fournis par des locuteurs natifs, puis pilote de 2 semaines.
+
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
-- Lot 2 : application Electron de la borne (2.7).
+- Fusionner `lot2/frontend` après relecture ; essais sur le matériel dès sa réception.

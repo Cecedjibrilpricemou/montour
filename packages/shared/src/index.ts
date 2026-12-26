@@ -4,3 +4,4 @@ export * from './queue-order.ts';
 export * from './templates/index.ts';
 export * from './realtime.ts';
 export * from './device.ts';
+export * from './kiosk.ts';
