@@ -1,0 +1,19 @@
+{
+  "name": "qms",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "build:shared": "npm run build -w @qms/shared",
+    "dev:api": "npm run start:dev -w @qms/api",
+    "dev:web": "npm start -w @qms/web",
+    "build": "npm run build -w @qms/shared && npm run build -w @qms/api && npm run build -w @qms/web",
+    "test": "npm test -w @qms/shared && npm test -w @qms/api"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

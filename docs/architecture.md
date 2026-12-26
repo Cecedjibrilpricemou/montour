@@ -1,0 +1,98 @@
+# Architecture technique — Gestion de file d'attente
+
+Référence : `Cahier des charges file attente (6).pptx` (racine du projet).
+
+## 1. Décisions
+
+| # | Sujet | Décision | Raison |
+|---|-------|----------|--------|
+| D1 | Langage | **TypeScript** partout ; Python uniquement pour la voix (phase 3) | Compétences de l'équipe (JS/TS, Node, Angular) |
+| D2 | Backend | **NestJS** (Node 24) | Architecture proche d'Angular (modules, DI, décorateurs) ; même code en mode *agence* et *cloud* |
+| D3 | Frontend | **Angular** (standalone, zoneless, signals) | Compétence de l'équipe ; une seule app pour borne, affichages, guichet, agent, admin |
+| D4 | Base de données | **PostgreSQL 17** + **Drizzle ORM** | Transactions fiables (aucun ticket perdu), verrous de ligne pour la numérotation, léger sur le mini-PC, même moteur en local et dans le cloud |
+| D4b | Documentation API | **Swagger / OpenAPI** (`@nestjs/swagger`) sur `/api/docs` | Contrat lisible par le front, le mobile et les intégrateurs |
+| D4c | Tests | Tests écrits **avant** le code : `node:test` (paquet partagé), Vitest (API, web), e2e sur une vraie base PostgreSQL | Fiabilité exigée par la recette (500 tickets sans perte ni doublon) |
+| D5 | Temps réel | **Socket.IO** (WebSocket) | Alerte agent < 2 s, reconnexion automatique des équipements |
+| D6 | Borne | **Electron** autour de l'app Angular | Pilotage imprimante ESC/POS (état papier/bourrage), mode kiosque verrouillé |
+| D7 | Affichages | Navigateur en mode kiosque (Chromium / Fully Kiosk sur Android) | Rien à installer |
+| D8 | Mobile (phase 2) | **Ionic + Capacitor** (Angular) | Réutilise les composants et services Angular ; Android + iOS |
+| D9 | Déploiement | **Docker Compose** : Ubuntu Server en agence, **VPS KVM Hostinger** pour le cloud | Mêmes images partout ; l'hébergement mutualisé Hostinger ne convient pas (WebSocket, PostgreSQL, Docker) |
+| D10 | Dépôt | Monorepo **npm workspaces** : `apps/api`, `apps/web`, `apps/kiosk`, `packages/shared` | Types et règles métier partagés |
+| D11 | Secteurs pilotes | **Banque, hôpital, clinique** | Modèles de secteur fournis en configuration (pas de code spécifique) |
+
+## 2. Vue d'ensemble
+
+```
+                 ┌───────────── CLOUD (VPS Hostinger) ─────────────┐
+                 │ API (mode cloud) · PostgreSQL multi-clients      │
+                 │ Paramétrage · Stats multi-agences · E-mail / SMS │
+                 │ Réservation en ligne (phase 2)                   │
+                 └───────────────▲─────────────────────────────────┘
+                                 │ outbox : événements ↑ / configuration ↓
+┌──────────────────── AGENCE (réseau local dédié) ─────────────────────┐
+│ SERVEUR LOCAL (mini-PC Ubuntu + Docker Compose + onduleur)           │
+│   API (mode agence) + Socket.IO · PostgreSQL · app web · voix (P3)   │
+│      ▲              ▲                ▲                  ▲            │
+│   Borne          Grand écran     Écran guichet     Poste agent       │
+│  (Electron)      (kiosque)       (kiosque / LED)   (navigateur)      │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+**Règle d'or :** le serveur local est l'unique source de vérité pour la file de son agence.
+Le cloud reçoit les événements (append-only) et envoie la configuration. Pas de synchronisation
+bidirectionnelle d'une même donnée, donc pas de conflit. Sans Internet, la réservation en ligne
+est suspendue (slide 9) et tout le reste continue.
+
+## 3. Garanties de fiabilité
+
+- Chaque changement d'état d'un ticket est écrit en base **dans une transaction, avant** la diffusion temps réel.
+- Les numéros sont générés en base (`DailySequence`, verrou de ligne) : ni doublon ni trou au redémarrage.
+- Tous les clients (borne, écrans, agents) rechargent l'état complet à la reconnexion.
+- Journal append-only `TicketEvent` + `AuditLog` : 100 % des passages tracés.
+- Identifiants UUIDv7 générés localement : uniques entre agences, triables dans le temps.
+- Horloge du serveur local synchronisée (NTP) : durées de service exactes.
+
+## 4. Cycle de vie d'un ticket (slide 3)
+
+```
+ WAITING ──dispatch──▶ OFFERED ──accept──▶ CALLED ──start──▶ SERVING ──close──▶ DONE
+    ▲                    │  30 s sans réponse : proposé à un autre agent
+    │◀──reject (motif)───┘
+    │◀──────────── recall ×3 sans réponse ──▶ ON_HOLD ou NO_SHOW
+    │◀──────────── transfer (autre service : nouvelle étape, même ticket)
+ CANCELLED (à tout moment, avec motif)
+```
+
+Hôpital / clinique : un même ticket traverse plusieurs services (accueil → consultation →
+labo → caisse). Chaque passage est une `TicketStep` avec ses propres durées. Aucun nom ni
+diagnostic n'est affiché, seulement le numéro.
+
+## 5. Découpage en modules (NestJS)
+
+| Module | Phase | Contenu |
+|--------|-------|---------|
+| `auth` | 1 | Connexion, JWT, rôles |
+| `org` | 1 | Organisations, agences, services, guichets, modèles de secteur |
+| `queue` | 1 | Tickets, dispatch, appels, transferts, priorités, quotas |
+| `devices` | 1 | Enregistrement et santé des équipements (heartbeat) |
+| `realtime` | 1 | Passerelle Socket.IO (salles : agence, guichet, agent, affichage) |
+| `reports` | 1 | Tableau de bord en direct, exports Excel / PDF |
+| `sync` | 1 | Outbox vers le cloud, configuration descendante |
+| `bank` | 1-2 | Validation des opérations ≥ 30 000 000 GNF par le gestionnaire (slide 5) |
+| `visitors` | 2 | Visites autorisées, visiteurs attendus, QR (slides 7-8) |
+| `booking` | 2 | Réservation et suivi en ligne, SMS (slide 9) |
+| `complaints` | 2 | Réclamations (slide 11) |
+| `mail` | option | Circuit courrier avec TAT (slide 10) |
+| `voice` | 3 | Service Python : reconnaissance vocale fr / soussou / maninka / poular |
+
+## 6. Matériel recommandé (à valider avant achat)
+
+| Équipement | Exigence logicielle impérative |
+|------------|-------------------------------|
+| Imprimante ticket 80 mm | ESC/POS **avec retour d'état** (papier absent, bourrage, capot) et massicot ; USB ou Ethernet. Ex. Epson TM-T20III / TM-T88, ou équivalent documenté |
+| Borne tactile 19-22" | Windows 10/11 IoT ou Ubuntu, 8 Go RAM, micro antibruit, haut-parleur |
+| Grand écran 43-55" | Mini-PC (Chromium kiosque) ou boîtier Android 9+ (Fully Kiosk Browser) |
+| Écran de guichet 10-22" | Navigateur kiosque ; afficheur LED seulement si protocole **documenté** (TCP ou RS485) |
+| Serveur local | Mini-PC x86, **16 Go** RAM conseillés (8 Go suffisent sans la voix), SSD 256 Go, Ethernet |
+| Réseau | Switch et routeur dédiés, câblage Ethernet pour borne, écrans et serveur |
+| Énergie | Onduleur ≥ 2 h pour serveur, réseau, borne et grand écran |

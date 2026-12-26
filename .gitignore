@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+.angular/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+apps/api/src/generated/
+.DS_Store
+Thumbs.db

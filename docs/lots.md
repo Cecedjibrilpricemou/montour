@@ -1,0 +1,45 @@
+# Découpage en deux lots
+
+Le développement de la **version de base** (phase 1 du cahier des charges, slides 6 et 16)
+est divisé en deux lots livrables séparément. Chaque lot a sa branche, ses tests et sa recette.
+
+## Lot 1 — Backend (serveur local + cloud)
+
+Branche : `lot1/backend`
+
+| # | Livrable | Slides | Statut |
+|---|----------|--------|--------|
+| 1.1 | Paquet partagé `@qms/shared` : vocabulaire métier, machine à états du ticket, ordre de passage, estimation d'attente, modèles banque / hôpital / clinique | 3, 4 | ✅ 32 tests |
+| 1.2 | Schéma PostgreSQL (Drizzle) : organisations, agences, services, guichets, utilisateurs, tickets, étapes, événements, équipements, audit, outbox | 3, 11, 14 | ⏳ |
+| 1.3 | API NestJS documentée avec **Swagger** (`/api/docs`) | — | ⏳ |
+| 1.4 | Module `org` : paramétrage d'une agence à partir d'un modèle de secteur (< 1 jour) | 2, 4 | ⏳ |
+| 1.5 | Module `queue` : prise de ticket, numérotation sans doublon, dispatch à l'agent, accepter / rejeter avec motif, relance 30 s, rappel ×3, transfert, clôture | 3, 6 | ⏳ |
+| 1.6 | Passerelle temps réel Socket.IO (alerte agent < 2 s, appels grand écran) | 3, 6 | ⏳ |
+| 1.7 | Authentification JWT + rôles, journal d'audit | 11, 14 | ⏳ |
+| 1.8 | Équipements : enregistrement, heartbeat, alertes (papier, bourrage) | 12 | ⏳ |
+| 1.9 | Tableau de bord en direct et rapports Excel / PDF | 6 | ⏳ |
+
+**Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle
+sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger complet.
+
+## Lot 2 — Interfaces (Angular + borne Electron)
+
+Branche : `lot2/frontend`
+
+| # | Livrable | Slides |
+|---|----------|--------|
+| 2.1 | Borne tactile : langue, services en pictogrammes, priorités, ticket imprimé, retour à l'accueil après 30 s | 6, 12 |
+| 2.2 | Poste agent : alerte, accepter / rejeter avec motif, appeler, rappeler, transférer, pause | 3, 6 |
+| 2.3 | Grand écran d'appel : numéro, guichet, 5 derniers appels, annonce sonore | 6, 12 |
+| 2.4 | Écran de guichet : numéro en cours, ouvert / fermé | 6, 12 |
+| 2.5 | Administration : services, guichets, utilisateurs, rôles, motifs de rejet | 6, 11 |
+| 2.6 | Tableau de bord superviseur en direct | 6, 12 |
+| 2.7 | Application Electron de la borne : impression ESC/POS, état de l'imprimante, mode kiosque | 12, 13 |
+
+**Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;
+fonctionnement complet sans Internet sur le réseau local ; 2 semaines de pilote.
+
+## Hors lots (phases suivantes)
+
+Validation bancaire des gros montants, visiteurs, réservation web et mobile, SMS,
+réclamations, courrier, voix en langues locales.
