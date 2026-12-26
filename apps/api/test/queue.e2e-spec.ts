@@ -119,6 +119,21 @@ describe("File d'attente (slide 3)", () => {
       expect((await ticket(urg.ticket.id)).status).toBe('OFFERED');
     });
 
+    it('affluence : les demandes de répartition simultanées sont regroupées, sans en oublier', async () => {
+      await countersSvc.open(bank.counters[0].id, a1);
+      await countersSvc.open(bank.counters[1].id, a2);
+      const runs = vi.spyOn(queue as unknown as { runDispatch: (id: string) => Promise<unknown> }, 'runDispatch');
+      // 20 tickets pris en même temps : 20 demandes, mais au plus une répartition en cours et une en attente.
+      const taken = await Promise.all(Array.from({ length: 20 }, () => take('C')));
+      expect(runs.mock.calls.length).toBeLessThan(20);
+      runs.mockRestore();
+      const rows = await Promise.all(taken.map((r) => ticket(r.ticket.id)));
+      const offered = rows.filter((r) => r.status === 'OFFERED');
+      expect(offered.map((r) => r.offeredToUserId).sort()).toEqual([a1, a2].sort());
+      // Chaque demandeur voit une répartition postérieure à sa demande : rien ne reste en suspens.
+      expect(await queue.dispatch(bank.agency.id)).toEqual([]);
+    });
+
     it('sans réponse en 30 s, le ticket est proposé à un autre agent', async () => {
       await countersSvc.open(bank.counters[0].id, a1);
       const { ticket: t } = await take();

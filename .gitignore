@@ -14,3 +14,4 @@ Thumbs.db
 # Clés privées TLS : jamais dans le dépôt (sauf celles, factices, des tests)
 *.key
 !apps/api/test/tls/*.key
+apps/api/test/charge/resultats/

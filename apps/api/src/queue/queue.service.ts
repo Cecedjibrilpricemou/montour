@@ -239,20 +239,45 @@ export class QueueService {
   /**
    * Propose les tickets en attente aux agents libres des guichets ouverts.
    * Un verrou consultatif par agence évite que deux propositions simultanées choisissent le même ticket.
+   * Appelée après chaque ticket pris ou clôturé : elle doit rester légère quand personne n'est libre
+   * (cas courant aux heures d'affluence), et ne lit la file qu'une fois sinon.
    */
-  async dispatch(agencyId: string): Promise<TicketRow[]> {
-    // Sortie rapide, sans verrou : aucun guichet ouvert avec un agent, donc rien à proposer.
-    const [{ staffed }] = await this.db
-      .select({ staffed: count() })
-      .from(counters)
-      .where(
-        and(
-          eq(counters.agencyId, agencyId),
-          eq(counters.status, 'OPEN'),
-          isNotNull(counters.currentAgentId),
-        ),
-      );
-    if (!Number(staffed)) return [];
+  dispatch(agencyId: string): Promise<TicketRow[]> {
+    // Demandes regroupées par agence : une répartition en cours, au plus une autre en attente.
+    // Celle en attente démarre après la fin de la première, donc voit tous les changements déjà
+    // validés par les demandeurs ; sous affluence, N demandes simultanées coûtent deux passages
+    // au lieu de N passages en file derrière le verrou.
+    let state = this.dispatching.get(agencyId);
+    if (!state) {
+      state = { running: null, queued: null };
+      this.dispatching.set(agencyId, state);
+    }
+    const s = state;
+    if (!s.running) {
+      s.running = this.runDispatch(agencyId).finally(() => {
+        s.running = null;
+        if (!s.queued) this.dispatching.delete(agencyId);
+      });
+      return s.running;
+    }
+    s.queued ??= s.running
+      .catch(() => undefined)
+      .then(() => {
+        s.queued = null;
+        this.dispatching.set(agencyId, s);
+        return this.dispatch(agencyId);
+      });
+    return s.queued;
+  }
+
+  private readonly dispatching = new Map<
+    string,
+    { running: Promise<TicketRow[]> | null; queued: Promise<TicketRow[]> | null }
+  >();
+
+  private async runDispatch(agencyId: string): Promise<TicketRow[]> {
+    // Sortie rapide, sans verrou : aucun agent libre à un guichet ouvert, donc rien à proposer.
+    if (!(await this.hasFreeAgent(agencyId))) return [];
 
     const out: QueueEvent[] = [];
     const offered = await this.db.transaction(async (tx) => {
@@ -266,7 +291,11 @@ export class QueueService {
         .select()
         .from(counters)
         .where(
-          and(eq(counters.agencyId, agencyId), eq(counters.status, 'OPEN')),
+          and(
+            eq(counters.agencyId, agencyId),
+            eq(counters.status, 'OPEN'),
+            isNotNull(counters.currentAgentId),
+          ),
         )
         .orderBy(asc(counters.updatedAt));
 
@@ -276,42 +305,56 @@ export class QueueService {
         .where(
           and(
             eq(tickets.agencyId, agencyId),
-            or(
-              eq(tickets.status, 'OFFERED'),
-              inArray(tickets.status, ['CALLED', 'SERVING']),
-            ),
+            inArray(tickets.status, ['OFFERED', 'CALLED', 'SERVING']),
           ),
         );
       const busyAgents = new Set(
         busy.flatMap((b) => [b.offeredTo, b.agent]).filter(Boolean) as string[],
       );
+      const free = openCounters.filter((c) => !busyAgents.has(c.currentAgentId!));
+      if (!free.length) return [];
 
-      const result: TicketRow[] = [];
-      for (const counter of openCounters) {
-        const agentId = counter.currentAgentId;
-        if (!agentId || busyAgents.has(agentId)) continue;
+      // Services de chaque guichet libre, en une requête.
+      const links = await tx
+        .select({ counterId: counterServices.counterId, serviceId: counterServices.serviceId })
+        .from(counterServices)
+        .where(inArray(counterServices.counterId, free.map((c) => c.id)));
+      const servicesOf = new Map<string, Set<string>>();
+      for (const l of links) {
+        if (!servicesOf.has(l.counterId)) servicesOf.set(l.counterId, new Set());
+        servicesOf.get(l.counterId)!.add(l.serviceId);
+      }
+      const wanted = [...new Set(links.map((l) => l.serviceId))];
+      if (!wanted.length) return [];
 
-        const serviceIds = (
-          await tx
-            .select({ id: counterServices.serviceId })
-            .from(counterServices)
-            .where(eq(counterServices.counterId, counter.id))
-        ).map((s) => s.id);
-        if (!serviceIds.length) continue;
-
-        const waiting = await tx
+      // La file, lue et triée une seule fois ; chaque guichet prend le premier ticket qu'il peut traiter.
+      const queue = sortQueue(
+        await tx
           .select()
           .from(tickets)
           .where(
             and(
               eq(tickets.agencyId, agencyId),
               eq(tickets.status, 'WAITING'),
-              inArray(tickets.serviceId, serviceIds),
-              sql`not (${agentId}::uuid = any(${tickets.declinedBy}))`,
+              inArray(tickets.serviceId, wanted),
             ),
-          );
-        const next = sortQueue(waiting, now, rules.priorityBonus)[0];
+          ),
+        now,
+        rules.priorityBonus,
+      );
+      const taken = new Set<string>();
+
+      const result: TicketRow[] = [];
+      for (const counter of free) {
+        const agentId = counter.currentAgentId!;
+        if (busyAgents.has(agentId)) continue;
+        const svc = servicesOf.get(counter.id);
+        if (!svc) continue;
+        const next = queue.find(
+          (t) => !taken.has(t.id) && svc.has(t.serviceId) && !(t.declinedBy ?? []).includes(agentId),
+        );
         if (!next) continue;
+        taken.add(next.id);
 
         const row = await this.transition(
           tx,
@@ -338,6 +381,21 @@ export class QueueService {
     });
     this.events.emit(out);
     return offered;
+  }
+
+  /** Un agent est-il libre (guichet ouvert, ni ticket proposé ni client en cours) ? */
+  private async hasFreeAgent(agencyId: string): Promise<boolean> {
+    const rows = await this.db.execute(sql`
+      select 1 from ${counters} c
+      where c.agency_id = ${agencyId} and c.status = 'OPEN' and c.current_agent_id is not null
+        and not exists (
+          select 1 from ${tickets} t
+          where t.agency_id = ${agencyId}
+            and ((t.status = 'OFFERED' and t.offered_to_user_id = c.current_agent_id)
+              or (t.status in ('CALLED', 'SERVING') and t.agent_id = c.current_agent_id))
+        )
+      limit 1`);
+    return rows.rows.length > 0;
   }
 
   /** Propositions restées sans réponse (30 s) : rendues à la file et proposées à un autre agent. */

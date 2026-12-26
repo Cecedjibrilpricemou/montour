@@ -21,7 +21,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "nest build && node --env-file-if-exists=.env dist/db/seed.js",
-    "test:unit": "vitest run --passWithNoTests"
+    "test:unit": "vitest run --passWithNoTests",
+    "test:charge": "nest build && vitest run --config vitest.config.charge.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
