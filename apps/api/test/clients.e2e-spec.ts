@@ -1,15 +1,18 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
-import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
+import { createTestApp, getDb, mailbox, mailedPassword, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
-import { agencies, auditLogs, counters, organizations, services, users } from '../src/db/schema.js';
+import { agencies, auditLogs, counters, organizations, rejectReasons, services, users } from '../src/db/schema.js';
 
 const PWD = 'MotDePasse#2026';
 
-/** Écran du super-administrateur : créer un client prêt à l'emploi, puis ses autres agences (slide 2). */
-describe('Clients : création par le super-administrateur', () => {
+/**
+ * L'éditeur (super-administrateur) crée le compte du client et son administrateur ; le client
+ * crée ensuite ses agences (slide 2).
+ */
+describe('Clients : le compte par l’éditeur, les agences par le client', () => {
   let app: INestApplication;
   let http: ReturnType<typeof request>;
   let superAdmin: string;
@@ -20,12 +23,13 @@ describe('Clients : création par le super-administrateur', () => {
   const newClient = (over: Record<string, unknown> = {}) => ({
     organizationName: 'Banque du Fleuve',
     sector: 'BANK',
-    agencyCode: 'KALOUM',
-    agencyName: 'Agence de Kaloum',
-    counterCount: 4,
-    admin: { email: 'Admin@Fleuve.gn', fullName: 'Mariama Diallo', password: PWD },
+    admin: { email: 'Admin@Fleuve.gn', fullName: 'Mariama Diallo' },
     ...over,
   });
+  const createClient = async (over: Record<string, unknown> = {}) =>
+    (await http.post('/api/organizations').set('Cookie', superAdmin).send(newClient(over)).expect(201)).body;
+  /** Connexion de l'administrateur du client avec le mot de passe reçu par e-mail. */
+  const loginClientAdmin = () => login('admin@fleuve.gn', mailedPassword(mailbox(app).sent.at(-1)!));
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -35,6 +39,7 @@ describe('Clients : création par le super-administrateur', () => {
 
   beforeEach(async () => {
     await resetDb(getDb(app));
+    mailbox(app).sent = [];
     await app.get(UsersService).create({
       email: 'super@qms.test',
       fullName: 'Super',
@@ -46,26 +51,25 @@ describe('Clients : création par le super-administrateur', () => {
     superAdmin = await login('super@qms.test');
   });
 
-  describe('POST /api/organizations/provision', () => {
-    it('crée le client, sa première agence et son administrateur, qui peut se connecter aussitôt', async () => {
-      const res = await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
-      expect(res.body.organization).toMatchObject({ name: 'Banque du Fleuve', sector: 'BANK' });
-      expect(res.body.agency).toMatchObject({ code: 'KALOUM', name: 'Agence de Kaloum' });
-      expect(res.body.counters).toHaveLength(4);
-      expect(res.body.admin).toMatchObject({ email: 'admin@fleuve.gn', fullName: 'Mariama Diallo', roles: ['ADMIN'] });
-      expect(res.body.admin.organizationId).toBe(res.body.organization.id);
-      expect(res.body.admin.agencyId).toBeNull();
-      expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|argon2/);
+  describe('POST /api/organizations', () => {
+    it('crée le client (règles et motifs de son secteur) et son administrateur, qui se connecte avec l’accès reçu', async () => {
+      const body = await createClient();
+      expect(body.organization).toMatchObject({ name: 'Banque du Fleuve', sector: 'BANK' });
+      expect(body.admin).toMatchObject({ email: 'admin@fleuve.gn', fullName: 'Mariama Diallo', roles: ['ADMIN'] });
+      expect(body.admin.organizationId).toBe(body.organization.id);
+      expect(body.admin.agencyId).toBeNull();
+      expect(JSON.stringify(body)).not.toMatch(/passwordHash|argon2/);
+      const reasons = await getDb(app).select().from(rejectReasons).where(eq(rejectReasons.organizationId, body.organization.id));
+      expect(reasons.length).toBeGreaterThan(0);
 
-      const admin = await login('admin@fleuve.gn');
-      const list = await http.get('/api/agencies').set('Cookie', admin).expect(200);
-      expect(list.body.map((a: { id: string }) => a.id)).toEqual([res.body.agency.id]);
+      const admin = await loginClientAdmin();
+      expect((await http.get('/api/agencies').set('Cookie', admin).expect(200)).body).toEqual([]);
     });
 
     it('e-mail déjà pris : 409 et rien n’est créé', async () => {
-      await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
+      await createClient();
       const res = await http
-        .post('/api/organizations/provision')
+        .post('/api/organizations')
         .set('Cookie', superAdmin)
         .send(newClient({ organizationName: 'Autre banque' }))
         .expect(409);
@@ -74,86 +78,94 @@ describe('Clients : création par le super-administrateur', () => {
       expect(orgs.map((o) => o.name)).toEqual(['Banque du Fleuve']);
     });
 
-    it('valide les champs (mot de passe court, secteur inconnu, trop de guichets)', async () => {
-      const post = (body: object) => http.post('/api/organizations/provision').set('Cookie', superAdmin).send(body);
-      await post(newClient({ admin: { email: 'a@b.gn', fullName: 'A B', password: 'court' } })).expect(400);
-      await post(newClient({ admin: { email: 'pas-un-email', fullName: 'A B', password: PWD } })).expect(400);
+    it('valide les champs (e-mail, secteur inconnu, administrateur manquant)', async () => {
+      const post = (body: object) => http.post('/api/organizations').set('Cookie', superAdmin).send(body);
+      await post(newClient({ admin: { email: 'pas-un-email', fullName: 'A B' } })).expect(400);
       await post(newClient({ sector: 'TELECOM' })).expect(400);
-      await post(newClient({ counterCount: 51 })).expect(400);
       await post(newClient({ admin: undefined })).expect(400);
     });
 
-    it('réservé au super-administrateur, et tracé dans le journal d’audit sans mot de passe', async () => {
-      const r = await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
-      const admin = await login('admin@fleuve.gn');
-      await http.post('/api/organizations/provision').set('Cookie', admin).send(newClient()).expect(403);
+    it('réservé au super-administrateur, et tracé dans le journal d’audit', async () => {
+      const body = await createClient();
+      const admin = await loginClientAdmin();
+      await http.post('/api/organizations').set('Cookie', admin).send(newClient()).expect(403);
 
-      const logs = await getDb(app).select().from(auditLogs).where(eq(auditLogs.action, 'organization.provision'));
+      const logs = await getDb(app).select().from(auditLogs).where(eq(auditLogs.action, 'organization.create'));
       expect(logs).toHaveLength(1);
-      expect(logs[0]).toMatchObject({ organizationId: r.body.organization.id, entityId: r.body.organization.id });
-      expect(JSON.stringify(logs[0].data)).not.toContain(PWD);
+      expect(logs[0]).toMatchObject({ organizationId: body.organization.id, entityId: body.organization.id });
     });
   });
 
   describe('GET /api/organizations', () => {
     it('liste les clients et leurs agences, du plus récent au plus ancien', async () => {
       await provisionAgency(app, 'HOSPITAL', 1);
-      const r = await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
+      const body = await createClient();
       const res = await http.get('/api/organizations').set('Cookie', superAdmin).expect(200);
       expect(res.body).toHaveLength(2);
-      expect(res.body[0]).toMatchObject({
-        id: r.body.organization.id,
-        name: 'Banque du Fleuve',
-        sector: 'BANK',
-        agencies: [{ id: r.body.agency.id, code: 'KALOUM', name: 'Agence de Kaloum', counters: 4 }],
-        admins: 1,
-      });
+      expect(res.body[0]).toMatchObject({ id: body.organization.id, name: 'Banque du Fleuve', sector: 'BANK', agencies: [], admins: 1 });
       expect(res.body[1].sector).toBe('HOSPITAL');
     });
 
     it('refusé aux autres rôles', async () => {
-      await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
-      await http.get('/api/organizations').set('Cookie', await login('admin@fleuve.gn')).expect(403);
+      await createClient();
+      await http.get('/api/organizations').set('Cookie', await loginClientAdmin()).expect(403);
     });
   });
 
-  describe('POST /api/organizations/:id/agencies', () => {
-    it('ajoute une agence avec les services du secteur du client et ses guichets', async () => {
-      const r = await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
-      const res = await http
-        .post(`/api/organizations/${r.body.organization.id}/agencies`)
-        .set('Cookie', superAdmin)
-        .send({ agencyCode: 'MATAM', agencyName: 'Agence de Matam', counterCount: 2 })
-        .expect(201);
-      expect(res.body.agency).toMatchObject({ code: 'MATAM', organizationId: r.body.organization.id });
+  describe('POST /api/organizations/:id/agencies (par le client)', () => {
+    it('l’administrateur du client crée ses agences, avec les services de son secteur et leurs guichets', async () => {
+      const body = await createClient();
+      const admin = await loginClientAdmin();
+      const add = (agencyCode: string, agencyName: string, counterCount: number) =>
+        http
+          .post(`/api/organizations/${body.organization.id}/agencies`)
+          .set('Cookie', admin)
+          .send({ agencyCode, agencyName, counterCount })
+          .expect(201);
+      const res = await add('KALOUM', 'Agence de Kaloum', 4);
+      await add('MATAM', 'Agence de Matam', 2);
+      expect(res.body.agency).toMatchObject({ code: 'KALOUM', organizationId: body.organization.id });
       const db = getDb(app);
       const svc = await db.select().from(services).where(eq(services.agencyId, res.body.agency.id));
       expect(svc.map((s) => s.prefix).sort()).toEqual(['C', 'K', 'O', 'R']);
-      expect(await db.select().from(counters).where(eq(counters.agencyId, res.body.agency.id))).toHaveLength(2);
+      expect(await db.select().from(counters).where(eq(counters.agencyId, res.body.agency.id))).toHaveLength(4);
 
-      // L'administrateur du client voit les deux agences.
-      const list = await http.get('/api/agencies').set('Cookie', await login('admin@fleuve.gn')).expect(200);
+      const list = await http.get('/api/agencies').set('Cookie', admin).expect(200);
       expect(list.body).toHaveLength(2);
-      const logs = await db.select().from(auditLogs).where(eq(auditLogs.action, 'agency.create'));
-      expect(logs).toHaveLength(1);
+      expect(await db.select().from(auditLogs).where(eq(auditLogs.action, 'agency.create'))).toHaveLength(2);
+
+      const clients = await http.get('/api/organizations').set('Cookie', superAdmin).expect(200);
+      expect(clients.body[0].agencies).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: 'KALOUM', name: 'Agence de Kaloum', counters: 4 })]),
+      );
     });
 
-    it('code déjà utilisé chez ce client : 409 ; client inconnu : 404', async () => {
-      const r = await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
+    it('code déjà utilisé chez ce client : 409 ; client inconnu : 404 (éditeur)', async () => {
+      const body = await createClient();
       const add = (orgId: string) =>
         http
           .post(`/api/organizations/${orgId}/agencies`)
           .set('Cookie', superAdmin)
-          .send({ agencyCode: 'KALOUM', agencyName: 'Doublon', counterCount: 1 });
-      expect((await add(r.body.organization.id).expect(409)).body.message).toMatch(/code/);
+          .send({ agencyCode: 'KALOUM', agencyName: 'Agence', counterCount: 1 });
+      await add(body.organization.id).expect(201);
+      expect((await add(body.organization.id).expect(409)).body.message).toMatch(/code/);
       await add('01900000-0000-7000-8000-000000000000').expect(404);
       expect(await getDb(app).select().from(agencies)).toHaveLength(1);
     });
+
+    it('valide le nombre de guichets (1 à 50)', async () => {
+      const body = await createClient();
+      await http
+        .post(`/api/organizations/${body.organization.id}/agencies`)
+        .set('Cookie', await loginClientAdmin())
+        .send({ agencyCode: 'X', agencyName: 'Agence X', counterCount: 51 })
+        .expect(400);
+    });
   });
 
-  it('les comptes créés ne sont jamais renvoyés avec leur empreinte de mot de passe', async () => {
-    await http.post('/api/organizations/provision').set('Cookie', superAdmin).send(newClient()).expect(201);
+  it('les comptes créés sont stockés avec une empreinte argon2id, jamais renvoyée', async () => {
+    await createClient();
     const [u] = await getDb(app).select().from(users).where(eq(users.email, 'admin@fleuve.gn'));
-    expect(u.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(u!.passwordHash).toMatch(/^\$argon2id\$/);
   });
 });

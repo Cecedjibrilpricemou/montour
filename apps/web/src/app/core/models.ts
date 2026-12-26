@@ -45,6 +45,8 @@ export interface Agency {
   code: string;
   name: string;
   kioskLocked: boolean;
+  /** Verrouillage imposé par le serveur (plateforme sur Internet) : la case est grisée. */
+  kioskLockForced?: boolean;
   /** Écran de guichet : rien, le nom, ou le nom et la photo de l'agent présent. */
   counterAgentDisplay: 'NONE' | 'NAME' | 'NAME_PHOTO';
 }
@@ -59,19 +61,22 @@ export interface Client {
   admins: number;
 }
 
+/** Nouveau client : son compte et son administrateur (il crée ensuite ses agences). */
 export interface ProvisionRequest {
   organizationName: string;
   sector: Agency['sector'];
-  agencyCode: string;
-  agencyName: string;
-  counterCount: number;
-  admin: { email: string; fullName: string; password: string };
+  admin: { email: string; fullName: string };
 }
 
 export interface ProvisionResult {
   organization: { id: string; name: string; sector: Agency['sector'] };
+  admin: { id: string; email: string; fullName: string };
+  /** Adresse qui a reçu le lien de connexion et le mot de passe. */
+  accessSentTo: string;
+}
+
+export interface CreatedAgency {
   agency: { id: string; organizationId: string; code: string; name: string };
-  admin: { id: string; email: string; fullName: string } | null;
 }
 
 /** Agence reliée au serveur central ; son nom n'est connu qu'après le premier envoi. */

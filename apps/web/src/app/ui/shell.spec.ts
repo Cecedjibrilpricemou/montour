@@ -62,15 +62,27 @@ describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
     await p.flush();
     const subs = [...p.el.querySelectorAll('.sub a')];
     expect(subs.map((a) => a.textContent!.trim())).toEqual([
+      'Agences',
       'Utilisateurs',
       'Services',
       'Guichets',
       'Motifs de rejet',
       'Équipements',
     ]);
-    expect(subs[1]!.getAttribute('href')).toBe('/admin?section=services');
-    expect(subs[1]!.getAttribute('aria-current')).toBe('page');
+    expect(subs[2]!.getAttribute('href')).toBe('/admin?section=services');
+    expect(subs[2]!.getAttribute('aria-current')).toBe('page');
     expect(p.el.querySelector('.nav > a.active')!.getAttribute('href')).toBe('/admin');
+  });
+
+  it('« Agences » n’est proposé qu’à l’administrateur du client, pas à celui d’une agence', async () => {
+    const p = await renderPage(Shell, { roles: ['ADMIN'], agencyId: 'a1', providers: [ROUTES] });
+    p.http.expectOne('/api/me').flush(PROFILE);
+    await p.flush();
+    await TestBed.inject(Router).navigateByUrl('/admin');
+    await p.flush();
+    const subs = [...p.el.querySelectorAll('.sub a')].map((a) => a.textContent!.trim());
+    expect(subs).not.toContain('Agences');
+    expect(subs[0]).toBe('Utilisateurs');
   });
 
   it('en-tête : agence, client, et le compte (initiales, nom, rôle principal)', async () => {

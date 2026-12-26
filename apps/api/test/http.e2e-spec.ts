@@ -60,7 +60,8 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
         '/api/tickets/{ticketId}/accept',
         '/api/tickets/{ticketId}/reject',
         '/api/tickets/{ticketId}/close',
-        '/api/organizations/provision',
+        '/api/organizations',
+        '/api/organizations/{organizationId}/agencies',
       ]) {
         expect(paths).toContain(p);
       }
@@ -91,9 +92,9 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
     it('rôle insuffisant : un agent ne peut pas créer de client (403)', async () => {
       const token = await login('agent1@banque.test');
       await http
-        .post('/api/organizations/provision')
+        .post('/api/organizations')
         .set('Cookie', token)
-        .send({ organizationName: 'X', sector: 'BANK', agencyCode: 'X', agencyName: 'X', counterCount: 1 })
+        .send({ organizationName: 'X', sector: 'BANK', admin: { email: 'x@x.test', fullName: 'X X' } })
         .expect(403);
     });
   });

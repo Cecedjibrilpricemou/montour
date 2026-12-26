@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
+import { createTestApp, getDb, resetDb, sessionCookie, mailbox, mailedPassword } from './helpers.js';
 import { provisionAgency, service, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 
@@ -53,7 +53,6 @@ describe('Administration : utilisateurs, paramétrage, journal d’audit (slides
     const newAgent = (agencyId: string, roles = ['AGENT']) => ({
       email: 'nouveau@b.test',
       fullName: 'Nouvel agent',
-      password: PWD,
       roles,
       agencyId,
     });
@@ -65,7 +64,7 @@ describe('Administration : utilisateurs, paramétrage, journal d’audit (slides
 
       const audit = await http.get('/api/audit').set('Cookie', admin).expect(200);
       expect(audit.body[0]).toMatchObject({ action: 'user.create', entity: 'user', entityId: res.body.id });
-      expect(JSON.stringify(audit.body[0].data)).not.toContain(PWD);
+      expect(JSON.stringify(audit.body[0].data)).not.toContain(mailedPassword(mailbox(app).sent.at(-1)!));
     });
 
     it("ne peut pas créer de super-administrateur (403)", async () => {
@@ -101,9 +100,8 @@ describe('Administration : utilisateurs, paramétrage, journal d’audit (slides
       await http
         .post(`/api/users/${target.id}/reset-password`)
         .set('Cookie', admin)
-        .send({ password: 'Nouveau#2026x' })
         .expect(201);
-      await login('agent@b.test', 'Nouveau#2026x');
+      await login('agent@b.test', mailedPassword(mailbox(app).sent.at(-1)!));
     });
 
     it("un administrateur ne modifie pas un utilisateur d'un autre client (403)", async () => {

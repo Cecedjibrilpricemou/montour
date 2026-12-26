@@ -37,38 +37,42 @@ describe('Administration (slides 6 et 11)', () => {
       expect(text).not.toContain('Autre agence');
     });
 
-    it("crée un agent dans l'agence", async () => {
+    it("crée un agent dans l'agence : aucun mot de passe à saisir, l'accès part par e-mail", async () => {
       const p = await setup();
       await p.click('Ajouter un utilisateur');
+      expect(p.el.querySelector('#u-password')).toBeNull();
+      expect(p.el.querySelector('form.form')!.textContent).toMatch(/recevra par e-mail/i);
       await p.type('#u-email', 'mariama@banque.demo');
       await p.type('#u-name', 'Mariama Diallo');
-      await p.type('#u-password', 'MotDePasse#2026');
       await p.check('input[name=role][value=AGENT]', true);
       await p.click('Créer le compte');
       const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/users');
       expect(req.request.body).toEqual({
         email: 'mariama@banque.demo',
         fullName: 'Mariama Diallo',
-        password: 'MotDePasse#2026',
         roles: ['AGENT'],
         agencyId: 'a1',
       });
-      req.flush(user('u5', 'Mariama Diallo'));
+      req.flush({ ...user('u5', 'Mariama Diallo'), accessSentTo: 'mariama@banque.demo' });
       await p.flush();
       expect(p.el.textContent).toContain('Mariama Diallo');
+      expect(p.el.querySelector('[role=status]')!.textContent).toMatch(/envoyés à mariama@banque\.demo/);
     });
 
-    it('mot de passe trop court : création impossible', async () => {
+    it('e-mail invalide ou aucun rôle : création impossible', async () => {
       const p = await setup();
       await p.click('Ajouter un utilisateur');
-      await p.type('#u-email', 'x@banque.demo');
+      await p.type('#u-email', 'pas-un-email');
       await p.type('#u-name', 'Xavier');
-      await p.type('#u-password', 'court');
       await p.check('input[name=role][value=AGENT]', true);
+      expect(p.button('Créer le compte')!.disabled).toBe(true);
+      await p.type('#u-email', 'x@banque.demo');
+      expect(p.button('Créer le compte')!.disabled).toBe(false);
+      await p.check('input[name=role][value=AGENT]', false);
       expect(p.button('Créer le compte')!.disabled).toBe(true);
     });
 
-    it('désactive un compte et réinitialise un mot de passe', async () => {
+    it('désactive un compte ; envoie un nouveau mot de passe après confirmation', async () => {
       const p = await setup();
       await p.click('Désactiver', p.row('Mamadou Camara'));
       const patch = http.expectOne('/api/users/u2');
@@ -78,13 +82,18 @@ describe('Administration (slides 6 et 11)', () => {
       expect(p.row('Mamadou Camara')!.textContent).toContain('Désactivé');
 
       await p.click('Nouveau mot de passe', p.row('Aïssatou Bah'));
-      await p.type('input[name=newPassword]', 'Nouveau#2026');
-      await p.click('Enregistrer le mot de passe');
+      expect(p.el.querySelector('input[name=newPassword]')).toBeNull();
+      expect(p.row('Aïssatou Bah')!.textContent).toMatch(/l’actuel ne fonctionnera plus/i);
+      await p.click('Annuler', p.row('Aïssatou Bah'));
+      http.expectNone('/api/users/u3/reset-password');
+
+      await p.click('Nouveau mot de passe', p.row('Aïssatou Bah'));
+      await p.click('Envoyer', p.row('Aïssatou Bah'));
       const reset = http.expectOne('/api/users/u3/reset-password');
-      expect(reset.request.body).toEqual({ password: 'Nouveau#2026' });
-      reset.flush({});
+      expect(reset.request.body).toEqual({});
+      reset.flush({ ok: true, accessSentTo: 'aissatou@banque.demo' });
       await p.flush();
-      expect(p.el.textContent).toContain('Mot de passe modifié');
+      expect(p.el.textContent).toContain('Nouveau mot de passe envoyé à aissatou@banque.demo');
     });
 
     it('photo d’un agent : réduite dans le navigateur puis envoyée', async () => {
@@ -208,8 +217,8 @@ describe('Administration (slides 6 et 11)', () => {
     const DEVICES = [
       { id: 'd1', agencyId: 'a1', type: 'KIOSK', name: 'Borne entrée', lastSeenAt: null, state: null, online: false, problems: [] },
     ];
-    const setup = async () => {
-      const p = await renderPage(AdminDevices, { inputs: { agency: AGENCY } });
+    const setup = async (agency = AGENCY) => {
+      const p = await renderPage(AdminDevices, { inputs: { agency } });
       http = p.http;
       http.expectOne('/api/agencies/a1/devices').flush(DEVICES);
       http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
@@ -268,6 +277,85 @@ describe('Administration (slides 6 et 11)', () => {
       expect(req.request.body).toEqual({ kioskLocked: true });
       req.flush({ ...AGENCY, kioskLocked: true });
       await p.flush();
+    });
+
+    it('plateforme sur Internet : verrouillage imposé, case cochée et grisée, avec l’explication', async () => {
+      const p = await setup({ ...AGENCY, kioskLocked: true, kioskLockForced: true });
+      const box = p.el.querySelector<HTMLInputElement>('input[name=kioskLocked]')!;
+      expect(box.checked).toBe(true);
+      expect(box.disabled).toBe(true);
+      expect(p.el.querySelector('.lock')!.textContent).toContain('imposé par la plateforme');
+      box.click();
+      await p.flush();
+      http.expectNone('/api/agencies/a1');
+    });
+  });
+
+  describe('Agences (créées par l’administrateur du client)', () => {
+    const KIPE = { ...AGENCY, id: 'a2', code: 'KIP', name: 'Agence de Kipé' };
+
+    it('client encore sans agence : la page propose de créer la première, sans message d’erreur', async () => {
+      const p = await renderPage(AdminPage);
+      http = p.http;
+      http.expectOne('/api/agencies').flush([]);
+      await p.flush();
+      expect(p.el.querySelector('[role=alert]')).toBeNull();
+      expect(p.el.textContent).toContain('Créez votre première agence');
+      expect(p.el.querySelector('#ag-code')).not.toBeNull();
+    });
+
+    it('crée une agence : code, nom, guichets ; elle devient l’agence affichée', async () => {
+      const p = await renderPage(AdminPage, { inputs: { section: 'agencies' } });
+      http = p.http;
+      http.expectOne('/api/agencies').flush([AGENCY]);
+      await p.flush();
+      const list = p.el.querySelector('[data-testid="agencies"]')!.textContent!;
+      expect(list).toContain('Agence de Kaloum');
+      expect(list).toContain('KAL');
+
+      const submit = () => p.button('Créer l’agence')!;
+      expect(submit().disabled).toBe(true);
+      await p.type('#ag-code', ' KIP ');
+      await p.type('#ag-name', 'Agence de Kipé');
+      await p.type('#ag-counters', '51');
+      expect(submit().disabled).toBe(true);
+      await p.type('#ag-counters', '3');
+      expect(submit().disabled).toBe(false);
+      await p.click('Créer l’agence');
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/organizations/o1/agencies');
+      expect(req.request.body).toEqual({ agencyCode: 'KIP', agencyName: 'Agence de Kipé', counterCount: 3 });
+      req.flush({ agency: { id: 'a2', organizationId: 'o1', code: 'KIP', name: 'Agence de Kipé' } });
+      await p.flush();
+      http.expectOne('/api/agencies').flush([AGENCY, KIPE]);
+      await p.flush();
+      expect(p.el.querySelector('[role=status]')!.textContent).toContain('Agence « Agence de Kipé » créée');
+      expect(p.el.querySelector<HTMLSelectElement>('select#agency')!.value).toBe('a2');
+      expect(p.el.querySelector<HTMLInputElement>('#ag-code')!.value).toBe('');
+    });
+
+    it('code déjà pris : le message du serveur', async () => {
+      const p = await renderPage(AdminPage, { inputs: { section: 'agencies' } });
+      http = p.http;
+      http.expectOne('/api/agencies').flush([AGENCY]);
+      await p.flush();
+      await p.type('#ag-code', 'KAL');
+      await p.type('#ag-name', 'Doublon');
+      await p.click('Créer l’agence');
+      http
+        .expectOne('/api/organizations/o1/agencies')
+        .flush({ message: 'Code d’agence déjà utilisé chez ce client' }, { status: 409, statusText: 'Conflict' });
+      await p.flush();
+      expect(p.el.querySelector('[role=alert]')!.textContent).toContain('déjà utilisé');
+    });
+
+    it('un administrateur d’agence ne crée pas d’agence : retour aux utilisateurs', async () => {
+      const p = await renderPage(AdminPage, { agencyId: 'a1', inputs: { section: 'agencies' } });
+      http = p.http;
+      http.expectOne('/api/agencies').flush([AGENCY]);
+      await p.flush();
+      http.expectOne('/api/users').flush([]);
+      await p.flush();
+      expect(p.el.querySelector('#ag-code')).toBeNull();
     });
   });
 

@@ -3,28 +3,33 @@ import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import type { Agency } from '../../core/models';
 import { Icon } from '../../ui/icon';
+import { AdminAgencies } from './admin-agencies';
 import { AdminCounters } from './admin-counters';
 import { AdminDevices } from './admin-devices';
 import { AdminReasons } from './admin-reasons';
 import { AdminServices } from './admin-services';
 import { AdminUsers } from './admin-users';
 
-type Tab = 'users' | 'services' | 'counters' | 'reasons' | 'devices';
-const TABS: { id: Tab }[] = [{ id: 'users' }, { id: 'services' }, { id: 'counters' }, { id: 'reasons' }, { id: 'devices' }];
+type Tab = 'agencies' | 'users' | 'services' | 'counters' | 'reasons' | 'devices';
+/** Rubriques propres à une agence (la rubrique « Agences » est celle de l'administrateur du client). */
+const AGENCY_TABS: Tab[] = ['users', 'services', 'counters', 'reasons', 'devices'];
 
-/** Administration du client (slides 6 et 11) : personnel, services, guichets, motifs, équipements. */
+/**
+ * Administration du client (slides 6 et 11) : ses agences (administrateur du client), puis pour
+ * chaque agence le personnel, les services, les guichets, les motifs et les équipements.
+ */
 @Component({
   selector: 'app-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, AdminUsers, AdminServices, AdminCounters, AdminReasons, AdminDevices],
+  imports: [Icon, AdminAgencies, AdminUsers, AdminServices, AdminCounters, AdminReasons, AdminDevices],
   template: `
     <header class="context">
       <div class="where">
         <h1>Administration</h1>
         @if (agencies().length > 1) {
           <label class="visually-hidden" for="agency">Agence</label>
-          <select id="agency" name="agency" [value]="agencyId()" (change)="agencyId.set(val($event))">
-            @for (a of agencies(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
+          <select id="agency" name="agency" (change)="agencyId.set(val($event))">
+            @for (a of agencies(); track a.id) { <option [value]="a.id" [selected]="a.id === agencyId()">{{ a.name }}</option> }
           </select>
         } @else if (agency(); as a) {
           <span class="agency"><app-icon name="building" [size]="18" /> {{ a.name }}</span>
@@ -36,7 +41,11 @@ const TABS: { id: Tab }[] = [{ id: 'users' }, { id: 'services' }, { id: 'counter
       <p class="notice is-alert banner" role="alert"><app-icon name="alert" [size]="18" /> {{ e }}</p>
     }
 
-    @if (agency(); as a) {
+    @if (current() === 'agencies') {
+      <div class="content">
+        <app-admin-agencies [organizationId]="user()!.organizationId!" [agencies]="agencies()" (created)="agencyCreated($event)" />
+      </div>
+    } @else if (agency(); as a) {
       <div class="content">
         @switch (current()) {
           @case ('users') { <app-admin-users [agency]="a" /> }
@@ -72,9 +81,13 @@ export class AdminPage implements OnInit {
   protected readonly agency = computed(() => this.agencies().find((a) => a.id === this.agencyId()) ?? null);
   /** Section affichée : `?section=` de l'adresse (menu de gauche), utilisateurs par défaut. */
   readonly section = input<string | undefined>();
+  /** Administrateur du client (toutes agences) : il crée les agences. */
+  protected readonly clientLevel = computed(() => !!this.user()?.organizationId && !this.user()?.agencyId);
+  private readonly loaded = signal(false);
   protected readonly current = computed<Tab>(() => {
     const s = this.section();
-    return TABS.some((t) => t.id === s) ? (s as Tab) : 'users';
+    if (this.clientLevel() && (s === 'agencies' || (this.loaded() && !this.agencies().length))) return 'agencies';
+    return AGENCY_TABS.includes(s as Tab) ? (s as Tab) : 'users';
   });
   protected readonly error = signal<string | null>(null);
 
@@ -83,7 +96,8 @@ export class AdminPage implements OnInit {
       const list = await this.api.agencies();
       this.agencies.set(list);
       this.agencyId.set(list.find((a) => a.id === this.user()?.agencyId)?.id ?? list[0]?.id ?? null);
-      if (!list.length) this.error.set('Aucune agence pour ce compte.');
+      this.loaded.set(true);
+      if (!list.length && !this.clientLevel()) this.error.set('Aucune agence pour ce compte.');
     } catch (e) {
       this.error.set(apiMessage(e));
     }
@@ -91,6 +105,16 @@ export class AdminPage implements OnInit {
 
   protected val(e: Event): string {
     return (e.target as HTMLInputElement).value;
+  }
+
+  /** Nouvelle agence : liste rechargée, et c'est elle qu'on administre ensuite. */
+  protected async agencyCreated(id: string): Promise<void> {
+    try {
+      this.agencies.set(await this.api.agencies());
+      this.agencyId.set(id);
+    } catch (e) {
+      this.error.set(apiMessage(e));
+    }
   }
 
   protected replaceAgency(a: Agency): void {

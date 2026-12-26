@@ -10,6 +10,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { SkipThrottle } from '@nestjs/throttler';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
@@ -17,6 +18,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { Public } from '../auth/decorators.js';
 import {
@@ -24,6 +26,7 @@ import {
   KioskAccessGuard,
 } from '../devices/kiosk-access.guard.js';
 import { QueueService } from './queue.service.js';
+import { TicketThrottlerGuard } from './ticket-throttler.guard.js';
 import {
   CounterDisplayDto,
   DisplayDto,
@@ -58,10 +61,14 @@ export class KioskController {
   }
 
   @Post('tickets')
+  @UseGuards(TicketThrottlerGuard)
+  @SkipThrottle({ auth: true })
   @ApiOperation({
     summary: 'Prendre un ticket (borne, accueil)',
-    description: 'Renvoie le contenu du ticket imprimé.',
+    description:
+      'Renvoie le contenu du ticket imprimé. Limité à TICKET_RATE_LIMIT tickets par minute et par borne (ou par adresse sans jeton) : au-delà, 429.',
   })
+  @ApiTooManyRequestsResponse({ description: 'Trop de tickets demandés depuis cet appareil' })
   @ApiCreatedResponse({ type: TicketReceiptDto })
   @ApiBadRequestResponse({
     description: 'Service inconnu ou données invalides',

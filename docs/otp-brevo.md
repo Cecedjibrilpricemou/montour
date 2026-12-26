@@ -31,6 +31,13 @@ l'installation, quand Internet fonctionne.
 Changer le mot de passe d'un agent ou désactiver son compte ferme ses sessions **et** retire la
 confiance de tous ses postes.
 
+## Autres e-mails envoyés par Brevo
+
+Le même transport envoie les **accès** : à la création d'un compte (client ou personnel) et à
+chaque « Nouveau mot de passe », la personne reçoit le lien de connexion, son identifiant et un
+mot de passe généré par le serveur. Si l'envoi échoue, l'API répond `502` et ne crée rien (voir
+[api.md](api.md#comptes-du-personnel--accès-envoyé-par-e-mail)). Lien : `PUBLIC_URL` dans `.env`.
+
 ## Configurer Brevo (à faire une fois)
 
 1. Dans Brevo : **Expéditeurs, domaines et IP dédiées** → ajouter et vérifier l'adresse

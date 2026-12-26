@@ -24,11 +24,17 @@ type Registrable = (typeof REGISTRABLE)[number];
 
     <div class="panel lock">
       <label class="choice">
-        <input type="checkbox" name="kioskLocked" [checked]="locked()" [disabled]="busy()" (change)="setLocked(!locked())" />
+        <input type="checkbox" name="kioskLocked" [checked]="locked()" [disabled]="busy() || forced()" (change)="setLocked(!locked())" />
         <strong>Borne et écrans verrouillés</strong>
       </label>
-      <p class="hint">Verrouillés, la borne et les écrans de cette agence ne fonctionnent qu’avec le jeton d’un
-        équipement enregistré ci-dessous. À activer une fois tous les équipements appairés.</p>
+      @if (forced()) {
+        <p class="hint">Verrouillage imposé par la plateforme, hébergée sur Internet : la borne et les écrans ne
+          fonctionnent qu’avec le jeton d’un équipement enregistré ci-dessous. Enregistrez chaque équipement,
+          puis ouvrez sur lui l’adresse avec jeton.</p>
+      } @else {
+        <p class="hint">Verrouillés, la borne et les écrans de cette agence ne fonctionnent qu’avec le jeton d’un
+          équipement enregistré ci-dessous. À activer une fois tous les équipements appairés.</p>
+      }
     </div>
 
     <div class="panel" data-testid="addresses">
@@ -124,6 +130,7 @@ export class AdminDevices {
   protected readonly devices = signal<Device[]>([]);
   protected readonly counters = signal<Counter[]>([]);
   protected readonly locked = linkedSignal(() => this.agency().kioskLocked);
+  protected readonly forced = computed(() => !!this.agency().kioskLockForced);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
 

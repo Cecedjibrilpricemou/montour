@@ -21,8 +21,10 @@ export default defineConfig({
       MAIL_TRANSPORT: 'none',
       BREVO_API_KEY: '',
       MAIL_FROM: '',
-      // Les suites se connectent des centaines de fois : la limite par adresse est testée à part.
+      // Les suites se connectent et prennent des tickets des centaines de fois depuis la même
+      // adresse : ces limites sont testées à part (otp, hebergement).
       AUTH_RATE_LIMIT: '100000',
+      TICKET_RATE_LIMIT: '100000',
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://djibril:djibril_dev@localhost:3005/qms_test',
     },
   },

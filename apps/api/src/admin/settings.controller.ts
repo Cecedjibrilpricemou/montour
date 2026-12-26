@@ -18,6 +18,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { and, asc, eq, inArray } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import { kioskLockForced } from '../devices/kiosk-lock.js';
 import { AccessService } from '../auth/access.service.js';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import type { AuthUser } from '../auth/auth.types.js';
@@ -65,7 +67,10 @@ class AgencyListItemDto {
   @ApiProperty({ enum: ['BANK', 'HOSPITAL', 'CLINIC'] }) sector: string;
   @ApiProperty() code: string;
   @ApiProperty() name: string;
-  @ApiProperty() kioskLocked: boolean;
+  @ApiProperty({ description: 'Verrouillage effectif : celui de l’agence, ou imposé par le serveur' })
+  kioskLocked: boolean;
+  @ApiProperty({ description: 'Imposé par le serveur (plateforme sur Internet) : ne peut pas être levé' })
+  kioskLockForced: boolean;
   @ApiProperty({ enum: ['NONE', 'NAME', 'NAME_PHOTO'] }) counterAgentDisplay: string;
 }
 
@@ -82,7 +87,14 @@ export class SettingsController {
     @InjectDb() private readonly db: Db,
     private readonly access: AccessService,
     private readonly audit: AuditService,
+    private readonly config: ConfigService,
   ) {}
+
+  /** Verrouillage effectif d'une agence, tel que le voient l'administration et les bornes. */
+  private withLock<T extends { kioskLocked: boolean }>(row: T): T & { kioskLockForced: boolean } {
+    const forced = kioskLockForced(this.config);
+    return { ...row, kioskLocked: row.kioskLocked || forced, kioskLockForced: forced };
+  }
 
   // ── Lecture pour le personnel de l'agence ──
 
@@ -103,7 +115,7 @@ export class SettingsController {
           ? eq(agencies.organizationId, u.organizationId)
           : null;
     if (scope === null) return [];
-    return this.db
+    const rows = await this.db
       .select({
         id: agencies.id,
         organizationId: agencies.organizationId,
@@ -118,6 +130,7 @@ export class SettingsController {
       .innerJoin(organizations, eq(organizations.id, agencies.organizationId))
       .where(scope)
       .orderBy(asc(organizations.name), asc(agencies.name));
+    return rows.map((r) => this.withLock(r));
   }
 
   @Get('agencies/:agencyId/reject-reasons')
@@ -198,13 +211,21 @@ export class SettingsController {
 
   @Patch('agencies/:agencyId')
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Modifier une agence (nom, borne verrouillée, agent sur l’écran de guichet)' })
+  @ApiOperation({
+    summary: 'Modifier une agence (nom, borne verrouillée, agent sur l’écran de guichet)',
+    description: 'Avec KIOSK_LOCK_FORCED=true (plateforme sur Internet), lever le verrouillage est refusé (400).',
+  })
   async updateAgency(
     @Param('agencyId', ParseUUIDPipe) id: string,
     @Body() dto: UpdateAgencyDto,
     @CurrentUser() u: AuthUser,
   ) {
     const agency = await this.access.manageAgency(u, id);
+    if (dto.kioskLocked === false && kioskLockForced(this.config)) {
+      throw new BadRequestException(
+        'Plateforme hébergée sur Internet : les bornes et écrans restent réservés aux équipements appairés',
+      );
+    }
     const [row] = await this.db
       .update(agencies)
       .set(dto)
@@ -217,7 +238,7 @@ export class SettingsController {
       entityId: id,
       data: { ...dto },
     });
-    return row;
+    return this.withLock(row!);
   }
 
   @Patch('services/:serviceId')

@@ -13,8 +13,8 @@ interface NavItem {
   label: string;
   icon: string;
   roles: Role[];
-  /** Sous-rubriques (paramètre `section` de l'adresse). */
-  sections?: { id: string; label: string; icon: string }[];
+  /** Sous-rubriques (paramètre `section` de l'adresse) ; `clientOnly` : administrateur du client seulement. */
+  sections?: { id: string; label: string; icon: string; clientOnly?: boolean }[];
 }
 
 /** Les espaces du personnel, dans l'ordre du travail : servir, piloter, paramétrer, déployer. */
@@ -27,6 +27,7 @@ export const NAV: NavItem[] = [
     icon: 'settings',
     roles: ['ADMIN', 'SUPER_ADMIN'],
     sections: [
+      { id: 'agencies', label: 'Agences', icon: 'building', clientOnly: true },
       { id: 'users', label: 'Utilisateurs', icon: 'users' },
       { id: 'services', label: 'Services', icon: 'list' },
       { id: 'counters', label: 'Guichets', icon: 'door' },
@@ -67,7 +68,7 @@ export const NAV: NavItem[] = [
           </a>
           @if (item.sections && isActive(item.path)) {
             <div class="sub">
-              @for (s of item.sections; track s.id) {
+              @for (s of sectionsOf(item); track s.id) {
                 <a class="sub-item" [routerLink]="item.path" [queryParams]="{ section: s.id }" [class.active]="section() === s.id" [attr.aria-current]="section() === s.id ? 'page' : null" (click)="drawer.set(false)">
                   <app-icon [name]="s.icon" [size]="16" />
                   <span>{{ s.label }}</span>
@@ -311,6 +312,16 @@ export class Shell {
     const roles = this.auth.user()?.roles ?? [];
     return NAV.filter((n) => n.roles.some((r) => roles.includes(r)));
   });
+
+  /** Administrateur du client (rattaché à aucune agence) : il crée ses agences. */
+  private readonly clientLevel = computed(() => {
+    const u = this.auth.user();
+    return !!u?.organizationId && !u.agencyId;
+  });
+
+  protected sectionsOf(item: NavItem) {
+    return (item.sections ?? []).filter((s) => !s.clientOnly || this.clientLevel());
+  }
 
   protected isActive(path: string): boolean {
     return this.path() === path || this.path().startsWith(path + '/');

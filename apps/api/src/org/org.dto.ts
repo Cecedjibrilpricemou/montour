@@ -51,15 +51,11 @@ export class AdminAccountDto {
   @MinLength(2)
   @MaxLength(120)
   fullName: string;
-
-  @ApiProperty({ minLength: 8, description: 'À communiquer au client ; il pourra le changer' })
-  @IsString()
-  @MinLength(8)
-  @MaxLength(128)
-  password: string;
+  // Pas de mot de passe : le serveur le génère et l'envoie par e-mail à l'administrateur du client.
 }
 
-export class ProvisionDto extends AgencyInputDto {
+/** Nouveau client : le compte (banque, hôpital…) et son administrateur ; il crée ensuite ses agences. */
+export class ProvisionDto {
   @ApiProperty({ example: 'Banque Exemple de Guinée' })
   @IsString()
   @MinLength(2)
@@ -105,10 +101,9 @@ class CreatedAgencyDto {
 
 export class ProvisionedDto {
   @ApiProperty({ type: Object, description: 'Client créé' }) organization: Record<string, unknown>;
-  @ApiProperty({ type: CreatedAgencyDto }) agency: CreatedAgencyDto;
-  @ApiProperty({ type: [Object] }) services: unknown[];
-  @ApiProperty({ type: [Object] }) counters: unknown[];
-  @ApiProperty({ type: UserDto, nullable: true }) admin: UserDto | null;
+  @ApiProperty({ type: UserDto }) admin: UserDto;
+  @ApiProperty({ description: 'Adresse à laquelle le lien de connexion et le mot de passe ont été envoyés' })
+  accessSentTo: string;
 }
 
 export class AgencyCreatedDto {

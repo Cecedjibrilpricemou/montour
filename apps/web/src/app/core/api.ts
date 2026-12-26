@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type { Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, Profile, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, Profile, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -66,20 +66,23 @@ export class Api {
   // Clients (super-administrateur)
   health = () => this.get<Health>('/api/health');
   clients = () => this.get<Client[]>('/api/organizations');
-  provisionClient = (body: ProvisionRequest) => this.post<ProvisionResult>('/api/organizations/provision', body);
+  provisionClient = (body: ProvisionRequest) => this.post<ProvisionResult>('/api/organizations', body);
+  /** Par l'administrateur du client : une nouvelle agence (services du modèle, guichets). */
   addAgency = (organizationId: string, body: { agencyCode: string; agencyName: string; counterCount: number }) =>
-    this.post<{ agency: ProvisionResult['agency'] }>(`/api/organizations/${organizationId}/agencies`, body);
+    this.post<CreatedAgency>(`/api/organizations/${organizationId}/agencies`, body);
   syncAgencies = () => this.get<SyncedAgency[]>('/api/sync/agencies');
   issueSyncToken = (organizationId: string, agencyId: string) =>
     this.post<{ token: string }>('/api/sync/credentials', { organizationId, agencyId });
 
   // Administration
   users = () => this.get<User[]>('/api/users');
-  createUser = (body: { email: string; fullName: string; password: string; roles: string[]; agencyId?: string }) =>
-    this.post<User>('/api/users', body);
+  /** Le mot de passe est généré par le serveur et envoyé au titulaire avec le lien de connexion. */
+  createUser = (body: { email: string; fullName: string; roles: string[]; agencyId?: string }) =>
+    this.post<User & { accessSentTo: string }>('/api/users', body);
   updateUser = (id: string, body: Partial<Pick<User, 'fullName' | 'roles' | 'agencyId' | 'active'>>) =>
     this.patch<User>(`/api/users/${id}`, body);
-  resetPassword = (id: string, password: string) => this.post(`/api/users/${id}/reset-password`, { password });
+  /** Nouveau mot de passe généré et envoyé par e-mail au titulaire. */
+  resetPassword = (id: string) => this.post<{ ok: true; accessSentTo: string }>(`/api/users/${id}/reset-password`, {});
   updateService = (id: string, body: Partial<Omit<ServiceAdmin, 'id' | 'agencyId' | 'prefix'>>) =>
     this.patch<ServiceAdmin>(`/api/services/${id}`, body);
   setCounterServices = (id: string, serviceIds: string[]) => this.put<Counter>(`/api/counters/${id}/services`, { serviceIds });

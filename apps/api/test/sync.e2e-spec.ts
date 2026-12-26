@@ -348,9 +348,9 @@ describe('Synchronisation agence → cloud', () => {
       expect(res.body.message).toMatch(/serveur central/i);
       // Les clients se créent sur le serveur de l'agence ; le cloud les reçoit par la synchronisation.
       await cloudHttp
-        .post('/api/organizations/provision')
+        .post('/api/organizations')
         .set('Cookie', superAdmin)
-        .send({ organizationName: 'X', sector: 'BANK', agencyCode: 'X', agencyName: 'X', counterCount: 1 })
+        .send({ organizationName: 'X', sector: 'BANK', admin: { email: 'x@x.test', fullName: 'X X' } })
         .expect(409);
     });
 

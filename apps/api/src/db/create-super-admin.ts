@@ -4,7 +4,7 @@
  * Usage : node dist/db/create-super-admin.js <e-mail> "<Nom complet>"
  * Le mot de passe, tiré au hasard, est affiché une seule fois.
  */
-import { randomInt } from 'node:crypto';
+import { generatePassword } from '../auth/password.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module.js';
 import { UsersService } from '../auth/users.service.js';
@@ -15,9 +15,7 @@ if (!email || !fullName || !/^\S+@\S+\.\S+$/.test(email)) {
   process.exit(1);
 }
 
-// Sans caractères ambigus (0/O, 1/l/I) : il est recopié à la main.
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-const password = Array.from({ length: 16 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+const password = generatePassword();
 
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
 try {

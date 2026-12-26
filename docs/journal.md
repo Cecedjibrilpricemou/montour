@@ -410,8 +410,42 @@ maninka et poular fournis par des locuteurs natifs, puis pilote de 2 semaines.
 - Corrigé au passage : les libellés invisibles (lecteurs d'écran) des tableaux élargissaient la page
   sur téléphone.
 
+### Hébergement sur Internet (26/12/2026)
+Hypothèse retenue pour commencer : Internet et courant disponibles, plateforme en ligne.
+- **Bornes et écrans appairés d'office** (`KIOSK_LOCK_FORCED=true`) : sans jeton d'équipement,
+  aucune borne, aucun ticket, aucun écran, pour toutes les agences ; en administration, la case
+  « verrouillée » est cochée, grisée et expliquée.
+- **Prise de ticket limitée** (`TICKET_RATE_LIMIT`, 30 par minute) par borne, sinon par adresse ;
+  la limite de connexion du personnel est séparée.
+- **Adresse réelle** derrière le proxy (`TRUST_PROXY=1`) ; sans proxy déclaré, l'en-tête est
+  ignoré (pas d'usurpation d'adresse).
+- **Déploiement VPS** (`deploy/web`) : Caddy (HTTPS Let's Encrypt, HSTS) seule porte d'entrée,
+  base et API internes, sauvegardes quotidiennes, scripts d'installation, de mise à jour et de
+  restauration. Guide : [hebergement-web.md](hebergement-web.md).
+- **Tests** : API 11 nouveaux (`test/hebergement.e2e-spec.ts`), web 1 (case imposée).
+- **Essai réel** sur ce poste (domaine `localhost`) : redirection HTTPS, HSTS, ports 80/443
+  seuls, borne refusée sans jeton, faux `X-Forwarded-For` ignoré, cookie `Secure`, sauvegarde ;
+  essai démonté ensuite.
+
+### Création des clients et accès par e-mail (26/12/2026)
+Demande : l'éditeur crée le compte de la banque (ou de la clinique) et son administrateur ; c'est
+la banque qui crée ses agences et son personnel ; aucun mot de passe écrit ni affiché.
+- `POST /api/organizations` remplace `/provision` : client et administrateur seulement, en une
+  transaction qui inclut l'envoi de l'e-mail (échec d'envoi → `502`, rien n'est créé).
+- Création d'agence ouverte à l'administrateur du client (sans agence) ; `403` pour un autre client
+  ou un administrateur d'agence.
+- Création de compte et « Nouveau mot de passe » : mot de passe généré, envoyé avec le lien
+  (`PUBLIC_URL`), absent des réponses, de l'objet de l'e-mail et du journal d'audit.
+- Web : section « Agences » (première visite d'un nouveau client), formulaires sans mot de passe,
+  confirmation avant d'envoyer un nouveau mot de passe.
+- Tests : les e-mails sont captés en mémoire (`RecordingMailer`), aucun envoi réel. API 15
+  nouveaux (`acces-par-email.e2e-spec.ts`) et suites adaptées ; web 4 + 6.
+- Résultats : API 199/199, web 138/138, build de production OK.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
+- Louer le VPS et le nom de domaine, puis suivre [hebergement-web.md](hebergement-web.md).
+- Faire parler la borne (français d'abord, puis voix natives en soussou, maninka et poular).
 - Fusionner `lot2/frontend` après relecture ; essais sur le matériel dès sa réception.

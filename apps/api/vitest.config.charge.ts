@@ -22,6 +22,7 @@ export default defineConfig({
       BREVO_API_KEY: '',
       MAIL_FROM: '',
       AUTH_RATE_LIMIT: '100000',
+      TICKET_RATE_LIMIT: '100000',
       DATABASE_URL: process.env.CHARGE_DATABASE_URL ?? 'postgres://djibril:djibril_dev@localhost:3005/qms_charge',
     },
   },

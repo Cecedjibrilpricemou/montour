@@ -123,7 +123,7 @@ describe('Charge : une journée d’agence (3000 tickets, 50 guichets)', () => {
     const port = 3900 + Math.floor(Math.random() * 90);
     base = `http://127.0.0.1:${port}`;
     server = spawn(process.execPath, [join(import.meta.dirname, '../../dist/main.js')], {
-      env: { ...process.env, PORT: String(port), NODE_ENV: 'production', AUTH_RATE_LIMIT: '100000', WEB_DIST: 'aucun' },
+      env: { ...process.env, PORT: String(port), NODE_ENV: 'production', AUTH_RATE_LIMIT: '100000', TICKET_RATE_LIMIT: '100000', WEB_DIST: 'aucun' },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
     for (let i = 0; ; i++) {

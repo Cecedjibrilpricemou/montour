@@ -35,6 +35,7 @@ import type { AuthUser } from './auth.types.js';
 @ApiTags('Authentification')
 @Controller('auth')
 @UseGuards(ThrottlerGuard)
+@SkipThrottle({ tickets: true })
 @ApiTooManyRequestsResponse({ description: 'Trop de tentatives depuis cette adresse (AUTH_RATE_LIMIT par minute)' })
 export class AuthController {
   constructor(

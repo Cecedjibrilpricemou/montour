@@ -11,27 +11,16 @@ type Sector = Agency['sector'];
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Sans caractères faciles à confondre (0/O, 1/l/I) : le mot de passe se dicte ou se recopie. */
-const PASSWORD_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789#%+=';
-
-const counterCount = (v: string): number | null => {
-  const n = Number(v);
-  return Number.isInteger(n) && n >= 1 && n <= 50 ? n : null;
-};
-
 interface Created {
   name: string;
-  organizationId: string;
-  agencyId: string;
-  agencyName: string;
   email: string;
-  password: string;
 }
 
 /**
- * Clients du super-administrateur (slide 2 : un nouveau client paramétré en moins d'un jour).
- * Sur le serveur d'une agence : créer un client complet, ajouter ses agences. Sur le serveur
- * central : les clients arrivent des agences ; on y relie une agence en lui délivrant son jeton.
+ * Clients de l'éditeur (super-administrateur). On crée le compte du client (banque, clinique…) et
+ * son administrateur, qui reçoit par e-mail son lien de connexion et son mot de passe ; c'est lui
+ * qui crée ensuite ses agences et son personnel. Sur le serveur central : on y relie une agence
+ * en lui délivrant son jeton.
  */
 @Component({
   selector: 'app-clients',
@@ -59,12 +48,8 @@ export class ClientsPage implements OnInit {
   // Nouveau client
   protected readonly orgName = signal('');
   protected readonly sector = signal<Sector | ''>('');
-  protected readonly code = signal('');
-  protected readonly agencyName = signal('');
-  protected readonly counters = signal('5');
   protected readonly adminName = signal('');
   protected readonly adminEmail = signal('');
-  protected readonly adminPassword = signal('');
   protected readonly created = signal<Created | null>(null);
   protected readonly template = computed(() => {
     const s = this.sector();
@@ -74,21 +59,8 @@ export class ClientsPage implements OnInit {
     () =>
       this.orgName().trim().length >= 2 &&
       !!this.sector() &&
-      this.code().trim().length >= 1 &&
-      this.agencyName().trim().length >= 2 &&
-      counterCount(this.counters()) !== null &&
       this.adminName().trim().length >= 2 &&
-      EMAIL.test(this.adminEmail().trim()) &&
-      this.adminPassword().length >= 8,
-  );
-
-  // Nouvelle agence d'un client existant
-  protected readonly addingFor = signal<string | null>(null);
-  protected readonly aCode = signal('');
-  protected readonly aName = signal('');
-  protected readonly aCounters = signal('5');
-  protected readonly canAdd = computed(
-    () => this.aCode().trim().length >= 1 && this.aName().trim().length >= 2 && counterCount(this.aCounters()) !== null,
+      EMAIL.test(this.adminEmail().trim()),
   );
 
   // Serveur central : relier une agence
@@ -133,57 +105,19 @@ export class ClientsPage implements OnInit {
     return (e.target as HTMLInputElement).value;
   }
 
-  protected suggestPassword(): void {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    this.adminPassword.set([...bytes].map((b) => PASSWORD_CHARS[b % PASSWORD_CHARS.length]).join(''));
-  }
-
   protected create(): Promise<void> {
     return this.run(async () => {
       const sector = this.sector();
       if (!this.canCreate() || !sector) return;
-      const password = this.adminPassword();
       const r = await this.api.provisionClient({
         organizationName: this.orgName().trim(),
         sector,
-        agencyCode: this.code().trim(),
-        agencyName: this.agencyName().trim(),
-        counterCount: counterCount(this.counters())!,
-        admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim(), password },
+        admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim() },
       });
-      this.created.set({
-        name: r.organization.name,
-        organizationId: r.organization.id,
-        agencyId: r.agency.id,
-        agencyName: r.agency.name,
-        email: r.admin?.email ?? this.adminEmail().trim(),
-        password,
-      });
-      for (const s of [this.orgName, this.code, this.agencyName, this.adminName, this.adminEmail, this.adminPassword]) s.set('');
+      this.created.set({ name: r.organization.name, email: r.accessSentTo });
+      for (const s of [this.orgName, this.adminName, this.adminEmail]) s.set('');
       this.sector.set('');
-      this.counters.set('5');
       await this.reload();
-    });
-  }
-
-  protected startAdd(c: Client): void {
-    this.addingFor.set(c.id);
-    this.aCode.set('');
-    this.aName.set('');
-    this.aCounters.set('5');
-  }
-
-  protected addAgency(c: Client): Promise<void> {
-    return this.run(async () => {
-      if (!this.canAdd()) return;
-      const r = await this.api.addAgency(c.id, {
-        agencyCode: this.aCode().trim(),
-        agencyName: this.aName().trim(),
-        counterCount: counterCount(this.aCounters())!,
-      });
-      this.addingFor.set(null);
-      await this.reload();
-      this.notice.set(`Agence « ${r.agency.name} » créée chez ${c.name}.`);
     });
   }
 

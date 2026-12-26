@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
-import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
+import { createTestApp, getDb, resetDb, sessionCookie, mailbox, mailedPassword } from './helpers.js';
 import { provisionAgency, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 import { sessions } from '../src/db/schema.js';
@@ -89,9 +89,9 @@ describe('Sessions du personnel (cookie + base de données)', () => {
   it('nouveau mot de passe donné par l’administrateur : les sessions de l’agent tombent', async () => {
     const agent = sessionCookie(await login());
     const admin = sessionCookie(await login('admin@s.test'));
-    await http.post(`/api/users/${agentId}/reset-password`).set('Cookie', admin).send({ password: 'Nouveau#2026' }).expect(201);
+    await http.post(`/api/users/${agentId}/reset-password`).set('Cookie', admin).expect(201);
     await http.get('/api/auth/me').set('Cookie', agent).expect(401);
-    await login('agent@s.test', 'Nouveau#2026');
+    await login('agent@s.test', mailedPassword(mailbox(app).sent.at(-1)!));
   });
 
   it('un changement de rôle s’applique tout de suite, sans reconnexion', async () => {

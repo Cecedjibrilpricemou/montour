@@ -5,8 +5,14 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Req,
+  ForbiddenException,
 } from '@nestjs/common';
+import type { Request } from 'express';
+import { AccountAccessService } from '../auth/account-access.service.js';
+import { generatePassword } from '../auth/password.js';
 import {
+  ApiBadGatewayResponse,
   ApiCookieAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -27,7 +33,10 @@ import {
   ProvisionedDto,
 } from './org.dto.js';
 
-/** Clients (banques, hôpitaux, cliniques) : réservé au super-administrateur, sur le serveur de l'agence. */
+/**
+ * Clients (banques, hôpitaux, cliniques). L'éditeur (super-administrateur) crée le compte du client
+ * et son administrateur ; l'administrateur du client crée ensuite ses agences.
+ */
 @ApiTags('Clients')
 @ApiCookieAuth()
 @Roles('SUPER_ADMIN')
@@ -36,6 +45,7 @@ export class OrgController {
   constructor(
     private readonly org: OrgService,
     private readonly audit: AuditService,
+    private readonly accounts: AccountAccessService,
   ) {}
 
   @Get()
@@ -45,35 +55,42 @@ export class OrgController {
     return this.org.listClients();
   }
 
-  @Post('provision')
+  @Post()
   @ApiOperation({
-    summary: 'Créer un client complet à partir d’un modèle de secteur',
+    summary: 'Créer un client et son administrateur',
     description:
-      'Organisation, première agence, services du modèle, guichets, motifs de rejet et premier ' +
-      'administrateur, en une opération : tout ou rien.',
+      'Organisation (règles du modèle de son secteur), motifs de rejet par défaut et administrateur, ' +
+      'en une opération. Le mot de passe de l’administrateur est généré et lui est envoyé par e-mail ' +
+      'avec le lien de connexion ; si l’e-mail ne part pas, rien n’est créé (502). ' +
+      'L’administrateur crée ensuite les agences du client.',
   })
   @ApiCreatedResponse({ type: ProvisionedDto })
   @ApiConflictResponse({ description: 'Un compte existe déjà avec cet e-mail' })
-  async provision(@Body() dto: ProvisionDto, @CurrentUser() u: AuthUser) {
-    const r = await this.org.provisionFromTemplate(dto);
+  @ApiBadGatewayResponse({ description: 'E-mail impossible à envoyer : rien n’a été créé' })
+  async provision(@Body() dto: ProvisionDto, @CurrentUser() u: AuthUser, @Req() req: Request) {
+    const password = generatePassword();
+    const loginUrl = this.accounts.loginUrl(req);
+    const r = await this.org.createClient(
+      { organizationName: dto.organizationName, sector: dto.sector, admin: { ...dto.admin, password } },
+      (admin) =>
+        this.accounts.send(admin, 'welcome', password, loginUrl, dto.organizationName.trim(), 'rien n’a été créé'),
+    );
     await this.audit.log(u, {
       organizationId: r.organization.id,
-      action: 'organization.provision',
+      action: 'organization.create',
       entity: 'organization',
       entityId: r.organization.id,
-      data: {
-        name: r.organization.name,
-        sector: r.organization.sector,
-        agencyId: r.agency.id,
-        counters: r.counters.length,
-        adminId: r.admin?.id ?? null,
-      },
+      data: { name: r.organization.name, sector: r.organization.sector, adminId: r.admin.id },
     });
-    return r;
+    return { ...r, accessSentTo: r.admin.email };
   }
 
   @Post(':organizationId/agencies')
-  @ApiOperation({ summary: 'Ajouter une agence à un client (services du modèle de son secteur)' })
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary: 'Créer une agence (services du modèle du secteur, guichets)',
+    description: 'Par l’administrateur du client (toutes agences) ou l’éditeur. Un administrateur d’agence ne crée pas d’agence (403).',
+  })
   @ApiCreatedResponse({ type: AgencyCreatedDto })
   @ApiNotFoundResponse({ description: 'Client introuvable' })
   @ApiConflictResponse({ description: 'Code d’agence déjà utilisé chez ce client' })
@@ -82,6 +99,9 @@ export class OrgController {
     @Body() dto: AgencyInputDto,
     @CurrentUser() u: AuthUser,
   ) {
+    if (!u.roles.includes('SUPER_ADMIN') && (u.organizationId !== organizationId || u.agencyId)) {
+      throw new ForbiddenException('Seul l’administrateur du client crée ses agences');
+    }
     const r = await this.org.addAgency(organizationId, dto);
     await this.audit.log(u, {
       organizationId,

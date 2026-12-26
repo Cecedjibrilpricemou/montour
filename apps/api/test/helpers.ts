@@ -6,6 +6,30 @@ import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap.js';
 import { validateEnv } from '../src/config/env.js';
 import { DB, type Db } from '../src/db/db.module.js';
+import { Mailer, type MailMessage } from '../src/mail/mailer.js';
+
+/**
+ * Boîte d'envoi des tests : garde les e-mails au lieu de les envoyer. Chaque application de test
+ * en a une (aucun test ne peut envoyer un vrai e-mail) ; un test peut la remplacer.
+ */
+export class RecordingMailer extends Mailer {
+  sent: MailMessage[] = [];
+  async send(m: MailMessage): Promise<void> {
+    this.sent.push(m);
+  }
+}
+
+/** E-mails « envoyés » par l'application de test. */
+export function mailbox(app: INestApplication): RecordingMailer {
+  return app.get(Mailer) as RecordingMailer;
+}
+
+/** Mot de passe contenu dans un e-mail d'accès (ligne « Mot de passe : … »). */
+export function mailedPassword(m: MailMessage): string {
+  const found = /Mot de passe\s*:\s*(\S+)/.exec(m.text);
+  if (!found) throw new Error(`Pas de mot de passe dans l'e-mail « ${m.subject} »`);
+  return found[1]!;
+}
 
 /**
  * Application complète sur la base de test. `env` remplace des variables d'environnement
@@ -16,6 +40,9 @@ export async function createTestApp(
   override?: (b: TestingModuleBuilder) => TestingModuleBuilder,
 ): Promise<INestApplication> {
   let builder = Test.createTestingModule({ imports: [AppModule] });
+  // Le vrai client Brevo n'est gardé que s'il vise un faux serveur Brevo local (tests de l'envoi).
+  const localBrevo = env.MAIL_TRANSPORT === 'brevo' && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(env.BREVO_API_URL ?? '');
+  if (!localBrevo) builder = builder.overrideProvider(Mailer).useValue(new RecordingMailer());
   if (override) builder = override(builder);
   if (Object.keys(env).length) {
     builder = builder.overrideProvider(ConfigService).useValue(new ConfigService(validateEnv({ ...process.env, ...env })));

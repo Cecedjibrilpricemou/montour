@@ -117,6 +117,43 @@ export class OrgService {
     }
   }
 
+  /**
+   * Nouveau client : organisation (règles du modèle de son secteur), motifs de rejet par défaut et
+   * administrateur. Ses agences, c'est lui qui les crée. `afterAdmin` s'exécute dans la
+   * transaction (envoi de l'accès) : s'il échoue, rien n'est créé.
+   */
+  async createClient(
+    input: { organizationName: string; sector: Sector; admin: { email: string; fullName: string; password: string } },
+    afterAdmin: (admin: PublicUser) => Promise<void>,
+  ) {
+    const template = this.template(input.sector);
+    try {
+      return await this.db.transaction(async (tx) => {
+        const [organization] = await tx
+          .insert(organizations)
+          .values({
+            id: newId(),
+            name: input.organizationName.trim(),
+            sector: input.sector,
+            rules: structuredClone(template.rules),
+          })
+          .returning();
+        await tx.insert(rejectReasons).values(
+          DEFAULT_REJECT_REASONS.map((label) => ({ id: newId(), organizationId: organization!.id, label })),
+        );
+        const admin = await this.users.create(
+          { ...input.admin, roles: ['ADMIN'], organizationId: organization!.id, agencyId: null },
+          tx,
+        );
+        await afterAdmin(admin);
+        return { organization: organization!, admin };
+      });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new ConflictException('Un compte existe déjà avec cet e-mail');
+      throw e;
+    }
+  }
+
   /** Nouvelle agence d'un client existant, avec les services du modèle de son secteur. */
   async addAgency(organizationId: string, input: AgencyInput) {
     const [organization] = await this.db

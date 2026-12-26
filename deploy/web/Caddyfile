@@ -1,0 +1,18 @@
+# Caddy : certificat HTTPS obtenu et renouvelé seul (Let's Encrypt), HTTP redirigé vers HTTPS,
+# WebSocket (temps réel) transmis tel quel. L'en-tête X-Forwarded-For envoyé par un visiteur
+# est remplacé par son adresse réelle (aucun proxy amont déclaré).
+{
+	email {$QMS_EMAIL}
+}
+
+{$QMS_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api:3004
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+}

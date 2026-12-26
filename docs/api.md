@@ -17,6 +17,7 @@ La documentation de référence est **Swagger**, générée à partir du code :
   Détails : [otp-brevo.md](otp-brevo.md).
 - `GET /api/auth/me` → l'utilisateur de la session (`401` sans session valide).
 - `POST /api/auth/logout` → `204` ; la session est supprimée en base et le cookie effacé.
+- Tentatives de connexion limitées par adresse (`AUTH_RATE_LIMIT` par minute) : au-delà, `429`.
 - Une session tombe aussitôt si le compte est désactivé ou si l'administrateur change son mot de
   passe ; les rôles sont relus à chaque requête.
 - Toute requête POST / PATCH / PUT / DELETE venue d'une autre origine que le serveur est refusée
@@ -56,7 +57,8 @@ Chacun gère son propre compte ; l'e-mail et les rôles restent l'affaire de l'a
 | Équipements | Administrateur (appairage), équipements (signes de vie) | Session / `X-Device-Token` |
 | Poste agent | Agents (et accueil / chef pour transfert, attente, annulation) | Session, rôle `AGENT` |
 | Supervision | Chef d'agence, accueil, administrateur, audit | Session + accès à l'agence |
-| Clients | Éditeur du logiciel (super-administrateur) | Session, rôle `SUPER_ADMIN` |
+| Clients | Éditeur du logiciel (super-administrateur) : création du client et de son administrateur | Session, rôle `SUPER_ADMIN` |
+| Agences d'un client | Administrateur du client (sans agence), ou super-administrateur | Session, rôle `ADMIN` |
 | Mon profil | Toute personne connectée, pour son propre compte | Session |
 
 ## Parcours type (slide 3)
@@ -74,6 +76,19 @@ Agent        POST /api/tickets/{id}/start                    → client au guich
 Rejet : `POST /api/tickets/{id}/reject` avec `comment` obligatoire et `outcome` = `REQUEUE`,
 `TRANSFER` (+ `targetServiceId`) ou `CANCEL`. Sans réponse en 30 s, le ticket est proposé à un
 autre agent. Au-delà de 3 appels : `no-show` ou `hold`.
+
+## Plateforme hébergée sur Internet
+
+Voir [hebergement-web.md](hebergement-web.md). Variables :
+
+- `KIOSK_LOCK_FORCED=true` : les routes « Borne et affichages » et la connexion temps réel des
+  écrans exigent l'en-tête `X-Device-Token` pour toutes les agences (`401` sinon).
+  `GET /api/agencies` et `PATCH /api/agencies/{id}` renvoient `kioskLocked: true` et
+  `kioskLockForced: true` ; demander `kioskLocked: false` est refusé (`400`).
+- `TICKET_RATE_LIMIT` (30 par défaut) : `POST /api/agencies/{agencyId}/tickets` est limité par
+  minute et par borne (jeton), sinon par adresse IP ; au-delà, `429` « Trop de tickets… ».
+- `TRUST_PROXY=1` : l'adresse IP retenue (sessions, limites) est celle transmise par le proxy
+  HTTPS. Sans cette variable, l'en-tête `X-Forwarded-For` est ignoré.
 
 ## Agent sur l'écran de guichet
 
@@ -174,21 +189,40 @@ calculées par étape : un patient qui passe par trois services compte trois pas
 
 ## Clients (super-administrateur, slide 2)
 
+L'éditeur crée **le compte du client** (la banque, l'hôpital, la clinique) et **son
+administrateur**, rien de plus. C'est ensuite le client qui crée ses agences et son personnel.
+
 | Route | Rôle |
 |-------|------|
 | `GET /api/organizations` | Clients, du plus récent au plus ancien : secteur, agences (code, nom, nombre de guichets), nombre d'administrateurs actifs |
-| `POST /api/organizations/provision` | Crée en une opération le client, sa première agence (services du modèle du secteur, guichets, motifs de rejet) et son **premier administrateur** `{email, fullName, password}`. Tout ou rien : e-mail déjà pris → `409`, rien n'est créé |
-| `POST /api/organizations/{id}/agencies` `{agencyCode, agencyName, counterCount}` | Ajoute une agence au client, avec les services du modèle de son secteur. Code déjà utilisé chez ce client → `409` |
+| `POST /api/organizations` `{organizationName, sector, admin: {email, fullName}}` | Crée le client (règles du modèle de son secteur, motifs de rejet) et son administrateur, rattaché au client et non à une agence. Le mot de passe est **généré par le serveur** et envoyé par e-mail avec le lien de connexion ; la réponse ne contient que `accessSentTo`. Champ `password` ou champs d'agence → `400`. E-mail déjà pris → `409`. E-mail non envoyé → `502` et **rien n'est créé** |
+| `POST /api/organizations/{id}/agencies` `{agencyCode, agencyName, counterCount}` | Crée une agence du client, avec les services du modèle de son secteur et ses guichets. Réservé à l'**administrateur de ce client** (`ADMIN` sans agence) et au super-administrateur ; un autre client ou un administrateur d'agence → `403`. Code déjà utilisé chez ce client → `409` |
 
-Chaque création est inscrite au journal d'audit (`organization.provision`, `agency.create`), sans
+Chaque création est inscrite au journal d'audit (`organization.create`, `agency.create`), sans
 mot de passe. Les clients se créent **sur le serveur de l'agence** ; le cloud les reçoit par la
 synchronisation et refuse leur création (`409`).
 
-Écran `/clients` : formulaire en trois parties (client et secteur, avec l'aperçu des services créés ;
-première agence ; premier administrateur, avec un mot de passe proposé), puis un récapitulatif à
-transmettre (adresse de connexion, identifiant, mot de passe montré une seule fois, identifiants du
-client et de l'agence pour la synchronisation). Dans le cloud, le même écran sert à relier une agence
-et à suivre le dernier contact de chacune.
+Écran `/clients` : client et secteur (avec l'aperçu des services), puis administrateur du client.
+Après création, l'écran indique seulement l'adresse à laquelle l'accès a été envoyé. Dans le cloud,
+le même écran sert à relier une agence et à suivre le dernier contact de chacune.
+
+## Comptes du personnel : accès envoyé par e-mail
+
+Aucun mot de passe n'est saisi par un administrateur ni affiché à l'écran.
+
+| Route | Effet |
+|-------|-------|
+| `POST /api/users` `{email, fullName, roles, agencyId?}` | Crée le compte ; le serveur génère le mot de passe (16 caractères, sans caractères ambigus) et l'envoie avec le lien de connexion. Réponse : le compte et `accessSentTo`. E-mail non envoyé → `502`, compte non créé |
+| `POST /api/users/{id}/reset-password` (corps vide) | Génère un nouveau mot de passe, l'envoie, puis le remplace et ferme les sessions de la personne. Réponse `{ ok, accessSentTo }`. E-mail non envoyé → `502`, l'ancien mot de passe reste valable |
+
+- Le lien de l'e-mail vient de `PUBLIC_URL` (par exemple `https://file.mondomaine.com`) ; à défaut,
+  de l'adresse du navigateur de l'administrateur. Il mène à `/connexion`.
+- Le mot de passe est dans le corps de l'e-mail, jamais dans l'objet, jamais dans le journal
+  d'audit ni dans les réponses de l'API. La personne le change ensuite dans « Mon profil ».
+- L'administrateur du client voit l'option « Toutes les agences du client » ; un administrateur
+  d'agence ne crée que des comptes de son agence.
+- Le premier super-administrateur (`creer-super-admin.sh`) reçoit son mot de passe sur la console
+  du serveur, une seule fois : il n'existe encore personne pour envoyer d'e-mail.
 
 ## Synchronisation avec le serveur central
 

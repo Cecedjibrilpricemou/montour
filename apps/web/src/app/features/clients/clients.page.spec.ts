@@ -3,7 +3,6 @@ import { renderPage } from '../../../testing/render-page';
 import type { Client, SyncedAgency } from '../../core/models';
 import { ClientsPage } from './clients.page';
 
-const PWD = 'MotDePasse#2026';
 const CLIENTS: Client[] = [
   {
     id: 'o1',
@@ -58,36 +57,27 @@ describe('Clients (super-administrateur, slide 2)', () => {
       expect(preview()).toContain('Ouverture de compte');
     });
 
-    it('crée un client avec sa première agence et son administrateur, puis montre les informations à transmettre', async () => {
+    it('crée le compte du client et son administrateur ; l’accès part par e-mail, aucun mot de passe affiché', async () => {
       const p = await setup();
       const submit = () => p.button('Créer le client')!;
       expect(submit().disabled).toBe(true);
       await p.type('#c-org', '  Banque de l’Ouest ');
       await p.check('input[name=sector][value=BANK]', true);
-      await p.type('#c-code', 'BOKE');
-      await p.type('#c-agency', 'Agence de Boké');
-      await p.type('#c-counters', '6');
       await p.type('#c-admin-name', 'Mariama Diallo');
       await p.type('#c-admin-email', 'admin@ouest.gn');
-      await p.type('#c-admin-password', PWD);
       expect(submit().disabled).toBe(false);
       await p.click('Créer le client');
 
-      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/organizations/provision');
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/organizations');
       expect(req.request.body).toEqual({
         organizationName: 'Banque de l’Ouest',
         sector: 'BANK',
-        agencyCode: 'BOKE',
-        agencyName: 'Agence de Boké',
-        counterCount: 6,
-        admin: { email: 'admin@ouest.gn', fullName: 'Mariama Diallo', password: PWD },
+        admin: { email: 'admin@ouest.gn', fullName: 'Mariama Diallo' },
       });
       req.flush({
         organization: { id: 'o9', name: 'Banque de l’Ouest', sector: 'BANK' },
-        agency: { id: 'a9', organizationId: 'o9', code: 'BOKE', name: 'Agence de Boké' },
-        services: [],
-        counters: [],
         admin: { id: 'u9', email: 'admin@ouest.gn', fullName: 'Mariama Diallo', roles: ['ADMIN'] },
+        accessSentTo: 'admin@ouest.gn',
       });
       await p.flush();
       http.expectOne('/api/organizations').flush(CLIENTS);
@@ -95,79 +85,55 @@ describe('Clients (super-administrateur, slide 2)', () => {
 
       const done = p.el.querySelector('[data-testid="created"]')!.textContent!.replace(/\s+/g, ' ');
       expect(done).toContain('Banque de l’Ouest');
-      expect(done).toMatch(/Identifiant du client : o9/);
-      expect(done).toMatch(/Identifiant de l’agence : a9/);
       expect(done).toContain('admin@ouest.gn');
-      expect(done).toContain(PWD);
+      expect(done).toMatch(/lien de connexion et (son|le) mot de passe/i);
+      expect(done).toMatch(/crée(ra)? (ensuite )?ses agences/i);
+      expect(done).not.toMatch(/Mot de passe :/);
       // Le formulaire est vidé pour le client suivant.
       expect(p.el.querySelector<HTMLInputElement>('#c-org')!.value).toBe('');
-      await p.click('J’ai noté ces informations');
+      await p.click('Compris');
       expect(p.el.querySelector('[data-testid="created"]')).toBeNull();
     });
 
-    it('champs invalides : création impossible (mot de passe court, e-mail, guichets)', async () => {
+    it('ni mot de passe, ni agence à saisir : le client crée ses agences lui-même', async () => {
+      const { el, button } = await setup();
+      expect(el.querySelector('input[name=adminPassword]')).toBeNull();
+      expect(button('Proposer un mot de passe')).toBeUndefined();
+      expect(el.querySelector('input[name=agencyCode]')).toBeNull();
+      expect(button('Ajouter une agence')).toBeUndefined();
+      expect(el.querySelector('form.create')!.textContent).toMatch(/recevra par e-mail/i);
+      // Client encore sans agence : on dit qui doit agir.
+      expect(el.querySelector('[data-client="o2"]')!.textContent).toMatch(/l’administrateur du client les crée/i);
+    });
+
+    it('champs invalides : création impossible (nom, secteur, e-mail)', async () => {
       const p = await setup();
-      await p.type('#c-org', 'Banque');
+      await p.type('#c-org', 'B');
       await p.check('input[name=sector][value=BANK]', true);
-      await p.type('#c-code', 'B1');
-      await p.type('#c-agency', 'Agence');
       await p.type('#c-admin-name', 'A B');
       await p.type('#c-admin-email', 'admin@b.gn');
-      await p.type('#c-admin-password', 'court');
       expect(p.button('Créer le client')!.disabled).toBe(true);
-      await p.type('#c-admin-password', PWD);
+      await p.type('#c-org', 'Banque');
       await p.type('#c-admin-email', 'pas-un-email');
       expect(p.button('Créer le client')!.disabled).toBe(true);
       await p.type('#c-admin-email', 'admin@b.gn');
-      await p.type('#c-counters', '51');
-      expect(p.button('Créer le client')!.disabled).toBe(true);
-      await p.type('#c-counters', '50');
       expect(p.button('Créer le client')!.disabled).toBe(false);
     });
 
-    it('propose un mot de passe solide pour l’administrateur', async () => {
-      const p = await setup();
-      await p.click('Proposer un mot de passe');
-      const v = p.el.querySelector<HTMLInputElement>('#c-admin-password')!.value;
-      expect(v.length).toBeGreaterThanOrEqual(14);
-      await p.click('Proposer un mot de passe');
-      expect(p.el.querySelector<HTMLInputElement>('#c-admin-password')!.value).not.toBe(v);
-    });
-
-    it('e-mail déjà pris : le message du serveur est affiché', async () => {
+    it('e-mail déjà pris ou impossible à envoyer : le message du serveur est affiché', async () => {
       const p = await setup();
       await p.type('#c-org', 'Banque');
       await p.check('input[name=sector][value=BANK]', true);
-      await p.type('#c-code', 'B1');
-      await p.type('#c-agency', 'Agence');
       await p.type('#c-admin-name', 'A B');
       await p.type('#c-admin-email', 'admin@b.gn');
-      await p.type('#c-admin-password', PWD);
       await p.click('Créer le client');
-      http
-        .expectOne('/api/organizations/provision')
-        .flush({ message: 'Un compte existe déjà avec cet e-mail' }, { status: 409, statusText: 'Conflict' });
+      http.expectOne('/api/organizations').flush(
+        { message: 'L’e-mail n’a pas pu être envoyé à admin@b.gn (Service d’envoi injoignable) : rien n’a été créé.' },
+        { status: 502, statusText: 'Bad Gateway' },
+      );
       await p.flush();
-      expect(p.el.querySelector('[role=alert]')!.textContent).toContain('Un compte existe déjà avec cet e-mail');
+      expect(p.el.querySelector('[role=alert]')!.textContent).toContain('rien n’a été créé');
       expect(p.el.querySelector('[data-testid="created"]')).toBeNull();
-    });
-
-    it('ajoute une agence à un client existant', async () => {
-      const p = await setup();
-      const card = () => p.el.querySelector('[data-client="o1"]')!;
-      await p.click('Ajouter une agence', card());
-      await p.type('#a-code', 'DIXINN', card());
-      await p.type('#a-name', 'Agence de Dixinn', card());
-      await p.type('#a-counters', '3', card());
-      await p.click('Créer l’agence', card());
-      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/organizations/o1/agencies');
-      expect(req.request.body).toEqual({ agencyCode: 'DIXINN', agencyName: 'Agence de Dixinn', counterCount: 3 });
-      req.flush({ agency: { id: 'a10', organizationId: 'o1', code: 'DIXINN', name: 'Agence de Dixinn' }, services: [], counters: [] });
-      await p.flush();
-      http.expectOne('/api/organizations').flush(CLIENTS);
-      await p.flush();
-      expect(p.el.textContent).toContain('Agence « Agence de Dixinn » créée');
-      expect(card().querySelector('#a-code')).toBeNull();
     });
   });
 

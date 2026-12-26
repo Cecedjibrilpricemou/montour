@@ -1,0 +1,87 @@
+# Plateforme QMS hébergée sur Internet (VPS) : base PostgreSQL, API + application web,
+# Caddy (HTTPS automatique Let's Encrypt), sauvegardes quotidiennes.
+# Seul Caddy est exposé (ports 80 et 443) ; la base et l'API restent sur le réseau interne.
+# Installation : voir docs/hebergement-web.md (ou ./installer.sh).
+name: qms-web
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: qms
+      POSTGRES_PASSWORD: ${QMS_DB_PASSWORD:?QMS_DB_PASSWORD manquant dans .env}
+      POSTGRES_DB: qms
+      TZ: Africa/Conakry
+    volumes:
+      - qms-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qms -d qms"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/agence/Dockerfile
+    image: qms-web:latest
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://qms:${QMS_DB_PASSWORD}@db:5432/qms
+      APP_MODE: agency
+      PORT: 3004
+      # Imposé sur Internet (non modifiable dans .env) :
+      KIOSK_LOCK_FORCED: "true"   # bornes et écrans réservés aux équipements appairés
+      TRUST_PROXY: "1"            # adresse réelle transmise par Caddy, et par lui seul
+      COOKIE_SECURE: "true"       # cookie de session envoyé en HTTPS seulement
+      PUBLIC_URL: https://${QMS_DOMAIN}   # lien « Se connecter » des e-mails d’accès
+    # Pas de port publié : Caddy est la seule porte d'entrée.
+    stop_grace_period: 20s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: always
+    depends_on:
+      - api
+    environment:
+      QMS_DOMAIN: ${QMS_DOMAIN:?QMS_DOMAIN manquant dans .env}
+      QMS_EMAIL: ${QMS_EMAIL:?QMS_EMAIL manquant dans .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+  sauvegarde:
+    image: postgres:17-alpine
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: qms
+      PGPASSWORD: ${QMS_DB_PASSWORD}
+      PGDATABASE: qms
+      TZ: Africa/Conakry
+      BACKUP_HOUR: ${BACKUP_HOUR:-02}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - ../agence/scripts:/scripts:ro
+      - ${BACKUP_DIR:-./sauvegardes}:/sauvegardes
+      # Copie ailleurs que sur le VPS conseillée (stockage externe monté, rsync…).
+      - ${BACKUP_COPY_DIR:-./sauvegardes-copie}:/copie
+    entrypoint: ["sh", "/scripts/sauvegarde-auto.sh"]
+
+volumes:
+  qms-db:
+  caddy-data:
+  caddy-config:

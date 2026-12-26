@@ -13,20 +13,11 @@
   @if (created(); as c) {
     <section class="panel handover" data-testid="created" role="status">
       <h2>Client « {{ c.name }} » créé</h2>
-      <p>À transmettre à l’administrateur du client. Le mot de passe ne sera plus affiché.</p>
-      <dl>
-        <dt>Connexion</dt><dd><code>{{ origin }}/connexion</code></dd>
-        <dt>Administrateur</dt><dd><code>{{ c.email }}</code></dd>
-        <dt>Mot de passe</dt><dd><code>{{ c.password }}</code></dd>
-      </dl>
-      <p class="ids">Identifiant du client : <code>{{ c.organizationId }}</code><br />
-        Identifiant de l’agence : <code>{{ c.agencyId }}</code> ({{ c.agencyName }})</p>
-      <p class="hint">Ces deux identifiants servent à relier l’agence au serveur central. Ensuite :
-        l’administrateur crée les comptes du personnel et enregistre la borne et les écrans
-        (Administration → Équipements).</p>
+      <p>Un e-mail avec le lien de connexion et son mot de passe a été envoyé à <strong>{{ c.email }}</strong>.</p>
+      <p class="hint">À la réception, l’administrateur du client se connecte, change son mot de passe dans
+        « Mon profil », puis crée ses agences, son personnel, et enregistre ses bornes et ses écrans.</p>
       <div class="row">
-        <button class="btn" type="button" (click)="copy(c.email + '\n' + c.password)">Copier l’identifiant et le mot de passe</button>
-        <button class="btn btn-primary" type="button" (click)="created.set(null)">J’ai noté ces informations</button>
+        <button class="btn btn-primary" type="button" (click)="created.set(null)">Compris</button>
       </div>
     </section>
   }
@@ -51,7 +42,7 @@
           </div>
           @if (template().length) {
             <div class="template" data-testid="template">
-              <p class="hint">Services créés (modifiables ensuite par l’administrateur) :</p>
+              <p class="hint">Services proposés dans chaque agence du client (modifiables ensuite) :</p>
               <ul>
                 @for (t of template(); track t.prefix) {
                   <li><span class="prefix" [style.background]="t.color">{{ t.prefix }}</span>{{ t.name.fr }}</li>
@@ -62,25 +53,7 @@
         </fieldset>
 
         <fieldset>
-          <legend>Première agence</legend>
-          <div class="pair">
-            <div class="field code">
-              <label for="c-code">Code</label>
-              <input id="c-code" name="agencyCode" autocomplete="off" maxlength="30" [value]="code()" (input)="code.set(val($event))" />
-            </div>
-            <div class="field">
-              <label for="c-agency">Nom de l’agence</label>
-              <input id="c-agency" name="agencyName" autocomplete="off" [value]="agencyName()" (input)="agencyName.set(val($event))" />
-            </div>
-          </div>
-          <div class="field narrow">
-            <label for="c-counters">Guichets (1 à 50)</label>
-            <input id="c-counters" name="counterCount" type="number" min="1" max="50" [value]="counters()" (input)="counters.set(val($event))" />
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Premier administrateur</legend>
+          <legend>Administrateur du client</legend>
           <div class="field">
             <label for="c-admin-name">Nom complet</label>
             <input id="c-admin-name" name="adminName" autocomplete="off" [value]="adminName()" (input)="adminName.set(val($event))" />
@@ -89,13 +62,8 @@
             <label for="c-admin-email">E-mail (identifiant de connexion)</label>
             <input id="c-admin-email" name="adminEmail" type="email" autocomplete="off" [value]="adminEmail()" (input)="adminEmail.set(val($event))" />
           </div>
-          <div class="field">
-            <label for="c-admin-password">Mot de passe (8 caractères au moins)</label>
-            <div class="inline">
-              <input id="c-admin-password" name="adminPassword" type="text" autocomplete="new-password" spellcheck="false" [value]="adminPassword()" (input)="adminPassword.set(val($event))" />
-              <button class="btn small" type="button" (click)="suggestPassword()">Proposer un mot de passe</button>
-            </div>
-          </div>
+          <p class="hint">Il recevra par e-mail son lien de connexion et un mot de passe généré par la plateforme.
+            Il créera ensuite lui-même ses agences et son personnel.</p>
         </fieldset>
 
         <button class="btn btn-primary" type="submit" [disabled]="!canCreate() || busy()">
@@ -175,34 +143,10 @@ SYNC_TOKEN={{ t }}</pre>
               @for (a of c.agencies; track a.id) {
                 <tr><td><code>{{ a.code }}</code></td><td>{{ a.name }}</td><td class="num">{{ a.counters }}</td></tr>
               } @empty {
-                <tr><td colspan="3" class="quiet">Aucune agence.</td></tr>
+                <tr><td colspan="3" class="quiet">Aucune agence pour l’instant : l’administrateur du client les crée.</td></tr>
               }
             </tbody>
           </table>
-          @if (mode() === 'agency') {
-            @if (addingFor() === c.id) {
-              <form class="add" (submit)="$event.preventDefault(); addAgency(c)">
-                <div class="field code">
-                  <label for="a-code">Code</label>
-                  <input id="a-code" name="newAgencyCode" autocomplete="off" maxlength="30" [value]="aCode()" (input)="aCode.set(val($event))" />
-                </div>
-                <div class="field">
-                  <label for="a-name">Nom de l’agence</label>
-                  <input id="a-name" name="newAgencyName" autocomplete="off" [value]="aName()" (input)="aName.set(val($event))" />
-                </div>
-                <div class="field narrow">
-                  <label for="a-counters">Guichets</label>
-                  <input id="a-counters" name="newAgencyCounters" type="number" min="1" max="50" [value]="aCounters()" (input)="aCounters.set(val($event))" />
-                </div>
-                <div class="row">
-                  <button class="btn btn-primary" type="submit" [disabled]="!canAdd() || busy()">Créer l’agence</button>
-                  <button class="btn" type="button" (click)="addingFor.set(null)">Annuler</button>
-                </div>
-              </form>
-            } @else {
-              <div class="actions"><button class="btn small" type="button" (click)="startAdd(c)">Ajouter une agence</button></div>
-            }
-          }
         </article>
       } @empty {
         <p class="quiet">Aucun client pour l’instant.</p>

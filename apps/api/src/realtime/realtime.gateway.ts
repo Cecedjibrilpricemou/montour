@@ -16,6 +16,8 @@ import { SessionsService, sessionKey } from '../auth/sessions.service.js';
 import { SESSION_COOKIE, readCookie, sameOrigin } from '../auth/cookies.js';
 import { QueueEvents } from '../queue/queue-events.js';
 import { DevicesService } from '../devices/devices.service.js';
+import { FORCED_LOCK_MESSAGE, kioskLockForced } from '../devices/kiosk-lock.js';
+import { ConfigService } from '@nestjs/config';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { agencies } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -54,6 +56,7 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
     private readonly devices: DevicesService,
     private readonly access: AccessService,
     @InjectDb() private readonly db: Db,
+    private readonly config: ConfigService,
   ) {}
 
   /**
@@ -169,6 +172,7 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
       return;
     }
     if (agencyId && UUID.test(agencyId)) {
+      if (kioskLockForced(this.config)) throw new Error(FORCED_LOCK_MESSAGE);
       const [agency] = await this.db
         .select({ locked: agencies.kioskLocked })
         .from(agencies)

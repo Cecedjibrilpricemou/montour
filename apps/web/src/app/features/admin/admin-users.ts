@@ -9,7 +9,10 @@ import { PHOTO_RESIZER } from '../../ui/photo';
 /** Rôles attribuables par l'administrateur du client (le super-administrateur est réservé à l'éditeur). */
 const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR', 'MANAGER', 'CUSTOMER_EXPERIENCE'];
 
-/** Comptes du personnel : création, rôles, désactivation, mot de passe (slide 11). */
+/**
+ * Comptes du personnel : création, rôles, désactivation (slide 11). Les mots de passe sont générés
+ * par le serveur et envoyés par e-mail au titulaire : ils ne s'affichent ni ne se saisissent ici.
+ */
 @Component({
   selector: 'app-admin-users',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,13 +34,13 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
           <input id="u-name" autocomplete="off" [value]="fullName()" (input)="fullName.set(val($event))" /></div>
         <div class="field"><label for="u-email">E-mail</label>
           <input id="u-email" type="email" autocomplete="off" [value]="email()" (input)="email.set(val($event))" /></div>
-        <div class="field"><label for="u-password">Mot de passe provisoire (8 caractères au moins)</label>
-          <input id="u-password" type="text" autocomplete="new-password" [value]="password()" (input)="password.set(val($event))" /></div>
         <div class="field"><label for="u-scope">Rattachement</label>
           <select id="u-scope" [value]="scope()" (change)="scope.set(val($event) === 'org' ? 'org' : 'agency')">
             <option value="agency">{{ agency().name }}</option>
-            <option value="org">Toutes les agences du client</option>
+            @if (clientLevel()) { <option value="org">Toutes les agences du client</option> }
           </select></div>
+        <p class="hint wide">La personne recevra par e-mail son lien de connexion et un mot de passe généré par la
+          plateforme, à changer dans « Mon profil ». Personne d’autre ne le voit.</p>
         <fieldset class="wide">
           <legend>Rôles</legend>
           @for (r of assignable; track r) {
@@ -63,12 +66,11 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
               <td>{{ u.agencyId ? agency().name : 'Toutes les agences' }}</td>
               <td>
                 @if (resetFor() === u.id) {
-                  <form class="inline" (submit)="$event.preventDefault(); savePassword(u)">
-                    <label class="visually-hidden" [for]="'pwd-' + u.id">Nouveau mot de passe de {{ u.fullName }}</label>
-                    <input class="cell text" [id]="'pwd-' + u.id" name="newPassword" type="text" autocomplete="new-password" [value]="newPassword()" (input)="newPassword.set(val($event))" />
-                    <button class="btn small btn-primary" type="submit" [disabled]="busy() || newPassword().length < 8">Enregistrer le mot de passe</button>
+                  <div class="inline confirm" role="group" [attr.aria-label]="'Nouveau mot de passe pour ' + u.fullName">
+                    <span class="hint">Un nouveau mot de passe sera envoyé à {{ u.email }} ; l’actuel ne fonctionnera plus.</span>
+                    <button class="btn small btn-primary" type="button" (click)="sendPassword(u)" [disabled]="busy()">Envoyer</button>
                     <button class="btn small" type="button" (click)="resetFor.set(null)">Annuler</button>
-                  </form>
+                  </div>
                 } @else {
                   <div class="actions">
                     <label class="btn small photo" [class.disabled]="busy()">
@@ -94,6 +96,7 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
     </div>
   `,
   styles: `
+    .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: 28rem; }
     .photo { position: relative; cursor: pointer; }
     .photo:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
     .photo.disabled { opacity: 0.45; pointer-events: none; }
@@ -117,19 +120,18 @@ export class AdminUsers implements OnInit {
   protected readonly creating = signal(false);
   protected readonly email = signal('');
   protected readonly fullName = signal('');
-  protected readonly password = signal('');
   protected readonly roles = signal<Role[]>([]);
   protected readonly scope = signal<'agency' | 'org'>('agency');
   protected readonly valid = computed(
     () =>
       /^\S+@\S+\.\S+$/.test(this.email().trim()) &&
       this.fullName().trim().length >= 2 &&
-      this.password().length >= 8 &&
       this.roles().length > 0,
   );
 
   protected readonly resetFor = signal<string | null>(null);
-  protected readonly newPassword = signal('');
+  /** Administrateur du client (toutes agences) : peut créer des comptes valables pour toutes ses agences. */
+  protected readonly clientLevel = computed(() => !this.auth.user()?.agencyId);
 
   protected readonly assignable = ASSIGNABLE;
   protected readonly roleLabels = ROLE_LABELS;
@@ -149,7 +151,6 @@ export class AdminUsers implements OnInit {
   protected startCreate(): void {
     this.email.set('');
     this.fullName.set('');
-    this.password.set('');
     this.roles.set([]);
     this.scope.set('agency');
     this.notice.set(null);
@@ -178,13 +179,12 @@ export class AdminUsers implements OnInit {
       const created = await this.api.createUser({
         email: this.email().trim(),
         fullName: this.fullName().trim(),
-        password: this.password(),
         roles: this.roles(),
         ...(this.scope() === 'agency' ? { agencyId: this.agency().id } : {}),
       });
       this.users.update((list) => [...list, created]);
       this.creating.set(false);
-      this.notice.set(`Compte créé pour ${created.fullName}. Communiquez-lui son mot de passe provisoire.`);
+      this.notice.set(`Compte créé pour ${created.fullName}. Son lien de connexion et son mot de passe ont été envoyés à ${created.accessSentTo}.`);
     });
 
   protected toggleActive = (u: User) =>
@@ -205,14 +205,14 @@ export class AdminUsers implements OnInit {
   }
 
   protected startReset(u: User): void {
-    this.newPassword.set('');
+    this.notice.set(null);
     this.resetFor.set(u.id);
   }
 
-  protected savePassword = (u: User) =>
+  protected sendPassword = (u: User) =>
     this.run(async () => {
-      await this.api.resetPassword(u.id, this.newPassword());
+      const r = await this.api.resetPassword(u.id);
       this.resetFor.set(null);
-      this.notice.set(`Mot de passe modifié pour ${u.fullName}.`);
+      this.notice.set(`Nouveau mot de passe envoyé à ${r.accessSentTo}.`);
     });
 }

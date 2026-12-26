@@ -5,23 +5,27 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { eq } from 'drizzle-orm';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { agencies } from '../db/schema.js';
 import { DevicesService } from './devices.service.js';
+import { FORCED_LOCK_MESSAGE, kioskLockForced } from './kiosk-lock.js';
 
 export const DEVICE_TOKEN_HEADER = 'x-device-token';
 
 /**
  * Accès aux routes de borne et d'affichage d'une agence.
  * - Jeton d'équipement fourni : il doit appartenir à cette agence.
- * - Pas de jeton : accepté seulement si l'agence n'est pas « borne verrouillée ».
+ * - Pas de jeton : accepté seulement si l'agence n'est pas « borne verrouillée » et si le serveur
+ *   n'impose pas le verrouillage (`KIOSK_LOCK_FORCED`, plateforme sur Internet).
  */
 @Injectable()
 export class KioskAccessGuard implements CanActivate {
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly devices: DevicesService,
+    private readonly config: ConfigService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -40,6 +44,8 @@ export class KioskAccessGuard implements CanActivate {
       req.device = device;
       return true;
     }
+
+    if (kioskLockForced(this.config)) throw new UnauthorizedException(FORCED_LOCK_MESSAGE);
 
     const [agency] = agencyId
       ? await this.db

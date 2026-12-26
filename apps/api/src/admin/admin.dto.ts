@@ -33,11 +33,7 @@ export class CreateUserDto {
   @MaxLength(120)
   fullName: string;
 
-  @ApiProperty({ minLength: 8 })
-  @IsString()
-  @MinLength(8)
-  @MaxLength(128)
-  password: string;
+  // Pas de mot de passe : le serveur le génère et l'envoie par e-mail au titulaire.
 
   @ApiProperty({ enum: ROLES, isArray: true, example: ['AGENT'] })
   @IsArray()
@@ -94,13 +90,6 @@ export class UpdateUserDto {
   active?: boolean;
 }
 
-export class ResetPasswordDto {
-  @ApiProperty({ minLength: 8 })
-  @IsString()
-  @MinLength(8)
-  @MaxLength(128)
-  password: string;
-}
 
 export class UpdateServiceDto {
   @ApiPropertyOptional({

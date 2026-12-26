@@ -1,4 +1,5 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { existsSync, readFileSync } from 'node:fs';
@@ -8,6 +9,10 @@ import { join } from 'node:path';
 /** Configuration commune à l'application réelle et aux tests (préfixe, validation, Swagger). */
 export function configureApp(app: INestApplication): INestApplication {
   app.setGlobalPrefix('api');
+  // Derrière le proxy HTTPS (hébergement sur Internet) : adresse réelle du visiteur, pour les
+  // sessions et les limites par adresse. Jamais par défaut : l'en-tête serait falsifiable.
+  const trust = trustProxy(app.get(ConfigService).get<string>('TRUST_PROXY'));
+  if (trust !== false) (app as NestExpressApplication).set('trust proxy', trust);
   // Pas de CORS : l'application web est servie par le même serveur (même origine), et la
   // session tient dans un cookie SameSite=Strict.
   // Les lots de synchronisation agence → cloud dépassent la limite par défaut (100 ko).
@@ -48,6 +53,12 @@ export function configureApp(app: INestApplication): INestApplication {
     },
   );
   return app;
+}
+
+/** Valeur de TRUST_PROXY pour Express : false, un nombre de proxys, ou un nom / une liste d'adresses. */
+export function trustProxy(value: string | undefined): false | number | string {
+  if (!value || value === 'false') return false;
+  return /^\d+$/.test(value) ? Number(value) : value;
 }
 
 /** Adresses réservées au serveur : jamais renvoyées vers l'application web. */

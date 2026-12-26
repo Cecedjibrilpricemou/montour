@@ -8,16 +8,21 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { SessionsService } from './sessions.service.js';
+import { AccountAccessService } from './account-access.service.js';
 import { UsersService } from './users.service.js';
 
 @Global()
 @Module({
   imports: [
-    // Limite des tentatives de connexion par adresse IP (routes /api/auth seulement).
+    // Limites par minute : tentatives de connexion par adresse IP (routes /api/auth), tickets par
+    // borne ou par adresse (prise de ticket). Chaque route ignore la limite qui ne la concerne pas.
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        throttlers: [{ name: 'auth', ttl: 60_000, limit: config.get<number>('AUTH_RATE_LIMIT', 10) }],
+        throttlers: [
+          { name: 'auth', ttl: 60_000, limit: config.get<number>('AUTH_RATE_LIMIT', 10) },
+          { name: 'tickets', ttl: 60_000, limit: config.get<number>('TICKET_RATE_LIMIT', 30) },
+        ],
         errorMessage: 'Trop de tentatives de connexion. Réessayez dans une minute.',
       }),
     }),
@@ -29,8 +34,9 @@ import { UsersService } from './users.service.js';
     SessionsService,
     OtpService,
     AccessService,
+    AccountAccessService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [UsersService, AccessService, SessionsService, AuthService],
+  exports: [UsersService, AccessService, SessionsService, AuthService, AccountAccessService],
 })
 export class AuthModule {}

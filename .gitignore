@@ -20,3 +20,5 @@ apps/api/test/charge/resultats/
 deploy/agence/sauvegardes/
 deploy/agence/sauvegardes-copie/
 deploy/agence/tls/
+deploy/web/sauvegardes/
+deploy/web/sauvegardes-copie/

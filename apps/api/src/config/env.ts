@@ -19,6 +19,22 @@ export const envSchema = z.object({
   /** Tentatives de connexion (mot de passe, code) par adresse IP et par minute. */
   AUTH_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
   /**
+   * Plateforme hébergée sur Internet : `true` réserve bornes et écrans de toutes les agences aux
+   * équipements appairés (jeton), quel que soit le réglage de l'agence.
+   */
+  KIOSK_LOCK_FORCED: z.enum(['true', 'false']).default('false'),
+  /** Tickets par minute et par borne (jeton d'équipement), ou par adresse IP sans jeton. */
+  TICKET_RATE_LIMIT: z.coerce.number().int().min(1).default(30),
+  /**
+   * Proxy HTTPS devant l'API (Caddy, Nginx) : l'adresse réelle du visiteur est lue dans
+   * X-Forwarded-For. `1` = un proxy ; aussi `loopback`, `uniquelocal` ou des adresses / plages.
+   * `false` (par défaut) : en-tête ignoré, pour qu'on ne puisse pas se faire passer pour une autre adresse.
+   */
+  TRUST_PROXY: z
+    .string()
+    .regex(/^(false|[1-9]|loopback|uniquelocal|linklocal|[0-9a-fA-F.:/]+(\s*,\s*[0-9a-fA-F.:/]+)*)$/, 'false, un nombre de proxys (1 à 9), loopback, uniquelocal, linklocal ou des adresses')
+    .default('false'),
+  /**
    * Second facteur à la connexion du personnel : `email` = code à usage unique envoyé par e-mail.
    * `off` (par défaut) : mot de passe seul.
    */
@@ -37,6 +53,11 @@ export const envSchema = z.object({
   /** Expéditeur (adresse vérifiée dans Brevo) et nom affiché. */
   MAIL_FROM: z.string().email().optional(),
   MAIL_FROM_NAME: z.string().min(1).default("QMS — File d'attente"),
+  /**
+   * Adresse publique de la plateforme (https://qms.mondomaine.com), pour les liens envoyés par
+   * e-mail. Sans elle : l'adresse par laquelle l'administrateur utilise la plateforme.
+   */
+  PUBLIC_URL: z.string().url().optional(),
   /** Serveur d'agence : adresse du serveur central. Sans elle, l'agence fonctionne seule. */
   CLOUD_URL: z.string().url().optional(),
   /** Serveur d'agence : jeton délivré par le super-administrateur du cloud (`POST /api/sync/credentials`). */
