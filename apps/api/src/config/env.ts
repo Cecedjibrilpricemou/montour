@@ -70,7 +70,9 @@ export const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export function validateEnv(config: Record<string, unknown>): Env {
-  const parsed = envSchema.safeParse(config);
+  // Une ligne « CLE= » laissée vide dans .env vaut « non renseignée ».
+  const cleaned = Object.fromEntries(Object.entries(config).filter(([, v]) => v !== ''));
+  const parsed = envSchema.safeParse(cleaned);
   if (!parsed.success) {
     throw new Error(
       `Configuration invalide : ${z.prettifyError(parsed.error)}`,

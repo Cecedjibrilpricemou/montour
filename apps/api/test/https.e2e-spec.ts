@@ -51,6 +51,10 @@ describe('Connexions chiffrées sur le réseau de l’agence (HTTPS)', () => {
       expect(opts?.key.toString()).toContain('PRIVATE KEY');
     });
 
+    it('une ligne laissée vide dans .env (« TLS_CERT_FILE= ») vaut « non renseignée » : HTTP simple', () => {
+      expect(httpsOptions(validateEnv({ ...base, TLS_CERT_FILE: '', TLS_KEY_FILE: '' }))).toBeUndefined();
+    });
+
     it('refuse un certificat sans clé, ou l’inverse', () => {
       expect(() => validateEnv({ ...base, TLS_CERT_FILE: join(TLS, 'server.crt') })).toThrow(/TLS_KEY_FILE/);
       expect(() => validateEnv({ ...base, TLS_KEY_FILE: join(TLS, 'server.key') })).toThrow(/TLS_CERT_FILE/);

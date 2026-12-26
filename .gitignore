@@ -15,3 +15,8 @@ Thumbs.db
 *.key
 !apps/api/test/tls/*.key
 apps/api/test/charge/resultats/
+
+# Serveur d’agence : sauvegardes et certificats restent sur la machine
+deploy/agence/sauvegardes/
+deploy/agence/sauvegardes-copie/
+deploy/agence/tls/
