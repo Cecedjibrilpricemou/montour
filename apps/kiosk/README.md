@@ -5,15 +5,45 @@ borne servie par le **serveur local de l'agence**, imprime les tickets directeme
 l'imprimante thermique (ESC/POS, avec coupe) et envoie toutes les 15 s un signe de vie avec
 l'état de l'imprimante (papier bas ou épuisé, capot ouvert, bourrage, hors ligne).
 
-## Installation sur la borne
+## Installation sur la borne (Windows)
 
-1. Dans **Administration > Équipements**, enregistrer une « Borne tactile ». Noter le jeton,
-   affiché une seule fois.
-2. Copier `config.example.json` vers le dossier de données de l'application, sous le nom
-   `config.json` :
-   - Windows : `%APPDATA%\@qms\kiosk\config.json`
-   - ou n'importe où, en indiquant le chemin dans la variable `QMS_KIOSK_CONFIG`.
-3. Renseigner :
+### Construire l'installateur
+
+```bash
+npm run build -w @qms/shared
+npm run dist -w @qms/kiosk        # → apps/kiosk/out/QMS-Borne-Setup-0.1.0.exe
+```
+
+`npm run bundle` regroupe le code (esbuild) dans `app/`, puis electron-builder produit un
+installateur NSIS (français, installation pour toute la machine, droits administrateur).
+L'installateur n'est pas signé : Windows SmartScreen demande une confirmation (« Informations
+complémentaires > Exécuter quand même ») tant qu'aucun certificat de signature n'est acheté.
+
+### Installer
+
+1. Dans **Administration > Équipements**, enregistrer une « Borne tactile ». Copier le **lien
+   d'appairage** affiché une seule fois (`https://<serveur>/borne/<agence>?jeton=…`).
+2. Sur le mini-PC, lancer `QMS-Borne-Setup-0.1.0.exe` (compte administrateur). L'installateur :
+   - installe l'application dans `C:\Program Files\QMS Borne` ;
+   - crée le dossier de configuration commun `C:\ProgramData\QMS\borne`, modifiable par les
+     utilisateurs de la machine ;
+   - lance la borne **à l'ouverture de toute session Windows** (clé `HKLM\…\Run`) ;
+   - ajoute le raccourci **Démarrer > QMS > Configurer la borne**.
+3. Au premier démarrage, la fenêtre **Configurer la borne** s'ouvre : coller le lien, choisir
+   l'imprimante (réseau, partagée Windows ou aucune), indiquer au besoin le `ca.crt` de
+   l'agence, puis **Enregistrer**. La borne redémarre en plein écran.
+4. Pour changer de serveur, d'imprimante ou de jeton : raccourci « Configurer la borne »
+   (ou `"QMS Borne.exe" --configurer`).
+
+Conseillé sur le mini-PC : un compte Windows local dédié à ouverture de session automatique,
+mises à jour Windows hors des heures d'ouverture, mise en veille désactivée.
+
+### Fichier de configuration
+
+La fenêtre de configuration écrit `C:\ProgramData\QMS\borne\config.json`. On peut aussi le
+rédiger à la main à partir de `config.example.json` (ou indiquer un autre chemin dans la
+variable `QMS_KIOSK_CONFIG`). L'ancien emplacement `%APPDATA%\@qms\kiosk\config.json` est
+encore lu s'il existe. Les clés :
 
 | Clé | Valeur |
 |-----|--------|

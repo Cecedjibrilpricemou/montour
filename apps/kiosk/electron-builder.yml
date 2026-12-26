@@ -1,0 +1,30 @@
+# Installateur Windows de la borne : npm run dist -w @qms/kiosk  →  out/QMS-Borne-Setup-<version>.exe
+appId: gn.qms.borne
+productName: QMS Borne
+copyright: QMS
+directories:
+  app: app
+  output: out
+  buildResources: build
+electronVersion: 45.8.2
+asar: true
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+  artifactName: QMS-Borne-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: true
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  menuCategory: QMS
+  shortcutName: QMS Borne
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  installerLanguages: [fr_FR]
+  language: "1036"
+  include: build/installer.nsh
