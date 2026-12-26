@@ -467,6 +467,16 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Vérifié dans le navigateur : copie d'adresse, création refusée (adresse déjà prise),
   déconnexion. Web 154/154, build de production OK.
 
+### Espace de l'éditeur et dossier du client (26/12/2026)
+- Le super-administrateur voyait Supervision et Administration (agences, guichets, équipements…) :
+  écrans du client, retirés de son menu et fermés (retour à Clients). Il garde Clients et Mon profil.
+- Dossier du client : liste de pièces proposée par secteur (RCCM, NIF, statuts, agrément BCRG,
+  autorisation de la Santé, acte de création, pièce d'identité du représentant, lettre de
+  désignation de l'administrateur, contrat, liste des sites), à valider avec le juridique.
+  Cochées à la création puis sur la fiche du client ; date de réception et journal d'audit.
+- Migration `0006_client_documents` (colonne `documents` des organisations), appliquée en local.
+- Tests : partagé 5, API 5 (`dossier-client.e2e-spec.ts`), web 8. API 209/209, web 162/162.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

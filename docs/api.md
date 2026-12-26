@@ -57,7 +57,7 @@ Chacun gère son propre compte ; l'e-mail et les rôles restent l'affaire de l'a
 | Équipements | Administrateur (appairage), équipements (signes de vie) | Session / `X-Device-Token` |
 | Poste agent | Agents (et accueil / chef pour transfert, attente, annulation) | Session, rôle `AGENT` |
 | Supervision | Chef d'agence, accueil, administrateur, audit | Session + accès à l'agence |
-| Clients | Éditeur du logiciel (super-administrateur) : création du client et de son administrateur | Session, rôle `SUPER_ADMIN` |
+| Clients | Éditeur du logiciel (super-administrateur) : création du client, de son administrateur, dossier du client | Session, rôle `SUPER_ADMIN` |
 | Agences d'un client | Administrateur du client (sans agence), ou super-administrateur | Session, rôle `ADMIN` |
 | Mon profil | Toute personne connectée, pour son propre compte | Session |
 
@@ -198,8 +198,33 @@ administrateur**, rien de plus. C'est ensuite le client qui crée ses agences et
 | `POST /api/organizations` `{organizationName, sector, admin: {email, fullName}}` | Crée le client (règles du modèle de son secteur, motifs de rejet) et son administrateur, rattaché au client et non à une agence. Le mot de passe est **généré par le serveur** et envoyé par e-mail avec le lien de connexion ; la réponse ne contient que `accessSentTo`. Champ `password` ou champs d'agence → `400`. E-mail déjà pris → `409`. E-mail non envoyé → `502` et **rien n'est créé** |
 | `POST /api/organizations/{id}/agencies` `{agencyCode, agencyName, counterCount}` | Crée une agence du client, avec les services du modèle de son secteur et ses guichets. Réservé à l'**administrateur de ce client** (`ADMIN` sans agence) et au super-administrateur ; un autre client ou un administrateur d'agence → `403`. Code déjà utilisé chez ce client → `409` |
 
-Chaque création est inscrite au journal d'audit (`organization.create`, `agency.create`), sans
-mot de passe. Les clients se créent **sur le serveur de l'agence** ; le cloud les reçoit par la
+| `PUT /api/organizations/{id}/documents` `{received: [codes]}` | Dossier du client : remplace la liste des pièces reçues. Une pièce déjà reçue garde sa date. Code inconnu pour le secteur → `400` ; client introuvable → `404` |
+
+### Dossier du client : pièces à fournir
+
+À la création (`documents` dans `POST /api/organizations`) puis au fil de leur arrivée, l'éditeur
+coche les pièces reçues. Le compte peut être ouvert avant que le dossier soit complet ; l'écran
+Clients signale « Dossier : n sur N pièces obligatoires ». Liste proposée (à valider avec le
+service juridique), dans `packages/shared/src/client-documents.ts` :
+
+| Pièce (code) | Banque | Clinique | Hôpital |
+|--------------|--------|----------|---------|
+| Extrait du RCCM, moins de 3 mois (`RCCM`) | obligatoire | obligatoire | conseillé (privé) |
+| Attestation d'immatriculation fiscale (`NIF`) | obligatoire | obligatoire | conseillé |
+| Statuts de la société (`STATUTS`) | obligatoire | obligatoire | — |
+| Agrément de la Banque centrale, BCRG (`AGREMENT_BCRG`) | obligatoire | — | — |
+| Autorisation d'ouverture et d'exploitation, ministère de la Santé (`AUTORISATION_SANTE`) | — | obligatoire | — |
+| Acte de création de l'établissement (`ACTE_CREATION`) | — | — | obligatoire |
+| Acte de nomination du directeur (`NOMINATION_DIRECTEUR`) | — | — | conseillé (public) |
+| Pièce d'identité du représentant légal (`ID_REPRESENTANT`) | obligatoire | obligatoire | obligatoire |
+| Lettre de désignation de l'administrateur de la plateforme (`DESIGNATION_ADMIN`) | obligatoire | obligatoire | obligatoire |
+| Contrat de service ou bon de commande signé (`CONTRAT`) | obligatoire | obligatoire | obligatoire |
+| Liste des agences ou sites à équiper (`LISTE_SITES`) | conseillé | conseillé | conseillé |
+
+Seule la réception est enregistrée (code et date), pas les fichiers eux-mêmes.
+
+Chaque création est inscrite au journal d'audit (`organization.create`, `agency.create`,
+`organization.documents`), sans mot de passe. Les clients se créent **sur le serveur de l'agence** ; le cloud les reçoit par la
 synchronisation et refuse leur création (`409`).
 
 Écran `/clients` : client et secteur (avec l'aperçu des services), puis administrateur du client.

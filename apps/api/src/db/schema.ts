@@ -43,6 +43,8 @@ export const organizations = pgTable('organizations', {
   sector: text('sector').$type<Sector>().notNull(),
   /** Règles du métier, copiées depuis le modèle de secteur puis ajustables. */
   rules: jsonb('rules').$type<SectorRules>().notNull(),
+  /** Dossier du client : pièces reçues par l'éditeur (codes de CLIENT_DOCUMENTS) et leur date. */
+  documents: jsonb('documents').$type<{ code: string; receivedAt: string }[]>().notNull().default([]),
   createdAt: createdAt(),
 });
 

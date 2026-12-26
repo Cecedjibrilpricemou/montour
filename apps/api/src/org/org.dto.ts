@@ -1,7 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDefined,
+  IsOptional,
   IsEmail,
   IsIn,
   IsInt,
@@ -74,6 +77,37 @@ export class ProvisionDto {
   @ValidateNested()
   @Type(() => AdminAccountDto)
   admin: AdminAccountDto;
+
+  @ApiProperty({
+    required: false,
+    type: [String],
+    example: ['RCCM', 'NIF', 'CONTRAT'],
+    description: 'Pièces du dossier déjà reçues (codes de la liste du secteur, voir docs/api.md)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  documents?: string[];
+}
+
+export class ClientDocumentDto {
+  @ApiProperty({ example: 'RCCM' }) code: string;
+  @ApiProperty({ description: 'Date de réception enregistrée' }) receivedAt: string;
+}
+
+export class UpdateDocumentsDto {
+  @ApiProperty({ type: [String], example: ['RCCM', 'NIF', 'STATUTS'], description: 'Toutes les pièces reçues à ce jour' })
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  received: string[];
+}
+
+export class ClientDocumentsDto {
+  @ApiProperty({ type: [ClientDocumentDto] }) documents: ClientDocumentDto[];
 }
 
 class ClientAgencyDto {
@@ -90,6 +124,7 @@ export class ClientDto {
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: [ClientAgencyDto] }) agencies: ClientAgencyDto[];
   @ApiProperty({ description: 'Administrateurs actifs du client' }) admins: number;
+  @ApiProperty({ type: [ClientDocumentDto], description: 'Pièces du dossier reçues' }) documents: ClientDocumentDto[];
 }
 
 class CreatedAgencyDto {

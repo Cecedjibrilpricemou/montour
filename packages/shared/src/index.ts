@@ -5,3 +5,4 @@ export * from './templates/index.ts';
 export * from './realtime.ts';
 export * from './device.ts';
 export * from './kiosk.ts';
+export * from './client-documents.ts';

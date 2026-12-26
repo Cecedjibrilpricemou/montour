@@ -21,12 +21,12 @@ interface NavItem {
 /** Les espaces du personnel, dans l'ordre du travail : servir, piloter, paramétrer, déployer. */
 export const NAV: NavItem[] = [
   { path: '/agent', label: 'Poste agent', icon: 'ticket', roles: ['AGENT'] },
-  { path: '/supervision', label: 'Supervision', icon: 'chart', roles: ['SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR', 'SUPER_ADMIN'] },
+  { path: '/supervision', label: 'Supervision', icon: 'chart', roles: ['SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR'] },
   {
     path: '/admin',
     label: 'Administration',
     icon: 'settings',
-    roles: ['ADMIN', 'SUPER_ADMIN'],
+    roles: ['ADMIN'],
     sections: [
       { id: 'agencies', label: 'Agences', icon: 'building', clientOnly: true },
       { id: 'users', label: 'Utilisateurs', icon: 'users' },

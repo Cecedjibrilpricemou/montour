@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Req,
   ForbiddenException,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { AccountAccessService } from '../auth/account-access.service.js';
 import { generatePassword } from '../auth/password.js';
 import {
   ApiBadGatewayResponse,
+  ApiBadRequestResponse,
   ApiCookieAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -28,8 +30,10 @@ import { OrgService } from './org.service.js';
 import {
   AgencyCreatedDto,
   AgencyInputDto,
+  ClientDocumentsDto,
   ClientDto,
   ProvisionDto,
+  UpdateDocumentsDto,
   ProvisionedDto,
 } from './org.dto.js';
 
@@ -71,7 +75,7 @@ export class OrgController {
     const password = generatePassword();
     const loginUrl = this.accounts.loginUrl(req);
     const r = await this.org.createClient(
-      { organizationName: dto.organizationName, sector: dto.sector, admin: { ...dto.admin, password } },
+      { organizationName: dto.organizationName, sector: dto.sector, admin: { ...dto.admin, password }, documents: dto.documents },
       (admin) =>
         this.accounts.send(admin, 'welcome', password, loginUrl, dto.organizationName.trim(), 'rien n’a été créé'),
     );
@@ -80,9 +84,39 @@ export class OrgController {
       action: 'organization.create',
       entity: 'organization',
       entityId: r.organization.id,
-      data: { name: r.organization.name, sector: r.organization.sector, adminId: r.admin.id },
+      data: {
+        name: r.organization.name,
+        sector: r.organization.sector,
+        adminId: r.admin.id,
+        documents: r.organization.documents.map((d) => d.code),
+      },
     });
     return { ...r, accessSentTo: r.admin.email };
+  }
+
+  @Put(':organizationId/documents')
+  @ApiOperation({
+    summary: 'Dossier du client : pièces reçues',
+    description:
+      'Remplace la liste des pièces reçues (codes de la liste du secteur). Une pièce déjà reçue garde sa date de réception.',
+  })
+  @ApiOkResponse({ type: ClientDocumentsDto })
+  @ApiBadRequestResponse({ description: 'Pièce inconnue pour ce secteur' })
+  @ApiNotFoundResponse({ description: 'Client introuvable' })
+  async updateDocuments(
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Body() dto: UpdateDocumentsDto,
+    @CurrentUser() u: AuthUser,
+  ) {
+    const r = await this.org.updateDocuments(organizationId, dto.received);
+    await this.audit.log(u, {
+      organizationId,
+      action: 'organization.documents',
+      entity: 'organization',
+      entityId: organizationId,
+      data: { received: r.documents.map((d) => d.code), added: r.added, removed: r.removed },
+    });
+    return { documents: r.documents };
   }
 
   @Post(':organizationId/agencies')

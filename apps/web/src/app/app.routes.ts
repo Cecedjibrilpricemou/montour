@@ -6,7 +6,8 @@ import { roleGuard } from './core/role.guard';
  * - /borne/:agencyId, /ecran/:agencyId, /ecran/:agencyId/guichet/:counterId : équipements
  *   (appairés par `?jeton=…`, voir docs/api.md) ;
  * - /connexion ; puis, dans le cadre commun : /agent, /supervision, /admin, /clients, /profil
- *   (personnel connecté, selon son rôle).
+ *   (personnel connecté, selon son rôle). Le super-administrateur (l'éditeur) n'a que /clients et
+ *   /profil : la supervision et l'administration d'une agence appartiennent au client.
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
@@ -32,13 +33,13 @@ export const routes: Routes = [
       {
         path: 'supervision',
         title: 'Supervision',
-        canActivate: [roleGuard('SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR', 'SUPER_ADMIN')],
+        canActivate: [roleGuard('SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR')],
         loadComponent: () => import('./features/supervision/supervision.page').then((m) => m.SupervisionPage),
       },
       {
         path: 'admin',
         title: 'Administration',
-        canActivate: [roleGuard('ADMIN', 'SUPER_ADMIN')],
+        canActivate: [roleGuard('ADMIN')],
         loadComponent: () => import('./features/admin/admin.page').then((m) => m.AdminPage),
       },
       {

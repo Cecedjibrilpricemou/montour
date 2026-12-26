@@ -38,6 +38,33 @@
           }
         </fieldset>
 
+        @if (documents().length) {
+          <fieldset class="dossier" data-testid="documents">
+            <legend>Dossier du client</legend>
+            <p class="hint">Pièces à demander au client. Cochez celles déjà reçues ; les autres se cochent ensuite
+              sur sa fiche. Le compte peut être ouvert avant que le dossier soit complet.</p>
+            <ul class="docs">
+              @for (d of documents(); track d.code) {
+                <li>
+                  <label class="doc">
+                    <input type="checkbox" name="doc" [value]="d.code" [attr.data-required]="d.required" [checked]="received().includes(d.code)" (change)="toggle(received, d.code)" />
+                    <span class="doc-text">
+                      <span class="doc-label">{{ d.label }}</span>
+                      <small>{{ d.hint }}</small>
+                    </span>
+                    <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
+                  </label>
+                </li>
+              }
+            </ul>
+            @if (progress(sector(), received()); as pr) {
+              <p class="hint progress" [class.ok]="pr.complete" aria-live="polite">
+                {{ pr.complete ? 'Dossier complet.' : pr.done + ' sur ' + pr.total + ' pièces obligatoires reçues.' }}
+              </p>
+            }
+          </fieldset>
+        }
+
         <fieldset>
           <legend>Administrateur du client</legend>
           <div class="field">
@@ -123,6 +150,42 @@ SYNC_TOKEN={{ t }}</pre>
             }
             <span class="quiet since">depuis le {{ c.createdAt | date: 'dd/MM/yyyy' }}</span>
           </div>
+          @if (mode() === 'agency' && docsOf(c.sector).length) {
+            @let pr = progress(c.sector, codes(c));
+            <div class="dossier-line">
+              <span class="state" [class.ok]="pr.complete">
+                <app-icon [name]="pr.complete ? 'check' : 'alert'" [size]="16" />
+                {{ pr.complete ? 'Dossier complet' : 'Dossier : ' + pr.done + ' sur ' + pr.total + ' pièces obligatoires' }}
+              </span>
+              <button class="btn small" type="button" (click)="openDossier(c)" [attr.aria-expanded]="editing() === c.id">
+                Pièces du dossier
+              </button>
+            </div>
+            @if (editing() === c.id) {
+              <form class="dossier-edit" (submit)="$event.preventDefault(); saveDossier(c)">
+                <ul class="docs">
+                  @for (d of docsOf(c.sector); track d.code) {
+                    <li>
+                      <label class="doc">
+                        <input type="checkbox" [name]="'doc-' + c.id" [value]="d.code" [attr.data-required]="d.required" [checked]="draft().includes(d.code)" (change)="toggle(draft, d.code)" />
+                        <span class="doc-text">
+                          <span class="doc-label">{{ d.label }}</span>
+                          <small>
+                            @if (receivedAt(c, d.code); as at) { reçu le {{ at | date: 'dd/MM/yyyy' }} } @else { {{ d.hint }} }
+                          </small>
+                        </span>
+                        <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
+                      </label>
+                    </li>
+                  }
+                </ul>
+                <div class="row">
+                  <button class="btn btn-primary small" type="submit" [disabled]="busy()">Enregistrer le dossier</button>
+                  <button class="btn small" type="button" (click)="editing.set(null)">Annuler</button>
+                </div>
+              </form>
+            }
+          }
           <table>
             <thead><tr><th>Code</th><th>Agence</th><th class="num">Guichets</th></tr></thead>
             <tbody>

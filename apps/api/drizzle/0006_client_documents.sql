@@ -1,0 +1,1 @@
+ALTER TABLE "organizations" ADD COLUMN "documents" jsonb DEFAULT '[]'::jsonb NOT NULL;

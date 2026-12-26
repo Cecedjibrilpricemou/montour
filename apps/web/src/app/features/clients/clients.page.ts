@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, type WritableSignal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { SECTOR_TEMPLATES } from '@qms/shared';
+import { clientDocuments, missingDocuments, SECTOR_TEMPLATES, type ClientDocument } from '@qms/shared';
 import { Api } from '../../core/api';
 import { Toaster } from '../../core/toast';
 import { apiMessage, AuthStore } from '../../core/auth.store';
@@ -48,6 +48,9 @@ export class ClientsPage implements OnInit {
   protected readonly sector = signal<Sector | ''>('');
   protected readonly adminName = signal('');
   protected readonly adminEmail = signal('');
+  /** Pièces du dossier déjà reçues, cochées dans le formulaire. */
+  protected readonly received = signal<string[]>([]);
+  protected readonly documents = computed(() => clientDocuments(this.sector()));
   protected readonly template = computed(() => {
     const s = this.sector();
     return s ? (SECTOR_TEMPLATES[s]?.services ?? []) : [];
@@ -114,19 +117,79 @@ export class ClientsPage implements OnInit {
     return this.run('Client non créé', async () => {
       const sector = this.sector();
       if (!this.canCreate() || !sector) return;
+      const received = this.documents()
+        .map((d) => d.code)
+        .filter((c) => this.received().includes(c));
       const r = await this.api.provisionClient({
         organizationName: this.orgName().trim(),
         sector,
         admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim() },
+        documents: received,
       });
       this.toast.success(
         `Client « ${r.organization.name} » créé`,
         `Le lien de connexion et le mot de passe de son administrateur ont été envoyés à ${r.accessSentTo}. ` +
           'Il créera ensuite ses agences, son personnel et ses équipements.',
       );
+      const missing = missingDocuments(sector, received).length;
+      if (missing)
+        this.toast.warning(
+          `Dossier de « ${r.organization.name} » incomplet`,
+          `${missing} ${missing > 1 ? 'pièces obligatoires' : 'pièce obligatoire'} à recevoir. Cochez-les sur sa fiche à leur arrivée.`,
+        );
       for (const s of [this.orgName, this.adminName, this.adminEmail]) s.set('');
       this.sector.set('');
+      this.received.set([]);
       await this.refreshList();
+    });
+  }
+
+  // Dossier du client
+  protected readonly editing = signal<string | null>(null);
+  protected readonly draft = signal<string[]>([]);
+
+  protected docsOf(sector: string): readonly ClientDocument[] {
+    return clientDocuments(sector);
+  }
+
+  protected toggle(list: WritableSignal<string[]>, code: string): void {
+    const cur = list();
+    list.set(cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code]);
+  }
+
+  /** « 2 sur 7 pièces obligatoires reçues », ou « Dossier complet ». */
+  protected progress(sector: string, received: readonly string[]): { done: number; total: number; complete: boolean } {
+    const required = clientDocuments(sector).filter((d) => d.required);
+    const done = required.filter((d) => received.includes(d.code)).length;
+    return { done, total: required.length, complete: done === required.length };
+  }
+
+  protected codes(c: Client): string[] {
+    return c.documents.map((d) => d.code);
+  }
+
+  protected receivedAt(c: Client, code: string): string | null {
+    return c.documents.find((d) => d.code === code)?.receivedAt ?? null;
+  }
+
+  protected openDossier(c: Client): void {
+    if (this.editing() === c.id) return this.editing.set(null);
+    this.draft.set(this.codes(c));
+    this.editing.set(c.id);
+  }
+
+  protected saveDossier(c: Client): Promise<void> {
+    return this.run(`Dossier de « ${c.name} » non enregistré`, async () => {
+      const order = this.docsOf(c.sector).map((d) => d.code);
+      const received = order.filter((code) => this.draft().includes(code));
+      const { documents } = await this.api.updateClientDocuments(c.id, received);
+      this.clients.update((list) => list.map((x) => (x.id === c.id ? { ...x, documents } : x)));
+      this.editing.set(null);
+      const p = this.progress(c.sector, documents.map((d) => d.code));
+      this.toast.success(
+        `Dossier de « ${c.name} » enregistré`,
+        p.complete ? 'Dossier complet : toutes les pièces obligatoires sont reçues.' : `${p.done} sur ${p.total} pièces obligatoires reçues.`,
+      );
     });
   }
 

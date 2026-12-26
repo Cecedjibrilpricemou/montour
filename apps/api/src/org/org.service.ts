@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { SECTOR_TEMPLATES, type Sector } from '@qms/shared';
+import { clientDocuments, SECTOR_TEMPLATES, unknownDocuments, type Sector } from '@qms/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { UsersService, type PublicUser } from '../auth/users.service.js';
 import { InjectDb, type Db, type DbOrTx } from '../db/db.module.js';
@@ -123,10 +123,16 @@ export class OrgService {
    * transaction (envoi de l'accès) : s'il échoue, rien n'est créé.
    */
   async createClient(
-    input: { organizationName: string; sector: Sector; admin: { email: string; fullName: string; password: string } },
+    input: {
+      organizationName: string;
+      sector: Sector;
+      admin: { email: string; fullName: string; password: string };
+      documents?: string[];
+    },
     afterAdmin: (admin: PublicUser) => Promise<void>,
   ) {
     const template = this.template(input.sector);
+    const documents = this.dossier(input.sector, input.documents ?? [], []);
     try {
       return await this.db.transaction(async (tx) => {
         const [organization] = await tx
@@ -136,6 +142,7 @@ export class OrgService {
             name: input.organizationName.trim(),
             sector: input.sector,
             rules: structuredClone(template.rules),
+            documents,
           })
           .returning();
         await tx.insert(rejectReasons).values(
@@ -152,6 +159,33 @@ export class OrgService {
       if (isUniqueViolation(e)) throw new ConflictException('Un compte existe déjà avec cet e-mail');
       throw e;
     }
+  }
+
+  /**
+   * Pièces reçues, dans l'ordre de la liste du secteur. Une pièce déjà reçue garde sa date ;
+   * un code inconnu pour ce secteur est refusé.
+   */
+  private dossier(sector: Sector, received: string[], current: { code: string; receivedAt: string }[]) {
+    const unknown = unknownDocuments(sector, received);
+    if (unknown.length) throw new BadRequestException(`Pièce inconnue pour ce secteur : ${unknown.join(', ')}`);
+    const now = new Date().toISOString();
+    return clientDocuments(sector)
+      .filter((d) => received.includes(d.code))
+      .map((d) => ({ code: d.code, receivedAt: current.find((c) => c.code === d.code)?.receivedAt ?? now }));
+  }
+
+  /** Dossier du client : remplace la liste des pièces reçues. */
+  async updateDocuments(organizationId: string, received: string[]) {
+    const [organization] = await this.db.select().from(organizations).where(eq(organizations.id, organizationId));
+    if (!organization) throw new NotFoundException('Client introuvable');
+    const documents = this.dossier(organization.sector, received, organization.documents);
+    await this.db.update(organizations).set({ documents }).where(eq(organizations.id, organizationId));
+    const kept = new Set(documents.map((d) => d.code));
+    return {
+      documents,
+      removed: organization.documents.map((d) => d.code).filter((c) => !kept.has(c)),
+      added: documents.map((d) => d.code).filter((c) => !organization.documents.some((d) => d.code === c)),
+    };
   }
 
   /** Nouvelle agence d'un client existant, avec les services du modèle de son secteur. */
@@ -215,6 +249,7 @@ export class OrgService {
         .filter((a) => a.organizationId === o.id)
         .map(({ organizationId: _o, ...a }) => ({ ...a, counters: counterCount.get(a.id) ?? 0 })),
       admins: admins.get(o.id) ?? 0,
+      documents: o.documents,
     }));
   }
 

@@ -41,7 +41,8 @@ describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
   it('le menu ne montre que les espaces permis par le rôle', async () => {
     expect(navLinks((await setup(['ADMIN'])).el)).toEqual(['/supervision', '/admin']);
     TestBed.resetTestingModule();
-    expect(navLinks((await setup(['SUPER_ADMIN'])).el)).toEqual(['/supervision', '/admin', '/clients']);
+    // L'éditeur ne gère que ses clients : ni supervision ni administration d'une agence.
+    expect(navLinks((await setup(['SUPER_ADMIN'])).el)).toEqual(['/clients']);
     TestBed.resetTestingModule();
     expect(navLinks((await setup(['AGENT'])).el)).toEqual(['/agent']);
     TestBed.resetTestingModule();
