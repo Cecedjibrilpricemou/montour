@@ -11,3 +11,6 @@ apps/api/src/generated/
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+# Clés privées TLS : jamais dans le dépôt (sauf celles, factices, des tests)
+*.key
+!apps/api/test/tls/*.key

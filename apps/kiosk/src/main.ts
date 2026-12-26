@@ -5,7 +5,7 @@
  * Configuration : `config.json` dans le dossier de données de l'application
  * (Windows : %APPDATA%\@qms\kiosk\config.json), ou chemin donné par QMS_KIOSK_CONFIG.
  */
-import { app, BrowserWindow, dialog, ipcMain, powerSaveBlocker, screen } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, powerSaveBlocker, screen, session } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PrintableTicket } from '@qms/shared';
@@ -13,6 +13,7 @@ import { kioskUrl, parseConfig, type KioskConfig } from './config.ts';
 import { startHeartbeat } from './heartbeat.ts';
 import { printTicket } from './print.ts';
 import { createPrinter } from './printer.ts';
+import { createServerTrust } from './trust.ts';
 
 const DEV = process.argv.includes('--dev');
 /** Après un échec de chargement (serveur redémarré, coupure réseau), nouvel essai. */
@@ -91,6 +92,21 @@ app.whenReady().then(() => {
     return;
   }
 
+  if (cfg.caFile) {
+    // Serveur en https avec l'autorité de l'agence : la page comme le signe de vie (net.fetch,
+    // même session) n'acceptent que le certificat du serveur configuré, signé par elle.
+    try {
+      const trust = createServerTrust(readFileSync(cfg.caFile, 'utf8'), cfg.serverUrl);
+      session.defaultSession.setCertificateVerifyProc((req, done) =>
+        done(trust(req.hostname, req.certificate.data) === 'accept' ? 0 : -3),
+      );
+    } catch (e) {
+      dialog.showErrorBox('Borne : certificat', e instanceof Error ? e.message : String(e));
+      app.exit(1);
+      return;
+    }
+  }
+
   const printer = createPrinter(cfg.printer);
   ipcMain.handle('qms:print-ticket', async (_e, ticket: unknown) => {
     if (!isPrintableTicket(ticket)) throw new Error('Ticket invalide');
@@ -103,7 +119,7 @@ app.whenReady().then(() => {
   startHeartbeat(cfg, printer, app.getVersion(), (ok) => {
     if (ok !== last) console.log(`[borne] signe de vie ${ok ? 'accepté par le serveur' : 'REFUSÉ ou serveur injoignable'}`);
     last = ok;
-  });
+  }, (input, init) => net.fetch(input instanceof URL ? input.href : input, init));
   createWindow(cfg);
 });
 

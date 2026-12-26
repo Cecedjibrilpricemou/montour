@@ -27,13 +27,19 @@ export async function sendHeartbeat(
 }
 
 /** Signe de vie toutes les 15 s, avec l'état de l'imprimante lu juste avant. */
-export function startHeartbeat(cfg: KioskConfig, printer: Printer, appVersion: string, onResult?: (ok: boolean) => void) {
+export function startHeartbeat(
+  cfg: KioskConfig,
+  printer: Printer,
+  appVersion: string,
+  onResult?: (ok: boolean) => void,
+  fetchFn: typeof fetch = fetch,
+) {
   let running = false;
   const beat = async () => {
     if (running) return;
     running = true;
     try {
-      onResult?.(await sendHeartbeat(cfg, await printer.status(), appVersion));
+      onResult?.(await sendHeartbeat(cfg, await printer.status(), appVersion, fetchFn));
     } finally {
       running = false;
     }

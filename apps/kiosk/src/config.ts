@@ -16,6 +16,11 @@ export interface KioskConfig {
   printer: PrinterConfig;
   /** Plein écran verrouillé (désactiver seulement pour la maintenance). */
   kiosk: boolean;
+  /**
+   * Serveur en https : fichier `ca.crt` de l'autorité de l'agence, si elle n'est pas installée
+   * dans Windows. La borne n'accepte alors que le certificat du serveur signé par elle.
+   */
+  caFile?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,12 +44,20 @@ export function parseConfig(input: unknown): KioskConfig {
   if (typeof c.agencyId !== 'string' || !UUID.test(c.agencyId)) fail('agencyId', "doit être l'identifiant de l'agence");
   if (typeof c.deviceToken !== 'string' || !c.deviceToken.trim()) fail('deviceToken', "est requis (Administration > Équipements)");
 
+  let caFile: string | undefined;
+  if (c.caFile !== undefined && c.caFile !== null && c.caFile !== '') {
+    if (typeof c.caFile !== 'string') fail('caFile', 'doit être le chemin du fichier ca.crt');
+    if (!serverUrl.startsWith('https:')) fail('caFile', 'ne sert qu’avec une adresse https (serverUrl)');
+    caFile = c.caFile;
+  }
+
   return {
     serverUrl,
     agencyId: c.agencyId,
     deviceToken: c.deviceToken.trim(),
     printer: parsePrinter(c.printer),
     kiosk: c.kiosk !== false,
+    ...(caFile ? { caFile } : {}),
   };
 }
 

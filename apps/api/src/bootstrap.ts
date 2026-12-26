@@ -1,7 +1,8 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import type { Env } from './config/env.js';
 import { join } from 'node:path';
 
 /** Configuration commune à l'application réelle et aux tests (préfixe, validation, Swagger). */
@@ -69,4 +70,25 @@ export function serveWebApp(app: NestExpressApplication, dir: string): boolean {
     res.sendFile(index);
   });
   return true;
+}
+
+/**
+ * Certificat et clé du serveur pour HTTPS, lus au démarrage ; undefined sans configuration TLS.
+ * Un fichier illisible arrête le démarrage avec un message qui le nomme.
+ */
+export function httpsOptions(
+  env: Pick<Env, 'TLS_CERT_FILE' | 'TLS_KEY_FILE'>,
+): { cert: Buffer; key: Buffer } | undefined {
+  if (!env.TLS_CERT_FILE || !env.TLS_KEY_FILE) return undefined;
+  const read = (path: string, what: string) => {
+    try {
+      return readFileSync(path);
+    } catch (e) {
+      throw new Error(`${what} HTTPS illisible : ${path} (${(e as NodeJS.ErrnoException).code ?? e})`);
+    }
+  };
+  return {
+    cert: read(env.TLS_CERT_FILE, 'Certificat'),
+    key: read(env.TLS_KEY_FILE, 'Clé'),
+  };
 }

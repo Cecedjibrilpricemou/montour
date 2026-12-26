@@ -40,3 +40,10 @@ test("adresse de la borne : jeton transmis une fois dans l'adresse, puis retiré
   assert.equal(url.origin + url.pathname, 'http://192.168.1.10:3004/borne/01a2b1aa-6cfd-753c-8d04-982dfeee7ddd');
   assert.equal(url.searchParams.get('jeton'), 'jeton-borne');
 });
+
+test('HTTPS : autorité de l’agence (caFile) seulement avec une adresse https', () => {
+  const c = parseConfig({ ...base, serverUrl: 'https://192.168.1.10:3004', caFile: 'C:\\qms\\ca.crt' });
+  assert.equal(c.caFile, 'C:\\qms\\ca.crt');
+  assert.equal(parseConfig(base).caFile, undefined);
+  assert.throws(() => parseConfig({ ...base, caFile: 'ca.crt' }), /caFile.*https/);
+});

@@ -19,6 +19,7 @@ Branche : `lot1/backend`
 | 1.8 | Équipements : enregistrement, jeton d'appairage, signes de vie, alertes (papier, bourrage), borne verrouillée | 12 | ✅ 5 + 10 tests |
 | 1.9 | Tableau de bord en direct, rapport par agent (rejets, tickets ignorés), rapports Excel / PDF | 6, 18 | ✅ 9 tests |
 | 1.10 | Synchronisation agence → cloud : outbox par lots, jeton par agence, contrôles et copie idempotente, cloud en lecture seule, état en supervision | 2, 6 | ✅ 17 tests |
+| 1.11 | Connexions chiffrées en agence : HTTPS/WSS, autorité propre à l'agence (script), confiance de la borne | 14 | ✅ 9 + 6 tests |
 
 **Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle
 sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger complet.

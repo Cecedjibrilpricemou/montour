@@ -60,6 +60,13 @@ ligne est suspendue (slide 9) et tout le reste continue ; l'activité part au re
   (nom, rôles) qui ne permettent aucune connexion ; les comptes du cloud (direction, audit) y sont
   créés à part et ne sont jamais modifiés par une agence.
 
+### Connexions chiffrées
+Sur le réseau de l'agence, l'API sert HTTPS et WSS sur son port quand `TLS_CERT_FILE` et
+`TLS_KEY_FILE` sont renseignés. Le certificat est signé par une autorité propre à chaque agence,
+créée sur place (`scripts/tls/creer-certificats.sh`), sans Internet ni autorité publique : seul
+`ca.crt` est installé sur les postes, écrans et bornes. Dans le cloud, le chiffrement est assuré
+par le proxy du VPS (certificat Let's Encrypt). Détails : [https.md](https.md).
+
 ## 3. Garanties de fiabilité
 
 - Chaque changement d'état d'un ticket est écrit en base **dans une transaction, avant** la diffusion temps réel.

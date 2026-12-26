@@ -253,6 +253,21 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   attente ; cloud relancé : envoyés au tour suivant, bases identiques (20 tickets, 28 événements).
 - Vérification : `npm test` → partagé **37/37**, API **105/105**, web **76/76**, borne **24/24**.
 
+### Connexions chiffrées sur le réseau de l'agence (tests écrits avant le code)
+- **API** : HTTPS (et WSS) sur le même port quand `TLS_CERT_FILE` et `TLS_KEY_FILE` sont donnés ;
+  l'un sans l'autre est refusé au démarrage, un fichier illisible est nommé.
+- **Certificats** : `scripts/tls/creer-certificats.sh` crée une autorité propre à l'agence et le
+  certificat du serveur pour ses adresses ; relancé, il renouvelle le certificat sans changer
+  l'autorité. Certificats factices des tests dans `apps/api/test/tls` ; `*.key` exclu du dépôt ailleurs.
+- **Borne** : clé `caFile` ; la page et le signe de vie (désormais par `net.fetch`, même session)
+  n'acceptent que le certificat du serveur configuré, signé par cette autorité, valide et couvrant
+  l'adresse ; sinon vérification normale du système.
+- **Essai réel** : voir [https.md](https.md). Défaut trouvé : la borne lancée par `electron apps/kiosk`
+  exécute `dist/` ; il faut `npm run build -w @qms/kiosk` après une modification.
+- **Point noté** : quand le chargement échoue, Electron écrit l'adresse de la borne dans son journal,
+  jeton compris (journal local du poste seulement).
+- Vérification : `npm test` → partagé **37/37**, API **114/114**, web **76/76**, borne **30/30**.
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

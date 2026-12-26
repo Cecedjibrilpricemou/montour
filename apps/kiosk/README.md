@@ -22,6 +22,7 @@ l'état de l'imprimante (papier bas ou épuisé, capot ouvert, bourrage, hors li
 | `deviceToken` | Jeton de l'étape 1 |
 | `printer` | Voir ci-dessous |
 | `kiosk` | `true` (plein écran verrouillé) ; `false` seulement pour la maintenance |
+| `caFile` | Serveur en `https://` : chemin du fichier `ca.crt` de l'agence (facultatif si l'autorité est installée dans Windows). La borne n'accepte alors que le certificat du serveur signé par cette autorité |
 
 Imprimante :
 

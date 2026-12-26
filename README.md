@@ -12,6 +12,7 @@ Cahier des charges : `Cahier des charges file attente (6).pptx`.
 |----------|---------|
 | [docs/architecture.md](docs/architecture.md) | Décisions techniques, architecture, cycle de vie d'un ticket, matériel |
 | [docs/lots.md](docs/lots.md) | Découpage en deux lots, livrables et recette |
+| [docs/https.md](docs/https.md) | Connexions chiffrées sur le réseau de l'agence : certificats, installation sur les postes |
 | [docs/journal.md](docs/journal.md) | Journal de développement : ce qui a été fait et comment le vérifier |
 | `http://localhost:3004/api/docs` | Documentation Swagger de l'API (serveur lancé) |
 
