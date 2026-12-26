@@ -9,7 +9,7 @@ import {
   Post,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -24,7 +24,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { CreateUserDto, ResetPasswordDto, UpdateUserDto } from './admin.dto.js';
 
 @ApiTags('Administration')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Roles('ADMIN')
 @Controller('users')
 export class UsersController {

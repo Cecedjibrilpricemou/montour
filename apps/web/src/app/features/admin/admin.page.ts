@@ -113,8 +113,8 @@ export class AdminPage implements OnInit {
     this.agencies.update((list) => list.map((x) => (x.id === a.id ? a : x)));
   }
 
-  protected logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/connexion');
+  protected async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/connexion');
   }
 }

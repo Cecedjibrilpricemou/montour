@@ -7,7 +7,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
@@ -21,7 +21,7 @@ import { ReportsService } from './reports.service.js';
 import { reportFileName, toPdf, toXlsx } from './report-export.js';
 
 @ApiTags('Supervision')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Roles('SUPERVISOR', 'ADMIN', 'AUDITOR')
 @Controller('agencies/:agencyId')
 export class ReportsController {

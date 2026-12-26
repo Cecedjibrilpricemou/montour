@@ -9,8 +9,13 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   /** `agency` : serveur local d'une agence. `cloud` : serveur central multi-agences. */
   APP_MODE: z.enum(['agency', 'cloud']).default('agency'),
-  JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().default('12h'),
+  /** Durée d'une session du personnel (une journée de travail), en heures. */
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(24 * 30).default(12),
+  /**
+   * Cookie de session marqué Secure (envoyé seulement en HTTPS). Par défaut : oui si l'API sert
+   * HTTPS elle-même (TLS_CERT_FILE) ; forcer à true derrière un proxy qui chiffre.
+   */
+  COOKIE_SECURE: z.enum(['true', 'false']).optional(),
   /** Serveur d'agence : adresse du serveur central. Sans elle, l'agence fonctionne seule. */
   CLOUD_URL: z.string().url().optional(),
   /** Serveur d'agence : jeton délivré par le super-administrateur du cloud (`POST /api/sync/credentials`). */

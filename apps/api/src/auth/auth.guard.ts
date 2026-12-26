@@ -6,19 +6,23 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
 import type { Role } from '@qms/shared';
 import { IS_PUBLIC, ROLES } from './decorators.js';
-import type { AuthUser } from './auth.types.js';
+import { SESSION_COOKIE, readCookie, sameOrigin } from './cookies.js';
+import { SessionsService } from './sessions.service.js';
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
- * Garde globale : toute route exige un jeton valide, sauf celles marquées `@Public()`.
- * Puis vérifie les rôles déclarés par `@Roles(...)`.
+ * Garde globale :
+ * 1. toute requête qui modifie quelque chose doit venir de la même origine (anti-CSRF) ;
+ * 2. toute route exige une session valide (cookie `qms_session`), sauf celles marquées `@Public()` ;
+ * 3. les rôles déclarés par `@Roles(...)` sont vérifiés (SUPER_ADMIN passe toujours).
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    private readonly jwt: JwtService,
+    private readonly sessions: SessionsService,
     private readonly reflector: Reflector,
   ) {}
 
@@ -26,35 +30,28 @@ export class AuthGuard implements CanActivate {
     // Socket.IO : la connexion est authentifiée une fois pour toutes par la passerelle
     // (RealtimeGateway.authenticate) ; chaque message vérifie ensuite ses propres droits.
     if (ctx.getType() !== 'http') return true;
-    const targets = [ctx.getHandler(), ctx.getClass()];
-    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets))
-      return true;
-
     const req = ctx.switchToHttp().getRequest();
-    const [scheme, token] = String(req.headers.authorization ?? '').split(' ');
-    if (scheme !== 'Bearer' || !token)
-      throw new UnauthorizedException('Connexion requise');
 
-    let user: AuthUser;
-    try {
-      user = await this.jwt.verifyAsync<AuthUser>(token);
-    } catch {
-      throw new UnauthorizedException('Session expirée ou invalide');
+    if (!SAFE_METHODS.has(req.method) && !sameOrigin(req.headers.origin, req.headers.host)) {
+      throw new ForbiddenException("Requête refusée : origine différente de celle du serveur");
     }
+
+    const targets = [ctx.getHandler(), ctx.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+
+    const token = readCookie(req.headers.cookie, SESSION_COOKIE);
+    if (!token) throw new UnauthorizedException('Connexion requise');
+    const user = await this.sessions.resolve(token);
+    if (!user) throw new UnauthorizedException('Session expirée ou invalide');
     req.user = user;
 
-    const roles = this.reflector.getAllAndOverride<Role[] | undefined>(
-      ROLES,
-      targets,
-    );
+    const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets);
     if (
       roles?.length &&
       !user.roles.includes('SUPER_ADMIN') &&
       !roles.some((r) => user.roles.includes(r))
     ) {
-      throw new ForbiddenException(
-        "Vous n'avez pas les droits pour cette action",
-      );
+      throw new ForbiddenException("Vous n'avez pas les droits pour cette action");
     }
     return true;
   }

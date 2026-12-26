@@ -112,9 +112,8 @@ export class SupervisionPage implements OnInit, OnDestroy {
   }
 
   private listen(): void {
-    const token = this.auth.token();
-    if (!token) return;
-    const conn = (this.conn = this.realtime.connect({ token }, this.destroyRef));
+    if (!this.auth.isLoggedIn()) return;
+    const conn = (this.conn = this.realtime.connect({ staff: true }, this.destroyRef));
     let first = true;
     conn.onConnect(() => {
       this.connected.set(true);
@@ -257,8 +256,8 @@ export class SupervisionPage implements OnInit, OnDestroy {
     }
   }
 
-  protected logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/connexion');
+  protected async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/connexion');
   }
 }

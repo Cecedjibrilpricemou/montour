@@ -23,7 +23,7 @@ export async function renderPage<T>(
       { provide: SOCKET_FACTORY, useValue: fakeSocketFactory(sockets) },
     ],
   });
-  TestBed.inject(AuthStore).setSession('jwt', {
+  TestBed.inject(AuthStore).setUser({
     id: 'u-admin',
     email: 'admin@b.c',
     fullName: 'Kadiatou Barry',

@@ -287,6 +287,25 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   dernier envoi ne bougeait pas pour une agence calme : le cloud note désormais chaque contact.
 - Vérification : `npm test` → partagé **37/37**, API **123/123**, web **86/86**, borne **30/30**.
 
+### Sessions du personnel en base, cookie HttpOnly (tests écrits avant le code)
+- **Demande** : des sessions en base portées par un cookie, à la place du JWT gardé dans le
+  navigateur ; priorité au serveur local.
+- **API** : table `sessions` (migration `0003_sessions`) qui ne garde que l'empreinte SHA-256 du
+  secret ; `POST /api/auth/login` pose `qms_session` (HttpOnly, SameSite=Strict, Path=/, 12 h,
+  `Secure` en HTTPS ou avec `COOKIE_SECURE=true`) et ne renvoie que `{ user }` ; `POST /api/auth/logout`
+  (`204`) ; la garde relit session et compte à chaque requête (rôle changé = effet immédiat).
+  Compte désactivé ou mot de passe changé par l'administrateur : toutes ses sessions supprimées et
+  ses connexions Socket.IO coupées. Purge horaire des sessions expirées. Anti-CSRF : origine
+  différente sur POST/PATCH/PUT/DELETE → `403`. CORS retiré, `@nestjs/jwt` et `JWT_SECRET` supprimés.
+  Swagger : schéma `cookie` à la place de `bearer`.
+- **Web** : plus rien dans le navigateur (l'ancien jeton `qms.session` est effacé au chargement) ;
+  la session est retrouvée par `GET /api/auth/me` avant la première navigation ; déconnexion par
+  `POST /api/auth/logout` ; temps réel du personnel sans jeton (cookie de la poignée de main).
+- **Essai dans le navigateur** : connexion agent, cookie invisible pour la page, session retrouvée
+  après rechargement, déconnexion → `401` puis retour à la page de connexion ; supervision connectée
+  en temps réel à travers le proxy de développement.
+- Vérification : `npm test` → partagé **37/37**, API **135/135**, web **92/92**, borne **30/30**.
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

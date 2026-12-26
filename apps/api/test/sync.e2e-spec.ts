@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { eq, isNull } from 'drizzle-orm';
-import { createTestApp, getDb, resetDb } from './helpers.js';
+import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency, service, type Agency } from './fixtures.js';
 import { TEST_CLOUD_DB_URL } from './global-setup.js';
 import { UsersService } from '../src/auth/users.service.js';
@@ -35,7 +35,7 @@ describe('Synchronisation agence → cloud', () => {
   const agencyDb = () => getDb(agency);
   const sender = () => agency.get(SyncSender);
   const login = async (http: ReturnType<typeof request>, email: string) =>
-    `Bearer ${(await http.post('/api/auth/login').send({ email, password: PWD }).expect(201)).body.accessToken}`;
+    sessionCookie(await http.post('/api/auth/login').send({ email, password: PWD }).expect(201));
 
   /** Le super-administrateur du cloud autorise l'agence (jeton connu pour configurer l'agence). */
   const authorize = (a: Agency) =>
@@ -103,7 +103,7 @@ describe('Synchronisation agence → cloud', () => {
     it('le super-administrateur délivre un jeton de synchronisation, montré une seule fois', async () => {
       const res = await cloudHttp
         .post('/api/sync/credentials')
-        .set('Authorization', superAdmin)
+        .set('Cookie', superAdmin)
         .send({ organizationId: bank.organization.id, agencyId: bank.agency.id })
         .expect(201);
       expect(res.body.token).toMatch(/^[A-Za-z0-9_-]{40,}$/);
@@ -113,13 +113,13 @@ describe('Synchronisation agence → cloud', () => {
         .expect(200);
       expect(who.body).toEqual({ organizationId: bank.organization.id, agencyId: bank.agency.id });
       // Chaque contact compte, même sans données : une agence calme n'a pas l'air hors service.
-      const list = await cloudHttp.get('/api/sync/agencies').set('Authorization', superAdmin).expect(200);
+      const list = await cloudHttp.get('/api/sync/agencies').set('Cookie', superAdmin).expect(200);
       expect(list.body[0].lastSyncAt).toEqual(expect.any(String));
 
       // Un nouveau jeton remplace l'ancien.
       await cloudHttp
         .post('/api/sync/credentials')
-        .set('Authorization', superAdmin)
+        .set('Cookie', superAdmin)
         .send({ organizationId: bank.organization.id, agencyId: bank.agency.id })
         .expect(201);
       await cloudHttp.get('/api/sync/whoami').set(SYNC_TOKEN_HEADER, res.body.token).expect(401);
@@ -138,7 +138,7 @@ describe('Synchronisation agence → cloud', () => {
       });
       await cloudHttp
         .post('/api/sync/credentials')
-        .set('Authorization', await login(cloudHttp, 'admin@cloud.test'))
+        .set('Cookie', await login(cloudHttp, 'admin@cloud.test'))
         .send({ organizationId: bank.organization.id, agencyId: bank.agency.id })
         .expect(403);
     });
@@ -239,7 +239,7 @@ describe('Synchronisation agence → cloud', () => {
       });
       const status = await agencyHttp
         .get('/api/sync/status')
-        .set('Authorization', await login(agencyHttp, 'chef@agence.test'))
+        .set('Cookie', await login(agencyHttp, 'chef@agence.test'))
         .expect(200);
       expect(status.body).toMatchObject({ mode: 'agency', enabled: true, pending: pending.length, lastSuccessAt: null });
       expect(status.body.lastError).toMatch(/401/);
@@ -349,7 +349,7 @@ describe('Synchronisation agence → cloud', () => {
       // Les clients se créent sur le serveur de l'agence ; le cloud les reçoit par la synchronisation.
       await cloudHttp
         .post('/api/organizations/provision')
-        .set('Authorization', superAdmin)
+        .set('Cookie', superAdmin)
         .send({ organizationName: 'X', sector: 'BANK', agencyCode: 'X', agencyName: 'X', counterCount: 1 })
         .expect(409);
     });
@@ -362,12 +362,12 @@ describe('Synchronisation agence → cloud', () => {
       const day = serviceDayOf(new Date(), 'Africa/Conakry');
       const dash = await cloudHttp
         .get(`/api/agencies/${bank.agency.id}/dashboard`)
-        .set('Authorization', superAdmin)
+        .set('Cookie', superAdmin)
         .expect(200);
       expect(dash.body).toMatchObject({ serviceDay: day, served: 2 });
       expect(dash.body.agents).toEqual([expect.objectContaining({ agentId, fullName: 'Aïssatou Bah', served: 2 })]);
 
-      const list = await cloudHttp.get('/api/sync/agencies').set('Authorization', superAdmin).expect(200);
+      const list = await cloudHttp.get('/api/sync/agencies').set('Cookie', superAdmin).expect(200);
       expect(list.body).toEqual([
         expect.objectContaining({ agencyId: bank.agency.id, agencyName: 'Agence de test', lastSyncAt: expect.any(String) }),
       ]);

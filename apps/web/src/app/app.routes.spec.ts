@@ -13,7 +13,7 @@ describe('Routes et accès par rôle', () => {
   let harness: RouterTestingHarness;
 
   const as = (roles: Role[]) =>
-    TestBed.inject(AuthStore).setSession('jwt', {
+    TestBed.inject(AuthStore).setUser({
       id: 'u1',
       email: 'x@y.z',
       fullName: 'X',

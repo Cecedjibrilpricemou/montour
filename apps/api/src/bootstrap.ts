@@ -8,7 +8,8 @@ import { join } from 'node:path';
 /** Configuration commune à l'application réelle et aux tests (préfixe, validation, Swagger). */
 export function configureApp(app: INestApplication): INestApplication {
   app.setGlobalPrefix('api');
-  app.enableCors();
+  // Pas de CORS : l'application web est servie par le même serveur (même origine), et la
+  // session tient dans un cookie SameSite=Strict.
   // Les lots de synchronisation agence → cloud dépassent la limite par défaut (100 ko).
   (app as NestExpressApplication).useBodyParser('json', { limit: '2mb' });
   app.useGlobalPipes(
@@ -26,14 +27,16 @@ export function configureApp(app: INestApplication): INestApplication {
       [
         'API du serveur local (agence) et du cloud : borne, poste agent, affichages, administration.',
         '',
-        '**Authentification** : `POST /api/auth/login` renvoie un jeton à passer dans `Authorization: Bearer …`.',
+        '**Authentification** : `POST /api/auth/login` ouvre une session (enregistrée en base) et pose le cookie ' +
+          'HttpOnly `qms_session`. Le navigateur le renvoie seul ; `POST /api/auth/logout` la ferme. ' +
+          'Toute requête qui modifie quelque chose doit venir de la même origine que le serveur.',
         '',
         '**Temps réel** : Socket.IO sur le même port. Événements : `ticket.offered`, `ticket.called`, ' +
           '`ticket.updated`, `queue.changed`.',
       ].join('\n'),
     )
     .setVersion('0.1.0')
-    .addBearerAuth()
+    .addCookieAuth('qms_session')
     .build();
   SwaggerModule.setup(
     'api/docs',

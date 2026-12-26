@@ -7,17 +7,18 @@ import { DeviceStore } from './device.store';
 
 const isApi = (url: string) => url.startsWith('/api/');
 
-/** Jeton de session ; une session expirée renvoie à la page de connexion. */
+/**
+ * La session voyage dans le cookie HttpOnly (même origine) : rien à ajouter aux requêtes.
+ * Une session expirée ou révoquée (401) renvoie à la page de connexion.
+ */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!isApi(req.url)) return next(req);
   const auth = inject(AuthStore);
   const router = inject(Router);
-  const token = auth.token();
-  const withAuth = token && !req.url.endsWith('/auth/login') ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
-  return next(withAuth).pipe(
+  return next(req).pipe(
     catchError((e: unknown) => {
-      if (e instanceof HttpErrorResponse && e.status === 401 && token) {
-        auth.logout();
+      if (e instanceof HttpErrorResponse && e.status === 401 && auth.isLoggedIn() && !req.url.endsWith('/auth/login')) {
+        auth.setUser(null);
         void router.navigateByUrl('/connexion');
       }
       return throwError(() => e);

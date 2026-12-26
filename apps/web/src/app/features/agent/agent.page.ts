@@ -108,9 +108,8 @@ export class AgentPage implements OnInit, OnDestroy {
     }
     void this.load(agencyId);
 
-    const token = this.auth.token();
-    if (token) {
-      const conn = this.realtime.connect({ token }, this.destroyRef);
+    if (this.auth.isLoggedIn()) {
+      const conn = this.realtime.connect({ staff: true }, this.destroyRef);
       let first = true;
       conn.onConnect(() => {
         this.connected.set(true);
@@ -283,7 +282,7 @@ export class AgentPage implements OnInit, OnDestroy {
         /* le chef d'agence pourra le fermer */
       }
     }
-    this.auth.logout();
+    await this.auth.logout();
     await this.router.navigateByUrl('/connexion');
   }
 }

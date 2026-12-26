@@ -10,7 +10,7 @@ import {
   Put,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -74,7 +74,7 @@ class CounterWithServicesDto extends CounterDto {
 
 /** Paramétrage des services, guichets et motifs de rejet (slide 6). */
 @ApiTags('Administration')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Controller()
 export class SettingsController {
   constructor(

@@ -1,6 +1,6 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiOkResponse,
   ApiOperation,
   ApiQuery,
@@ -13,7 +13,7 @@ import { QueueService } from './queue.service.js';
 import { TicketDto } from './queue.dto.js';
 
 @ApiTags('Supervision')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Roles('SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR')
 @Controller()
 export class SupervisionController {

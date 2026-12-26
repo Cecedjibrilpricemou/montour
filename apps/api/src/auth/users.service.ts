@@ -5,6 +5,7 @@ import type { Role } from '@qms/shared';
 import { InjectDb, type Db, type DbOrTx } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
 import { users } from '../db/schema.js';
+import { SessionsService } from './sessions.service.js';
 
 export interface CreateUserInput {
   email: string;
@@ -24,7 +25,10 @@ export function toPublicUser(u: typeof users.$inferSelect): PublicUser {
 
 @Injectable()
 export class UsersService {
-  constructor(@InjectDb() private readonly db: Db) {}
+  constructor(
+    @InjectDb() private readonly db: Db,
+    private readonly sessions: SessionsService,
+  ) {}
 
   /** `tx` : pour créer le compte dans une transaction plus large (création d'un client). */
   async create(input: CreateUserInput, tx: DbOrTx = this.db): Promise<PublicUser> {
@@ -62,6 +66,8 @@ export class UsersService {
       .set(patch)
       .where(eq(users.id, id))
       .returning();
+    // Compte désactivé : ses sessions (et connexions temps réel) tombent immédiatement.
+    if (patch.active === false) await this.sessions.revokeUser(id);
     return toPublicUser(u);
   }
 
@@ -72,6 +78,8 @@ export class UsersService {
         passwordHash: await argon2.hash(password, { type: argon2.argon2id }),
       })
       .where(eq(users.id, id));
+    // Mot de passe changé : les sessions ouvertes avec l'ancien sont fermées.
+    await this.sessions.revokeUser(id);
   }
 
   async listByOrganization(organizationId: string | null) {

@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiBody,
   ApiCreatedResponse,
   ApiHeader,
@@ -92,7 +92,7 @@ export class SyncController {
   }
 
   @Get('status')
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @Roles('ADMIN', 'SUPERVISOR')
   @ApiOperation({ summary: 'État de l’envoi vers le cloud (serveur d’agence)' })
   @ApiOkResponse({ type: SyncStatusDto })
@@ -101,7 +101,7 @@ export class SyncController {
   }
 
   @Post('credentials')
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @Roles('SUPER_ADMIN')
   @ApiOperation({
     summary: 'Autoriser une agence à envoyer son activité (cloud)',
@@ -122,7 +122,7 @@ export class SyncController {
   }
 
   @Get('agencies')
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @Roles('ADMIN', 'SUPERVISOR', 'AUDITOR')
   @ApiOperation({ summary: 'Agences reliées au cloud et date de leur dernier envoi (cloud)' })
   @ApiOkResponse({ type: [SyncAgencyDto] })

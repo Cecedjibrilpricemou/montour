@@ -203,8 +203,8 @@ export class ClientsPage implements OnInit {
     void navigator.clipboard?.writeText(text).catch(() => undefined);
   }
 
-  protected logout(): void {
-    this.auth.logout();
-    void this.router.navigateByUrl('/connexion');
+  protected async logout(): Promise<void> {
+    await this.auth.logout();
+    await this.router.navigateByUrl('/connexion');
   }
 }

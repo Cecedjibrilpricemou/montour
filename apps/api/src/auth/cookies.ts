@@ -1,0 +1,34 @@
+/** Nom du cookie qui porte la session du personnel. */
+export const SESSION_COOKIE = 'qms_session';
+
+/** Lit un cookie dans l'en-tête `Cookie` (sans dépendance : un seul cookie nous intéresse). */
+export function readCookie(header: string | undefined, name: string): string | undefined {
+  if (!header) return undefined;
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0 || part.slice(0, i).trim() !== name) continue;
+    const value = part.slice(i + 1).trim();
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Une requête qui modifie quelque chose doit venir de la même origine que le serveur.
+ * Le navigateur envoie toujours `Origin` sur un POST/PATCH/PUT/DELETE ; les clients hors
+ * navigateur (borne, synchronisation, curl) n'en envoient pas et ne portent pas de cookie
+ * de session. Complète SameSite=Strict contre les requêtes forgées (CSRF).
+ */
+export function sameOrigin(origin: string | undefined, host: string | undefined): boolean {
+  if (!origin) return true;
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}

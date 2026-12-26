@@ -30,7 +30,16 @@ export function getDb(app: INestApplication): Db {
 /** Vide toutes les tables entre deux tests. */
 export async function resetDb(db: Db): Promise<void> {
   await db.execute(sql`
-    TRUNCATE sync_credentials, outbox, audit_logs, devices, ticket_events, ticket_steps, tickets, daily_sequences,
+    TRUNCATE sessions, sync_credentials, outbox, audit_logs, devices, ticket_events, ticket_steps, tickets, daily_sequences,
       reject_reasons, counter_services, counters, users, services, agencies, organizations
     RESTART IDENTITY CASCADE`);
+}
+
+/** Cookie de session posé par `POST /api/auth/login`, à renvoyer tel quel : `.set('Cookie', …)`. */
+export function sessionCookie(res: { headers: Record<string, unknown> }): string {
+  const raw = res.headers['set-cookie'];
+  const list = Array.isArray(raw) ? raw : raw ? [String(raw)] : [];
+  const c = list.find((x: string) => x.startsWith('qms_session='));
+  if (!c) throw new Error('Pas de cookie de session dans la réponse');
+  return c.split(';')[0];
 }

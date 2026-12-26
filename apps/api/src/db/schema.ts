@@ -321,3 +321,23 @@ export const syncCredentials = pgTable(
   },
   (t) => [uniqueIndex('sync_credentials_token_hash_uq').on(t.tokenHash)],
 );
+
+/**
+ * Sessions du personnel. Le navigateur ne garde qu'un cookie HttpOnly ; la base garde son
+ * empreinte SHA-256 (`id`) : une session se révoque en supprimant la ligne.
+ */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    expiresAt: ts('expires_at').notNull(),
+    lastSeenAt: ts('last_seen_at').notNull().defaultNow(),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
+);

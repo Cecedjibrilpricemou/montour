@@ -6,6 +6,10 @@ import { authInterceptor, deviceInterceptor } from './http-interceptors';
 import { AuthStore } from './auth.store';
 import { DeviceStore } from './device.store';
 
+const user = {
+  id: 'u1', email: 'a@b.gn', fullName: 'A', roles: ['AGENT' as const], organizationId: 'o1', agencyId: 'a1', active: true,
+};
+
 describe('Intercepteurs HTTP', () => {
   let http: HttpClient;
   let ctrl: HttpTestingController;
@@ -24,10 +28,10 @@ describe('Intercepteurs HTTP', () => {
   });
   afterEach(() => ctrl.verify());
 
-  it('ajoute le jeton de session aux appels de l’API', () => {
-    TestBed.inject(AuthStore).setSession('jwt-1', null);
+  it('aucun jeton dans les en-têtes : la session voyage dans le cookie HttpOnly', () => {
+    TestBed.inject(AuthStore).setUser(user);
     http.get('/api/agent/current').subscribe();
-    expect(ctrl.expectOne('/api/agent/current').request.headers.get('Authorization')).toBe('Bearer jwt-1');
+    expect(ctrl.expectOne('/api/agent/current').request.headers.has('Authorization')).toBe(false);
   });
 
   it('ajoute le jeton d’équipement si la borne est appairée', () => {
@@ -38,17 +42,24 @@ describe('Intercepteurs HTTP', () => {
 
   it('session expirée (401) : déconnexion et retour à la page de connexion', () => {
     const auth = TestBed.inject(AuthStore);
-    auth.setSession('jwt-1', null);
+    auth.setUser(user);
     const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     http.get('/api/agent/current').subscribe({ error: () => undefined });
     ctrl.expectOne('/api/agent/current').flush({}, { status: 401, statusText: 'Unauthorized' });
-    expect(auth.token()).toBeNull();
+    expect(auth.isLoggedIn()).toBe(false);
     expect(nav).toHaveBeenCalledWith('/connexion');
   });
 
+  it('401 sans être connecté (borne, écran) : pas de redirection', () => {
+    const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    http.get('/api/auth/me').subscribe({ error: () => undefined });
+    ctrl.expectOne('/api/auth/me').flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(nav).not.toHaveBeenCalled();
+  });
+
   it("n'ajoute rien aux requêtes hors API", () => {
-    TestBed.inject(AuthStore).setSession('jwt-1', null);
+    TestBed.inject(DeviceStore).pair('device-tok');
     http.get('/assets/x.json').subscribe();
-    expect(ctrl.expectOne('/assets/x.json').request.headers.has('Authorization')).toBe(false);
+    expect(ctrl.expectOne('/assets/x.json').request.headers.has('X-Device-Token')).toBe(false);
   });
 });

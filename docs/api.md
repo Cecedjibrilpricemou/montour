@@ -7,8 +7,21 @@ La documentation de référence est **Swagger**, générée à partir du code :
 | `http://<serveur>:3004/api/docs` | Interface Swagger (essayer les routes depuis le navigateur) |
 | `http://<serveur>:3004/api/docs-json` | Contrat OpenAPI (JSON) pour générer des clients (Angular, mobile, intégrateurs) |
 
-Pour tester une route protégée dans Swagger : `POST /api/auth/login`, copier `accessToken`,
-cliquer sur **Authorize** et coller le jeton.
+## Authentification du personnel : session en base, cookie HttpOnly
+
+- `POST /api/auth/login` `{ email, password }` → `201 { user }` et le cookie `qms_session`
+  (HttpOnly, SameSite=Strict, 12 h). **Aucun jeton dans la réponse** : le navigateur renvoie le
+  cookie seul, la page ne peut pas le lire.
+- `GET /api/auth/me` → l'utilisateur de la session (`401` sans session valide).
+- `POST /api/auth/logout` → `204` ; la session est supprimée en base et le cookie effacé.
+- Une session tombe aussitôt si le compte est désactivé ou si l'administrateur change son mot de
+  passe ; les rôles sont relus à chaque requête.
+- Toute requête POST / PATCH / PUT / DELETE venue d'une autre origine que le serveur est refusée
+  (`403`). Les clients hors navigateur (borne, synchronisation, curl) n'envoient pas d'`Origin`.
+
+Dans Swagger (même origine) : se connecter avec `POST /api/auth/login` ; le cookie est posé et
+envoyé avec les essais suivants. Avec curl : `curl -c cookies.txt …/api/auth/login` puis
+`curl -b cookies.txt …`.
 
 ## Groupes de routes
 
@@ -17,10 +30,10 @@ cliquer sur **Authorize** et coller le jeton.
 | Santé | Supervision, script de redémarrage | Aucune |
 | Authentification | Personnel | — |
 | Borne et affichages | Borne, grand écran, écrans de guichet | Aucune si l'agence n'est pas verrouillée ; sinon en-tête `X-Device-Token` |
-| Équipements | Administrateur (appairage), équipements (signes de vie) | Jeton utilisateur / `X-Device-Token` |
-| Poste agent | Agents (et accueil / chef pour transfert, attente, annulation) | Jeton, rôle `AGENT` |
-| Supervision | Chef d'agence, accueil, administrateur, audit | Jeton + accès à l'agence |
-| Clients | Éditeur du logiciel (super-administrateur) | Jeton, rôle `SUPER_ADMIN` |
+| Équipements | Administrateur (appairage), équipements (signes de vie) | Session / `X-Device-Token` |
+| Poste agent | Agents (et accueil / chef pour transfert, attente, annulation) | Session, rôle `AGENT` |
+| Supervision | Chef d'agence, accueil, administrateur, audit | Session + accès à l'agence |
+| Clients | Éditeur du logiciel (super-administrateur) | Session, rôle `SUPER_ADMIN` |
 
 ## Parcours type (slide 3)
 
@@ -41,8 +54,9 @@ autre agent. Au-delà de 3 appels : `no-show` ou `hold`.
 ## Temps réel (Socket.IO, même port)
 
 ```js
-// Poste agent : jeton de connexion
-io('http://serveur:3004', { auth: { token } });
+// Personnel (poste agent, supervision) : le cookie de session part avec la connexion
+// (page servie par le même serveur) ; coupée aussitôt si la session est révoquée.
+io('http://serveur:3004', { auth: {} });
 // Grand écran ou écran de guichet : jeton d'appairage de l'équipement
 io('http://serveur:3004', { auth: { deviceToken } });
 // (ou identifiant de l'agence seul, si l'agence n'est pas verrouillée)

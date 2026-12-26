@@ -17,7 +17,6 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://djibril:djibril_dev@localhost:3005/qms_test',
-      JWT_SECRET: 'test-secret-test-secret-test-secret-0123',
     },
   },
 });

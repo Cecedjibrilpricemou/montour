@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { io, type Socket } from 'socket.io-client';
 import { firstValueFrom, filter, timeout } from 'rxjs';
-import { createTestApp, getDb, resetDb } from './helpers.js';
+import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency, service, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 import { QueueEvents } from '../src/queue/queue-events.js';
@@ -19,10 +19,10 @@ describe('Équipements : appairage, signes de vie, alertes, borne verrouillée (
   const sockets: Socket[] = [];
 
   const login = async (email: string) =>
-    `Bearer ${(await http.post('/api/auth/login').send({ email, password: PWD }).expect(201)).body.accessToken}`;
+    sessionCookie(await http.post('/api/auth/login').send({ email, password: PWD }).expect(201));
 
   const register = async (type = 'KIOSK', name = 'Borne entrée', agencyId = bank.agency.id) =>
-    (await http.post(`/api/agencies/${agencyId}/devices`).set('Authorization', admin).send({ type, name }).expect(201)).body;
+    (await http.post(`/api/agencies/${agencyId}/devices`).set('Cookie', admin).send({ type, name }).expect(201)).body;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -53,14 +53,14 @@ describe('Équipements : appairage, signes de vie, alertes, borne verrouillée (
     expect(created.token.length).toBeGreaterThanOrEqual(40);
     expect(created.device).toMatchObject({ type: 'KIOSK', name: 'Borne entrée', online: false });
 
-    const list = await http.get(`/api/agencies/${bank.agency.id}/devices`).set('Authorization', admin).expect(200);
+    const list = await http.get(`/api/agencies/${bank.agency.id}/devices`).set('Cookie', admin).expect(200);
     expect(list.body).toHaveLength(1);
     expect(JSON.stringify(list.body)).not.toContain(created.token);
     expect(list.body[0]).not.toHaveProperty('tokenHash');
   });
 
   it("un agent ne peut pas enregistrer d'équipement (403)", async () => {
-    await http.post(`/api/agencies/${bank.agency.id}/devices`).set('Authorization', agent).send({ type: 'KIOSK', name: 'X' }).expect(403);
+    await http.post(`/api/agencies/${bank.agency.id}/devices`).set('Cookie', agent).send({ type: 'KIOSK', name: 'X' }).expect(403);
   });
 
   it("signe de vie : l'équipement apparaît en ligne avec son état", async () => {
@@ -72,7 +72,7 @@ describe('Équipements : appairage, signes de vie, alertes, borne verrouillée (
       .expect(201);
     expect(res.body.serverTime).toEqual(expect.any(String));
 
-    const [d] = (await http.get(`/api/agencies/${bank.agency.id}/devices`).set('Authorization', admin)).body;
+    const [d] = (await http.get(`/api/agencies/${bank.agency.id}/devices`).set('Cookie', admin)).body;
     expect(d).toMatchObject({ online: true, problems: [], state: { appVersion: '0.1.0' } });
   });
 
@@ -98,18 +98,18 @@ describe('Équipements : appairage, signes de vie, alertes, borne verrouillée (
     sub.unsubscribe();
     expect(repeated).toBe(false);
 
-    const [d] = (await http.get(`/api/agencies/${bank.agency.id}/devices`).set('Authorization', admin)).body;
+    const [d] = (await http.get(`/api/agencies/${bank.agency.id}/devices`).set('Cookie', admin)).body;
     expect(d.problems).toEqual(['PAPER_OUT']);
   });
 
   it('équipement retiré : son jeton ne fonctionne plus', async () => {
     const { token, device } = await register();
-    await http.delete(`/api/devices/${device.id}`).set('Authorization', admin).expect(200);
+    await http.delete(`/api/devices/${device.id}`).set('Cookie', admin).expect(200);
     await http.post('/api/devices/heartbeat').set('X-Device-Token', token).send({ state: {} }).expect(401);
   });
 
   describe('Borne verrouillée aux équipements enregistrés', () => {
-    const lock = () => http.patch(`/api/agencies/${bank.agency.id}`).set('Authorization', admin).send({ kioskLocked: true }).expect(200);
+    const lock = () => http.patch(`/api/agencies/${bank.agency.id}`).set('Cookie', admin).send({ kioskLocked: true }).expect(200);
     const take = (token?: string) => {
       const r = http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, 'C').id });
       return token ? r.set('X-Device-Token', token) : r;
@@ -138,7 +138,7 @@ describe('Équipements : appairage, signes de vie, alertes, borne verrouillée (
       });
       const admin2 = await login('admin2@d.test');
       const foreign = (
-        await http.post(`/api/agencies/${otherAgency.agency.id}/devices`).set('Authorization', admin2).send({ type: 'KIOSK', name: 'Borne B' }).expect(201)
+        await http.post(`/api/agencies/${otherAgency.agency.id}/devices`).set('Cookie', admin2).send({ type: 'KIOSK', name: 'Borne B' }).expect(201)
       ).body.token;
       await lock();
       await take(foreign).expect(403);

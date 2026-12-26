@@ -78,7 +78,7 @@ describe('Supervision en direct (slides 6 et 12)', () => {
         { provide: SOCKET_FACTORY, useValue: fakeSocketFactory(sockets) },
       ],
     });
-    TestBed.inject(AuthStore).setSession('jwt', {
+    TestBed.inject(AuthStore).setUser({
       id: 'u1', email: 'chef@b.c', fullName: 'Fatoumata Sylla', roles, organizationId: 'o1', agencyId, active: true,
     });
     http = TestBed.inject(HttpTestingController);

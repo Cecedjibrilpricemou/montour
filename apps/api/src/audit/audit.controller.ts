@@ -6,7 +6,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -16,7 +16,7 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { AuditService } from './audit.service.js';
 
 @ApiTags('Audit')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Roles('ADMIN', 'AUDITOR')
 @Controller('audit')
 export class AuditController {

@@ -7,7 +7,7 @@ import {
   Post,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
@@ -29,7 +29,7 @@ import {
 
 /** Clients (banques, hôpitaux, cliniques) : réservé au super-administrateur, sur le serveur de l'agence. */
 @ApiTags('Clients')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Roles('SUPER_ADMIN')
 @Controller('organizations')
 export class OrgController {

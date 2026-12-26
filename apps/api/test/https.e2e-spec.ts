@@ -37,7 +37,7 @@ const hasOpenssl = (() => {
 
 describe('Connexions chiffrées sur le réseau de l’agence (HTTPS)', () => {
   describe('configuration', () => {
-    const base = { DATABASE_URL: 'postgres://u:p@localhost:1/x', JWT_SECRET: 'x'.repeat(32) };
+    const base = { DATABASE_URL: 'postgres://u:p@localhost:1/x' };
 
     it('sans certificat : HTTP simple', () => {
       expect(httpsOptions(validateEnv(base))).toBeUndefined();

@@ -18,6 +18,7 @@ Référence : `Cahier des charges file attente (6).pptx` (racine du projet).
 | D8 | Mobile (phase 2) | **Ionic + Capacitor** (Angular) | Réutilise les composants et services Angular ; Android + iOS |
 | D9 | Déploiement | **Docker Compose** : Ubuntu Server en agence, **VPS KVM Hostinger** pour le cloud | Mêmes images partout ; l'hébergement mutualisé Hostinger ne convient pas (WebSocket, PostgreSQL, Docker) |
 | D10 | Dépôt | Monorepo **npm workspaces** : `apps/api`, `apps/web`, `apps/kiosk`, `packages/shared` | Types et règles métier partagés |
+| D12 | Sessions du personnel | **Sessions en base, cookie HttpOnly** `qms_session` (SameSite=Strict) ; pas de JWT dans le navigateur | Aucun jeton lisible par la page (XSS) ; révocation immédiate (compte désactivé, mot de passe changé) ; rôles relus en base à chaque requête |
 | D11 | Secteurs pilotes | **Banque, hôpital, clinique** | Modèles de secteur fournis en configuration (pas de code spécifique) |
 
 ## 2. Vue d'ensemble
@@ -60,6 +61,22 @@ ligne est suspendue (slide 9) et tout le reste continue ; l'activité part au re
   (nom, rôles) qui ne permettent aucune connexion ; les comptes du cloud (direction, audit) y sont
   créés à part et ne sont jamais modifiés par une agence.
 
+### Sessions du personnel
+- À la connexion, l'API tire un secret aléatoire (256 bits), l'envoie dans le cookie `qms_session`
+  (HttpOnly, SameSite=Strict, Path=/, 12 h — `SESSION_TTL_HOURS`) et ne garde en base (table
+  `sessions`) que son **empreinte SHA-256**, avec la date d'expiration, l'adresse IP et le navigateur.
+  Une copie de la base ne permet donc pas d'ouvrir une session.
+- À chaque requête, la garde globale relit la session **et** le compte (rôles, agence, compte actif) :
+  un changement de rôle s'applique sans reconnexion ; un compte désactivé ou un mot de passe changé
+  par l'administrateur ferme toutes ses sessions **et coupe aussitôt ses connexions temps réel**.
+- Le cookie est marqué `Secure` quand l'API sert HTTPS (`TLS_CERT_FILE`) ou si `COOKIE_SECURE=true`
+  (proxy HTTPS du cloud). Les sessions expirées sont purgées toutes les heures.
+- Anti-CSRF : en plus de SameSite=Strict, toute requête qui modifie quelque chose (POST, PATCH, PUT,
+  DELETE) doit porter une `Origin` identique à l'hôte du serveur, sinon `403`. Pas de CORS : la page
+  est servie par le même serveur. La borne, les écrans (jeton d'équipement) et la synchronisation
+  (jeton d'agence) n'utilisent pas de cookie.
+- Côté navigateur, rien n'est stocké : au chargement, l'application demande `GET /api/auth/me`.
+
 ### Connexions chiffrées
 Sur le réseau de l'agence, l'API sert HTTPS et WSS sur son port quand `TLS_CERT_FILE` et
 `TLS_KEY_FILE` sont renseignés. Le certificat est signé par une autorité propre à chaque agence,
@@ -95,7 +112,7 @@ diagnostic n'est affiché, seulement le numéro.
 
 | Module | Phase | Contenu |
 |--------|-------|---------|
-| `auth` | 1 | Connexion, JWT, rôles |
+| `auth` | 1 | Connexion, sessions en base (cookie), rôles, anti-CSRF |
 | `org` | 1 | Organisations, agences, services, guichets, modèles de secteur |
 | `queue` | 1 | Tickets, dispatch, appels, transferts, priorités, quotas |
 | `devices` | 1 | Enregistrement et santé des équipements (heartbeat) |

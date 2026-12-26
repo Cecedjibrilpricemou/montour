@@ -22,12 +22,8 @@ export class UserDto {
   @ApiProperty() active: boolean;
 }
 
+/** La session elle-même est dans le cookie HttpOnly `qms_session`, jamais dans la réponse. */
 export class LoginResponseDto {
-  @ApiProperty({
-    description: 'Jeton à envoyer dans `Authorization: Bearer …`',
-  })
-  accessToken: string;
-
   @ApiProperty({ type: UserDto })
   user: UserDto;
 }

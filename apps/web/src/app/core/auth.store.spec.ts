@@ -25,26 +25,53 @@ describe('AuthStore', () => {
   });
   afterEach(() => http.verify());
 
-  it('connexion : garde le jeton et l’utilisateur, survit au rechargement', async () => {
+  it('connexion : le serveur pose le cookie de session ; le navigateur ne garde aucun jeton', async () => {
     const done = store.login('agent1@banque.demo', 'Demo#2026!');
     const req = http.expectOne('/api/auth/login');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ email: 'agent1@banque.demo', password: 'Demo#2026!' });
-    req.flush({ accessToken: 'jwt-123', user });
+    req.flush({ user });
     await done;
 
-    expect(store.token()).toBe('jwt-123');
     expect(store.user()?.fullName).toBe('Agent 1');
     expect(store.isLoggedIn()).toBe(true);
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+  });
 
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
-    expect(TestBed.inject(AuthStore).token()).toBe('jwt-123');
+  it('au chargement : la session est retrouvée auprès du serveur (cookie)', async () => {
+    const done = store.restore();
+    http.expectOne('/api/auth/me').flush(user);
+    await done;
+    expect(store.user()?.email).toBe('agent1@banque.demo');
+    expect(store.isLoggedIn()).toBe(true);
+  });
+
+  it('au chargement : l’ancien jeton gardé par les versions précédentes est effacé', async () => {
+    localStorage.setItem('qms.session', JSON.stringify({ token: 'ancien-jwt', user }));
+    const done = store.restore();
+    http.expectOne('/api/auth/me').flush(user);
+    await done;
+    expect(localStorage.getItem('qms.session')).toBeNull();
+  });
+
+  it('au chargement sans session valide : non connecté, sans erreur', async () => {
+    const done = store.restore();
+    http.expectOne('/api/auth/me').flush({ message: 'Connexion requise' }, { status: 401, statusText: 'Unauthorized' });
+    await done;
+    expect(store.isLoggedIn()).toBe(false);
+  });
+
+  it('au chargement, serveur injoignable : non connecté, sans erreur', async () => {
+    const done = store.restore();
+    http.expectOne('/api/auth/me').error(new ProgressEvent('error'));
+    await done;
+    expect(store.isLoggedIn()).toBe(false);
   });
 
   it('rôles : hasRole et page d’accueil selon le métier', async () => {
     const done = store.login('a', 'b');
-    http.expectOne('/api/auth/login').flush({ accessToken: 't', user: { ...user, roles: ['SUPERVISOR'] } });
+    http.expectOne('/api/auth/login').flush({ user: { ...user, roles: ['SUPERVISOR'] } });
     await done;
     expect(store.hasRole('SUPERVISOR')).toBe(true);
     expect(store.hasRole('AGENT')).toBe(false);
@@ -58,14 +85,25 @@ describe('AuthStore', () => {
     expect(AuthStore.homeFor(['SUPER_ADMIN'])).toBe('/clients');
   });
 
-  it('déconnexion : tout est effacé', async () => {
+  it('déconnexion : la session est fermée sur le serveur', async () => {
     const done = store.login('a', 'b');
-    http.expectOne('/api/auth/login').flush({ accessToken: 't', user });
+    http.expectOne('/api/auth/login').flush({ user });
     await done;
-    store.logout();
-    expect(store.token()).toBeNull();
+    const out = store.logout();
+    const req = http.expectOne('/api/auth/logout');
+    expect(req.request.method).toBe('POST');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await out;
     expect(store.user()).toBeNull();
-    expect(localStorage.getItem('qms.session')).toBeNull();
+    expect(store.isLoggedIn()).toBe(false);
+  });
+
+  it('déconnexion hors réseau : on oublie l’utilisateur quand même', async () => {
+    store.setUser(user as never);
+    const out = store.logout();
+    http.expectOne('/api/auth/logout').error(new ProgressEvent('error'));
+    await out;
+    expect(store.isLoggedIn()).toBe(false);
   });
 
   it('échec de connexion : message lisible, rien n’est gardé', async () => {

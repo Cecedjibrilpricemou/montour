@@ -2,7 +2,11 @@ import { DestroyRef, inject, Injectable, InjectionToken, signal, type Signal } f
 import { Observable } from 'rxjs';
 import { io, type Socket } from 'socket.io-client';
 
-export type RealtimeAuth = { token: string } | { deviceToken: string } | { agencyId: string };
+/**
+ * Personnel : `{ staff: true }`, le cookie de session part avec la poignée de main (même origine).
+ * Équipement appairé : son jeton. Affichage d'une agence non verrouillée : son identifiant.
+ */
+export type RealtimeAuth = { staff: true } | { deviceToken: string } | { agencyId: string };
 
 /** Fabrique de connexion Socket.IO (remplacée dans les tests). */
 export const SOCKET_FACTORY = new InjectionToken<(auth: RealtimeAuth) => Socket>('SOCKET_FACTORY', {

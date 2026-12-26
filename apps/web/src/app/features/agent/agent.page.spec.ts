@@ -82,7 +82,7 @@ describe('Poste agent (slides 3 et 6)', () => {
         { provide: Announcer, useValue: announcer },
       ],
     });
-    TestBed.inject(AuthStore).setSession('jwt', {
+    TestBed.inject(AuthStore).setUser({
       id: ME,
       email: 'a@b.c',
       fullName: 'Aïssatou Bah',

@@ -7,7 +7,7 @@ import {
   Post,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -30,7 +30,7 @@ import {
 const uuid = new ParseUUIDPipe();
 
 @ApiTags('Poste agent')
-@ApiBearerAuth()
+@ApiCookieAuth()
 @Roles('AGENT')
 @Controller()
 export class AgentController {
