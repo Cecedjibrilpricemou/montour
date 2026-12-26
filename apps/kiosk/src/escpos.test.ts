@@ -32,14 +32,16 @@ test('ticket : initialisation, page de code, numéro en très grand, coupe du pa
   assert.ok(has(buf, [0x1d, 0x21, 0x33]), 'GS ! : numéro en 4 × 4');
   assert.ok(has(buf, [...encodeText('C-045')]), 'numéro imprimé');
   assert.ok(has(buf, [...encodeText('Caisse')]), 'service imprimé');
-  assert.ok(has(buf, [...encodeText('3 personnes devant vous')]));
-  assert.ok(has(buf, [...encodeText('Attente estimée : 12 min')]));
   assert.ok(has(buf, [0x1d, 0x56, 0x42]), 'GS V : coupe partielle après avance');
 });
 
-test('une seule personne devant, ou personne', () => {
-  assert.ok(has(encodeTicket({ ...TICKET, peopleAhead: 1 }), [...encodeText('1 personne devant vous')]));
-  assert.ok(has(encodeTicket({ ...TICKET, peopleAhead: 0 }), [...encodeText('Vous êtes le prochain')]));
+test('ticket court : le numéro, l’agence, le service et l’heure, rien d’autre (papier économisé)', () => {
+  const buf = encodeTicket(TICKET);
+  assert.ok(has(buf, [...encodeText('Agence de Kaloum')]));
+  assert.ok(!has(buf, [...encodeText('personnes devant vous')]), 'pas d’attente imprimée : elle change aussitôt');
+  assert.ok(!has(buf, [...encodeText('Attente estimée')]));
+  assert.ok(!has(buf, [...encodeText('Surveillez')]));
+  assert.ok(has(buf, [0x1d, 0x56, 0x42, 1]), 'coupe juste après le texte (1 ligne d’avance)');
 });
 
 test('requêtes d’état DLE EOT 1 à 4', () => {

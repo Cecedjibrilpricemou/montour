@@ -496,8 +496,8 @@ button {
 /* Impression du ticket (navigateur, hors borne Electron) : papier de 80 mm */
 @media print {
   @page {
-    size: 80mm auto;
-    margin: 4mm;
+    size: 80mm 45mm;
+    margin: 0;
   }
   body > *:not(.print-ticket) {
     display: none !important;

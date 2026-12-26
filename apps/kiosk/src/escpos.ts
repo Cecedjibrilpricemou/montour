@@ -76,12 +76,7 @@ class Builder {
   }
 }
 
-function peopleLine(n: number): string {
-  if (n <= 0) return 'Vous êtes le prochain';
-  return n === 1 ? '1 personne devant vous' : `${n} personnes devant vous`;
-}
-
-/** Ticket de la borne : agence, numéro en très grand, service, attente, date, coupe. */
+/** Ticket court de la borne : agence, numéro en très grand, service, heure, coupe. */
 export function encodeTicket(t: PrintableTicket, now: Date = new Date(t.createdAt)): Uint8Array {
   const date = now.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
   return new Builder()
@@ -91,7 +86,6 @@ export function encodeTicket(t: PrintableTicket, now: Date = new Date(t.createdA
     .bold(true)
     .line(t.agencyName)
     .bold(false)
-    .line()
     .size(4, 4)
     .bold(true)
     .line(t.number)
@@ -99,15 +93,8 @@ export function encodeTicket(t: PrintableTicket, now: Date = new Date(t.createdA
     .size(2, 2)
     .line(t.serviceName)
     .size(1, 1)
-    .line()
-    .line(peopleLine(t.peopleAhead))
-    .line(`Attente estimée : ${t.estimatedWaitMinutes} min`)
-    .line()
-    .line('Surveillez l’écran : votre numéro')
-    .line('et votre guichet y seront annoncés.')
-    .line()
     .line(date)
-    .raw(GS, 0x56, 0x42, 3) // avance de 3 lignes puis coupe partielle
+    .raw(GS, 0x56, 0x42, 1) // avance d'une ligne puis coupe partielle : ticket court
     .build();
 }
 

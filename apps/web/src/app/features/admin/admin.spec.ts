@@ -232,6 +232,8 @@ describe('Administration (slides 6 et 11)', () => {
       req.flush(svc('s-w', 'W', 'Western Union', { color: '#ffcc00', avgServiceMinutes: 6, sortOrder: 2 }));
       await p.flush();
       expect(p.row('Western Union')).toBeTruthy();
+      // lettre lisible sur une couleur claire : texte foncé sur le jaune
+      expect(p.row('Western Union')!.querySelector<HTMLElement>('.prefix')!.style.color).toBe('rgb(19, 35, 63)');
       expect(p.el.querySelector('[data-testid=service-form]')).toBeNull();
       expect(p.toasts('success')).toEqual([
         'Service « Western Union » ajouté — Ses tickets commencent par W ; il est proposé à la borne et traité au Guichet 1.',

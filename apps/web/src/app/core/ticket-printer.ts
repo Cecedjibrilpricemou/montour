@@ -13,7 +13,7 @@ declare global {
 
 /**
  * Impression du ticket. Sur la borne Electron : imprimante thermique en direct (avec coupe).
- * Dans un navigateur ordinaire : impression du navigateur au format 80 mm.
+ * Dans un navigateur ordinaire : impression du navigateur sur une petite feuille de 80 × 45 mm.
  */
 @Injectable({ providedIn: 'root' })
 export class TicketPrinter {
@@ -30,20 +30,27 @@ export class TicketPrinter {
     this.browserPrint(t);
   }
 
+  /** Petite feuille de 80 × 45 mm : le numéro domine ; l'attente n'est pas imprimée (elle change aussitôt). */
   private browserPrint(t: PrintableTicket) {
+    const page = document.createElement('style');
+    page.textContent = '@page { size: 80mm 45mm; margin: 0; }';
     const el = document.createElement('div');
     el.className = 'print-ticket';
-    el.style.cssText = 'font-family:sans-serif;text-align:center;width:72mm';
+    el.style.cssText = 'font-family:sans-serif;text-align:center;width:80mm;padding:3mm 2mm;box-sizing:border-box;line-height:1.15';
     const time = new Date(t.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
     el.innerHTML = `
-      <div style="font-size:12pt">${escape(t.agencyName)}</div>
-      <div style="font-size:40pt;font-weight:800;margin:4mm 0">${escape(t.number)}</div>
-      <div style="font-size:14pt">${escape(t.serviceName)}</div>
-      <div style="font-size:11pt;margin-top:3mm">${t.peopleAhead} personne(s) devant vous · attente ${t.estimatedWaitMinutes} min</div>
-      <div style="font-size:9pt;margin-top:3mm">${time}</div>`;
+      <div style="font-size:10pt">${escape(t.agencyName)}</div>
+      <div class="number" style="font-size:44pt;font-weight:800;margin:1mm 0">${escape(t.number)}</div>
+      <div style="font-size:12pt">${escape(t.serviceName)}</div>
+      <div style="font-size:8pt;margin-top:1mm">${time}</div>`;
+    document.head.appendChild(page);
     document.body.appendChild(el);
-    window.print();
-    el.remove();
+    try {
+      window.print();
+    } finally {
+      el.remove();
+      page.remove();
+    }
   }
 }
 

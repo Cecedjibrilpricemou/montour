@@ -16,7 +16,6 @@ test('le ticket encodé se relit en texte, accents compris, avec la coupe', () =
   assert.ok(text.includes('Agence de Kaloum'));
   assert.ok(text.includes('[4x] C-045'));
   assert.ok(text.includes('[2x] Crédit'));
-  assert.ok(text.includes('2 personnes devant vous'));
-  assert.ok(text.includes('Attente estimée : 8 min'));
+  assert.ok(!text.includes('devant vous'), 'ticket court : pas d’attente imprimée');
   assert.equal(cut, true);
 });

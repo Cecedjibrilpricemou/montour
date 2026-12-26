@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { isHexColor, SERVICE_ICONS } from '@qms/shared';
+import { brandPalette, isHexColor, SERVICE_ICONS } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { Toaster } from '../../core/toast';
@@ -87,7 +87,7 @@ const PALETTE = ['#0f6e8c', '#2da44e', '#8250df', '#bf8700', '#cf222e', '#1f6feb
         <tbody>
           @for (s of services(); track s.id) {
             <tr [class.inactive]="!s.active">
-              <td><span class="prefix" [style.background]="s.color">{{ s.prefix }}</span></td>
+              <td><span class="prefix" [style.background]="s.color" [style.color]="inkOn(s.color)">{{ s.prefix }}</span></td>
               <td>
                 <label class="visually-hidden" [for]="'n-' + s.id">Nom du service {{ s.prefix }}</label>
                 <input class="cell text" [id]="'n-' + s.id" name="nameFr" [value]="s.name.fr" (change)="rename(s, $event)" />
@@ -132,6 +132,10 @@ export class AdminServices {
   protected readonly icons = SERVICE_ICONS;
   protected readonly iconNames = SERVICE_ICON_NAMES;
   protected readonly isHex = isHexColor;
+  /** Texte blanc ou foncé selon ce qui se lit le mieux sur la couleur du service. */
+  protected inkOn(color: string): string {
+    return isHexColor(color) ? brandPalette(color).brandInk : '#ffffff';
+  }
   protected readonly counters = signal<Counter[]>([]);
   protected readonly draft = signal<Draft | null>(null);
   protected readonly busy = signal(false);

@@ -562,6 +562,15 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   situations », en premier et en grand ; les situations suivent sous « Oui, je suis : ».
 - Tests : API 7 nouveaux (53/53 sur les fichiers touchés), web 216/216.
 
+### Démonstration Banque Exemple : ticket court et lisibilité (26/12/2026)
+- Démonstration en direct : client « Banque Exemple » créé par le super-administrateur (couleurs,
+  dossier), agence de Kaloum, service « Western Union », personnel, borne et grand écran.
+- Ticket : une petite feuille au lieu d'une page A4. Navigateur : `@page` 80 × 45 mm (Chrome ignorait
+  `80mm auto` et prenait l'A4). Borne Electron : agence, numéro en 4 × 4, service, heure, coupe après
+  une ligne. L'attente n'est plus imprimée : elle change dès le ticket suivant ; l'écran la montre.
+- Lettre d'un service : texte blanc ou foncé selon sa couleur (W sur jaune illisible en blanc).
+- Tests : borne 0 échec, web 217/217.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).
