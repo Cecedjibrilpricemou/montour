@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
 import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import type { Agency } from '../../core/models';
+import { Icon } from '../../ui/icon';
+import { Topbar } from '../../ui/topbar';
 import { AdminCounters } from './admin-counters';
 import { AdminDevices } from './admin-devices';
 import { AdminReasons } from './admin-reasons';
@@ -15,9 +16,11 @@ type Tab = 'users' | 'services' | 'counters' | 'reasons' | 'devices';
 @Component({
   selector: 'app-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, AdminUsers, AdminServices, AdminCounters, AdminReasons, AdminDevices],
+  imports: [Topbar, Icon, AdminUsers, AdminServices, AdminCounters, AdminReasons, AdminDevices],
   template: `
-    <header class="bar">
+    <app-topbar />
+
+    <header class="context">
       <div class="where">
         <h1>Administration</h1>
         @if (agencies().length > 1) {
@@ -26,27 +29,25 @@ type Tab = 'users' | 'services' | 'counters' | 'reasons' | 'devices';
             @for (a of agencies(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
           </select>
         } @else if (agency(); as a) {
-          <span class="agency">{{ a.name }}</span>
+          <span class="agency"><app-icon name="building" [size]="18" /> {{ a.name }}</span>
         }
       </div>
-      <div class="who">
-        @if (isSuperAdmin()) { <a routerLink="/clients">Clients</a> }
-        <a routerLink="/supervision">Supervision</a>
-        <span class="name">{{ user()?.fullName }}</span>
-        <button class="btn link" type="button" (click)="logout()">Déconnexion</button>
-      </div>
+      @if (agency()) {
+        <nav class="tabs" role="tablist" aria-label="Sections de l’administration">
+          @for (t of tabs; track t.id) {
+            <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" [class.active]="tab() === t.id" (click)="tab.set(t.id)">
+              <app-icon [name]="t.icon" [size]="18" /> {{ t.label }}
+            </button>
+          }
+        </nav>
+      }
     </header>
 
     @if (error(); as e) {
-      <p class="error banner" role="alert">{{ e }}</p>
+      <p class="notice is-alert banner" role="alert"><app-icon name="alert" [size]="18" /> {{ e }}</p>
     }
 
     @if (agency(); as a) {
-      <nav class="tabs" role="tablist" aria-label="Sections de l’administration">
-        @for (t of tabs; track t.id) {
-          <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" [class.active]="tab() === t.id" (click)="tab.set(t.id)">{{ t.label }}</button>
-        }
-      </nav>
       <main class="content" role="tabpanel">
         @switch (tab()) {
           @case ('users') { <app-admin-users [agency]="a" /> }
@@ -60,38 +61,43 @@ type Tab = 'users' | 'services' | 'counters' | 'reasons' | 'devices';
   `,
   styles: `
     :host { display: flex; flex-direction: column; min-height: 100dvh; }
-    .bar { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between; padding: 0.75rem clamp(1rem, 3vw, 2rem); background: var(--surface); border-bottom: 1px solid var(--line); }
-    .where, .who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
-    .where h1 { font-size: var(--t2); line-height: 1.1; }
-    .where select { font: inherit; font-size: var(--t1); padding: 0.3rem 0.6rem; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); }
-    .agency, .name { color: var(--ink-2); }
-    .who a { color: var(--ink); font-weight: 700; }
-    .btn.link { border-color: transparent; background: none; text-decoration: underline; }
-    .banner { margin: 1rem clamp(1rem, 3vw, 2rem) 0; padding: 0.7rem 1rem; border-radius: var(--r-s); background: #fdecee; }
-    .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0 clamp(1rem, 3vw, 2rem); background: var(--surface); border-bottom: 1px solid var(--line); }
-    .tabs button { font: inherit; padding: 0.8rem 1rem; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-2); cursor: pointer; }
-    .tabs button.active { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+    .context {
+      display: grid; gap: 0.6rem; padding: 0.85rem max(clamp(1rem, 3vw, 2rem), calc((100% - 1280px) / 2 + clamp(1rem, 3vw, 2rem))) 0;
+      background: var(--surface); border-bottom: 1px solid var(--line);
+    }
+    .where { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+    .where h1 { font-size: var(--t2); font-weight: 750; line-height: 1.1; }
+    .where select { font-size: var(--t0); font-weight: 650; min-height: 40px; padding: 0.3rem 0.6rem; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--surface); }
+    .agency { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--ink-2); font-weight: 600; }
+    .banner { margin: 1rem clamp(1rem, 3vw, 2rem) 0; }
+    .tabs { display: flex; gap: 0.25rem; overflow-x: auto; margin: 0 -0.25rem; scrollbar-width: thin; }
+    .tabs button {
+      display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap;
+      min-height: 46px; padding: 0 0.9rem; border: 0; border-bottom: 3px solid transparent; background: none;
+      color: var(--ink-2); font-weight: 600;
+      transition: color 0.15s var(--ease), border-color 0.15s var(--ease);
+    }
+    .tabs button:hover { color: var(--ink); border-bottom-color: var(--line-strong); }
+    .tabs button.active { color: var(--ink); font-weight: 750; border-bottom-color: var(--ink); }
     .content { padding: clamp(1rem, 3vw, 2rem); max-width: 1280px; width: 100%; margin: 0 auto; }
   `,
 })
 export class AdminPage implements OnInit {
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
 
   protected readonly user = this.auth.user;
-  protected readonly isSuperAdmin = computed(() => !!this.user()?.roles.includes('SUPER_ADMIN'));
   protected readonly agencies = signal<Agency[]>([]);
   protected readonly agencyId = signal<string | null>(null);
   protected readonly agency = computed(() => this.agencies().find((a) => a.id === this.agencyId()) ?? null);
   protected readonly tab = signal<Tab>('users');
   protected readonly error = signal<string | null>(null);
-  protected readonly tabs: { id: Tab; label: string }[] = [
-    { id: 'users', label: 'Utilisateurs' },
-    { id: 'services', label: 'Services' },
-    { id: 'counters', label: 'Guichets' },
-    { id: 'reasons', label: 'Motifs de rejet' },
-    { id: 'devices', label: 'Équipements' },
+  protected readonly tabs: { id: Tab; label: string; icon: string }[] = [
+    { id: 'users', label: 'Utilisateurs', icon: 'users' },
+    { id: 'services', label: 'Services', icon: 'list' },
+    { id: 'counters', label: 'Guichets', icon: 'door' },
+    { id: 'reasons', label: 'Motifs de rejet', icon: 'complaint' },
+    { id: 'devices', label: 'Équipements', icon: 'monitor' },
   ];
 
   async ngOnInit(): Promise<void> {
@@ -111,10 +117,5 @@ export class AdminPage implements OnInit {
 
   protected replaceAgency(a: Agency): void {
     this.agencies.update((list) => list.map((x) => (x.id === a.id ? a : x)));
-  }
-
-  protected async logout(): Promise<void> {
-    await this.auth.logout();
-    await this.router.navigateByUrl('/connexion');
   }
 }

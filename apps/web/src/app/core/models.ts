@@ -150,6 +150,8 @@ export interface ServiceStats {
   serviceId: string;
   prefix: string;
   name: string;
+  /** Couleur de ligne (tableau de bord). */
+  color?: string;
   waiting?: number;
   issued: number;
   served: number;

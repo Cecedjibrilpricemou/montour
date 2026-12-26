@@ -23,19 +23,43 @@
   text-align: center;
 }
 
+/* L'accueil reprend le panneau des écrans d'appel : bleu nuit, signal jaune. */
 .welcome {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
   text-align: center;
-  margin-top: 4vh;
+  margin: calc(-1 * clamp(1.5rem, 4vw, 3rem)) calc(-1 * clamp(1.5rem, 4vw, 3rem)) 0;
+  padding: clamp(2.5rem, 8vh, 5rem) 1.5rem clamp(2rem, 6vh, 3.5rem);
+  background: var(--ink);
+  color: #fff;
+  border-radius: 0 0 var(--r-l) var(--r-l);
+}
+.ticket-mark {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin-bottom: 0.75rem;
+  border-radius: var(--r-m);
+  background: var(--signal);
+  color: var(--signal-ink);
 }
 .agency {
   margin: 0;
   font-size: var(--t1);
-  color: var(--ink-2);
+  color: rgba(255, 255, 255, 0.75);
 }
 .welcome h1 {
   font-size: var(--t5);
   font-weight: 800;
   letter-spacing: -0.01em;
+}
+.invite {
+  margin-top: 0.4rem;
+  font-size: var(--t1);
+  color: var(--signal);
+  font-weight: 650;
 }
 
 .languages {

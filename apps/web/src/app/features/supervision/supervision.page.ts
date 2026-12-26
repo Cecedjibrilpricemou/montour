@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
 import { RealtimeEvent } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { minutes, PRIORITY_LABELS, PROBLEM_LABELS, STATUS_LABELS } from '../../core/labels';
 import type { Agency, Dashboard, Device, SyncStatus, Ticket } from '../../core/models';
 import { Realtime, type RealtimeConnection } from '../../core/realtime';
+import { Topbar } from '../../ui/topbar';
+import { Icon } from '../../ui/icon';
 
 /** Rafraîchissement de secours si un événement temps réel est perdu. */
 const FALLBACK_REFRESH_MS = 30_000;
@@ -32,14 +33,13 @@ function today(): string {
 @Component({
   selector: 'app-supervision',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe],
+  imports: [DatePipe, Topbar, Icon],
   templateUrl: './supervision.page.html',
   styleUrl: './supervision.page.scss',
 })
 export class SupervisionPage implements OnInit, OnDestroy {
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
   private readonly realtime = inject(Realtime);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -73,8 +73,14 @@ export class SupervisionPage implements OnInit, OnDestroy {
   protected readonly downloading = signal<'xlsx' | 'pdf' | null>(null);
 
   protected readonly serviceNames = computed(
-    () => new Map((this.dashboard()?.services ?? []).map((s) => [s.serviceId, `${s.prefix} ${s.name}`])),
+    () => new Map((this.dashboard()?.services ?? []).map((s) => [s.serviceId, s.name])),
   );
+  private readonly serviceColors = computed(
+    () => new Map((this.dashboard()?.services ?? []).map((s) => [s.serviceId, s.color ?? null])),
+  );
+  protected serviceColor(id: string): string | null {
+    return this.serviceColors().get(id) ?? null;
+  }
   protected readonly devicesDown = computed(() => this.devices().filter((d) => !d.online || d.problems.length).length);
 
   protected readonly minutes = minutes;
@@ -254,10 +260,5 @@ export class SupervisionPage implements OnInit, OnDestroy {
     } finally {
       this.downloading.set(null);
     }
-  }
-
-  protected async logout(): Promise<void> {
-    await this.auth.logout();
-    await this.router.navigateByUrl('/connexion');
   }
 }

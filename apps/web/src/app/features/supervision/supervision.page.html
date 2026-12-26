@@ -1,4 +1,12 @@
-<header class="bar">
+<app-topbar>
+  @if (!connected()) {
+    <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> Hors ligne, reconnexion…</span>
+  } @else if (updatedAt(); as at) {
+    <span class="live" role="status"><span class="beat" aria-hidden="true"></span>En direct, mis à jour à {{ at | date: 'HH:mm:ss' }}</span>
+  }
+</app-topbar>
+
+<header class="context">
   <div class="where">
     <h1>Supervision</h1>
     @if (agencies().length > 1) {
@@ -9,27 +17,18 @@
         }
       </select>
     } @else if (agency(); as a) {
-      <span class="agency">{{ a.name }}</span>
+      <span class="agency"><app-icon name="building" [size]="18" /> {{ a.name }}</span>
     }
-  </div>
-  <div class="who">
-    @if (!connected()) {
-      <span class="offline" role="status">Hors ligne, reconnexion…</span>
-    } @else if (updatedAt(); as at) {
-      <span class="updated">Mis à jour à {{ at | date: 'HH:mm:ss' }}</span>
-    }
-    <span class="name">{{ user()?.fullName }}</span>
-    <button class="btn link" type="button" (click)="logout()">Déconnexion</button>
   </div>
 </header>
 
 <main class="board">
   @if (error(); as e) {
-    <p class="error banner" role="alert">{{ e }}</p>
+    <p class="notice is-alert" role="alert"><app-icon name="alert" [size]="18" /> {{ e }}</p>
   }
   @for (a of alerts(); track a.id) {
     <div class="alert" role="alert">
-      <span>{{ a.text }}</span>
+      <span><app-icon name="alert" [size]="20" /> {{ a.text }}</span>
       <button class="btn small" type="button" (click)="dismiss(a.id)">Masquer</button>
     </div>
   }
@@ -65,7 +64,7 @@
           <tbody>
             @for (t of inQueue(); track t.id) {
               <tr [class.urgent]="t.priority === 'EMERGENCY'">
-                <td class="ticket-number">{{ t.number }}</td>
+                <td class="ticket-number"><span class="svc" [style.background]="serviceColor(t.serviceId)">{{ t.number.charAt(0) }}</span>{{ t.number }}</td>
                 <td>{{ serviceNames().get(t.serviceId) ?? t.number.charAt(0) }}</td>
                 <td>{{ t.priority === 'NORMAL' ? '' : priorityLabels[t.priority] }}</td>
                 <td>{{ statusLabels[t.status] }}</td>
@@ -75,7 +74,7 @@
           </tbody>
         </table>
       } @else {
-        <p class="quiet">Personne n’attend.</p>
+        <div class="empty"><app-icon name="check" [size]="32" /><strong>Personne n’attend</strong><span>Les nouveaux tickets apparaîtront ici dès leur prise à la borne.</span></div>
       }
     </section>
 
@@ -192,7 +191,7 @@
         <tbody>
           @for (s of d.services; track s.serviceId) {
             <tr>
-              <td><span class="prefix">{{ s.prefix }}</span> {{ s.name }}</td>
+              <td><span class="svc" [style.background]="serviceColor(s.serviceId)">{{ s.prefix }}</span> {{ s.name }}</td>
               <td class="num">{{ s.waiting ?? 0 }}</td><td class="num">{{ s.issued }}</td><td class="num">{{ s.served }}</td>
               <td class="num">{{ s.noShow }}</td><td class="num">{{ s.transferred }}</td>
               <td class="num">{{ minutes(s.avgWaitMinutes) }}</td><td class="num">{{ minutes(s.avgServiceMinutes) }}</td>

@@ -1,20 +1,23 @@
-<header class="bar">
+<app-topbar [beforeLogout]="closeMine" [logoutDisabled]="engaged()" logoutHint="Terminez d’abord le client en cours.">
+  @if (!connected()) {
+    <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> Hors ligne, reconnexion…</span>
+  }
+</app-topbar>
+
+<header class="context">
   <div class="where">
     @if (counter(); as c) {
       <h1>{{ c.label }}</h1>
-      <span class="state" [class.paused]="c.status === 'PAUSED'">{{ c.status === 'PAUSED' ? 'En pause' : 'Ouvert' }}</span>
+      <span class="state" [class.paused]="c.status === 'PAUSED'"><span class="dot"></span>{{ c.status === 'PAUSED' ? 'En pause' : 'Ouvert' }}</span>
+      @if (servicePrefixes(c); as p) { <span class="lines" [attr.aria-label]="'Services ' + p">@for (l of p.split(' '); track l) {<span class="svc" [style.background]="lineColor(l)">{{ l }}</span>}</span> }
     } @else {
       <h1>Poste agent</h1>
     }
-    @if (!connected()) {
-      <span class="offline" role="status"><app-icon name="wifi" [size]="18" /> Hors ligne, reconnexion…</span>
-    }
   </div>
-  <div class="who">
-    <span class="name">{{ user()?.fullName }}</span>
-    @if (counter(); as c) {
+  @if (counter(); as c) {
+    <div class="tools">
       @if (c.status === 'PAUSED') {
-        <button class="btn" type="button" (click)="resume()" [disabled]="busy()">Reprendre</button>
+        <button class="btn btn-primary" type="button" (click)="resume()" [disabled]="busy()"><app-icon name="play" [size]="18" /> Reprendre</button>
       } @else {
         <button class="btn" type="button" (click)="pause()" [disabled]="busy() || engaged()">
           <app-icon name="pause" [size]="18" /> Pause
@@ -23,32 +26,32 @@
       <button class="btn" type="button" (click)="closeCounter()" [disabled]="busy() || engaged()">
         <app-icon name="door" [size]="18" /> Fermer le guichet
       </button>
-    }
-    <button class="btn link" type="button" (click)="logout()" [disabled]="engaged()">Déconnexion</button>
-  </div>
+    </div>
+  }
 </header>
 
 <main class="desk" aria-live="polite">
   @if (error(); as e) {
-    <p class="error banner" role="alert">{{ e }}</p>
+    <p class="notice is-alert banner" role="alert"><app-icon name="alert" [size]="18" /> {{ e }}</p>
   }
 
   @if (loading()) {
-    <p class="quiet">Chargement…</p>
+    <div class="loading" aria-busy="true"><span class="skeleton" style="height: 2.4rem; width: 40%"></span><span class="skeleton" style="height: 4.5rem"></span><span class="skeleton" style="height: 4.5rem"></span></div>
   } @else if (!counter()) {
     <section class="choose">
       <h2>Choisissez votre guichet</h2>
       @if (freeCounters().length) {
+        <p class="quiet">Le guichet choisi s’ouvre à votre nom ; les clients de ses services vous seront proposés.</p>
         <ul>
           @for (c of freeCounters(); track c.id) {
             <li>
-              <button class="btn counter" type="button" (click)="openCounter(c)" [disabled]="busy()">Ouvrir {{ c.label }}</button>
-              <span class="prefixes" [attr.aria-label]="'Services ' + servicePrefixes(c)">{{ servicePrefixes(c) }}</span>
+              <button class="counter" type="button" (click)="openCounter(c)" [disabled]="busy()"><span class="label">Ouvrir {{ c.label }}</span><app-icon name="chevron-right" [size]="22" /></button>
+              <span class="lines" [attr.aria-label]="'Services ' + servicePrefixes(c)">@for (l of servicePrefixes(c).split(' '); track l) { @if (l) {<span class="svc" [style.background]="lineColor(l)">{{ l }}</span>} }</span>
             </li>
           }
         </ul>
       } @else {
-        <p class="quiet">Tous les guichets sont occupés. Demandez au chef d’agence d’en libérer un.</p>
+        <div class="empty panel"><app-icon name="door" [size]="36" /><strong>Tous les guichets sont occupés</strong><span>Demandez au chef d’agence d’en libérer un.</span></div>
       }
     </section>
   } @else if (counter()!.status === 'PAUSED' && !ticket()) {
@@ -191,7 +194,8 @@
       }
     </section>
   } @else {
-    <section class="idle">
+    <section class="idle waiting">
+      <span class="pulse" aria-hidden="true"><app-icon name="bell" [size]="34" /></span>
       <p class="headline">En attente du prochain client</p>
       <p class="quiet">Le prochain client vous sera proposé ici, avec un signal sonore.</p>
     </section>

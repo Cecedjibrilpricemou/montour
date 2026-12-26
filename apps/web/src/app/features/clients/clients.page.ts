@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
 import { SECTOR_TEMPLATES } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { SECTOR_LABELS } from '../../core/labels';
 import type { Agency, Client, SyncedAgency } from '../../core/models';
+import { Topbar } from '../../ui/topbar';
+import { Icon } from '../../ui/icon';
 
 type Sector = Agency['sector'];
 
@@ -36,14 +37,13 @@ interface Created {
 @Component({
   selector: 'app-clients',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, Topbar, Icon],
   templateUrl: './clients.page.html',
   styleUrls: ['../admin/admin-section.scss', './clients.page.scss'],
 })
 export class ClientsPage implements OnInit {
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
 
   protected readonly user = this.auth.user;
   protected readonly sectorLabels = SECTOR_LABELS;
@@ -201,10 +201,5 @@ export class ClientsPage implements OnInit {
 
   protected copy(text: string): void {
     void navigator.clipboard?.writeText(text).catch(() => undefined);
-  }
-
-  protected async logout(): Promise<void> {
-    await this.auth.logout();
-    await this.router.navigateByUrl('/connexion');
   }
 }

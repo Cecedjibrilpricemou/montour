@@ -1,14 +1,10 @@
-<header class="bar">
+<app-topbar />
+
+<header class="context">
   <div class="where">
     <h1>Clients</h1>
-    @if (mode() === 'cloud') { <span class="mode">Serveur central</span> }
-    @else if (mode() === 'agency') { <span class="mode">Serveur de l’agence</span> }
-  </div>
-  <div class="who">
-    <a routerLink="/admin">Administration</a>
-    <a routerLink="/supervision">Supervision</a>
-    <span class="name">{{ user()?.fullName }}</span>
-    <button class="btn link" type="button" (click)="logout()">Déconnexion</button>
+    @if (mode() === 'cloud') { <span class="badge is-info"><app-icon name="cloud" [size]="14" /> Serveur central</span> }
+    @else if (mode() === 'agency') { <span class="badge"><app-icon name="building" [size]="14" /> Serveur de l’agence</span> }
   </div>
 </header>
 

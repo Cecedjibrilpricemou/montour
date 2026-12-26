@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
 import { canApply, RealtimeEvent, TicketAction, type RejectOutcome } from '@qms/shared';
 import { Api } from '../../core/api';
 import { Announcer } from '../../core/announcer';
@@ -9,6 +8,7 @@ import { PRIORITY_LABELS } from '../../core/labels';
 import type { Counter, RejectReason, ServiceAdmin, Ticket } from '../../core/models';
 import { Realtime } from '../../core/realtime';
 import { Icon } from '../../ui/icon';
+import { Topbar } from '../../ui/topbar';
 
 /** Nombre d'appels maximum avant « Absent » (règle commune aux trois modèles de secteur). */
 export const MAX_CALLS = 3;
@@ -23,14 +23,13 @@ const OFFER_SECONDS = 30;
 @Component({
   selector: 'app-agent',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
+  imports: [Icon, Topbar],
   templateUrl: './agent.page.html',
   styleUrl: './agent.page.scss',
 })
 export class AgentPage implements OnInit, OnDestroy {
   private readonly api = inject(Api);
   private readonly auth = inject(AuthStore);
-  private readonly router = inject(Router);
   private readonly realtime = inject(Realtime);
   private readonly announcer = inject(Announcer);
   private readonly destroyRef = inject(DestroyRef);
@@ -273,16 +272,14 @@ export class AgentPage implements OnInit, OnDestroy {
     return this.act((id) => this.api.reject(id, body));
   }
 
-  protected async logout(): Promise<void> {
+  /** Avant la déconnexion : le guichet tenu est fermé (sinon le chef d'agence le fermera). */
+  protected readonly closeMine = async (): Promise<void> => {
     const c = this.counter();
-    if (c) {
-      try {
-        await this.api.closeCounter(c.id);
-      } catch {
-        /* le chef d'agence pourra le fermer */
-      }
-    }
-    await this.auth.logout();
-    await this.router.navigateByUrl('/connexion');
+    if (c) await this.api.closeCounter(c.id);
+  };
+
+  /** Couleur de ligne d'un service, d'après sa lettre. */
+  protected lineColor(prefix: string): string | null {
+    return this.services().find((s) => s.prefix === prefix)?.color ?? null;
   }
 }

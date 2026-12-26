@@ -3,8 +3,10 @@
     @switch (step()) {
       @case ('language') {
         <header class="welcome">
+          <span class="ticket-mark" aria-hidden="true"><app-icon name="ticket" [size]="44" [stroke]="1.75" /></span>
           <p class="agency">{{ cfg.agencyName }}</p>
           <h1>Bienvenue</h1>
+          <p class="invite">Choisissez votre langue pour prendre un ticket</p>
         </header>
         <div class="languages" role="list">
           @for (l of cfg.languages; track l) {
