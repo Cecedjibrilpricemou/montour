@@ -74,6 +74,19 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
 - Conteneur recréé, migrations appliquées, démonstration rechargée.
 - Vérification : `npm test` → 32/32 et 44/44 ; `http://localhost:3004/api/health` OK ; Swagger servi.
 
+### Lot 1.7 — Administration et audit (tests écrits avant le code)
+- `UsersController` : créer, lister, modifier (rôles, agence, activation), réinitialiser le
+  mot de passe. Un administrateur ne peut ni attribuer `SUPER_ADMIN`, ni agir sur un autre
+  client, ni désactiver son propre compte. Un compte désactivé ne peut plus se connecter.
+- `SettingsController` : modifier un service (libellés par langue, durée, quota, activation),
+  affecter les services d'un guichet, ajouter un motif de rejet ; lecture des guichets et des
+  motifs pour le poste agent.
+- `AuditService` : journal en ajout seul ; chaque action d'administration est tracée, sans
+  mot de passe. Lisible par `ADMIN` et `AUDITOR`, cloisonné par client.
+- Limite connue : un jeton déjà émis reste valable jusqu'à son expiration (12 h) après
+  désactivation du compte. À traiter si besoin (liste de révocation ou contrôle à chaque requête).
+- Vérification : `npm test` → 32/32 et **60/60**.
+
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
 - Lot 1 : 1.7 gestion des utilisateurs et journal d'audit, 1.8 équipements, 1.9 tableau de bord et rapports.

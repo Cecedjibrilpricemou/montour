@@ -1,5 +1,5 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import argon2 from 'argon2';
 import type { Role } from '@qms/shared';
 import { InjectDb, type Db } from '../db/db.module.js';
@@ -42,6 +42,24 @@ export class UsersService {
       })
       .returning();
     return toPublicUser(u);
+  }
+
+  async update(id: string, patch: Partial<Pick<typeof users.$inferInsert, 'fullName' | 'roles' | 'agencyId' | 'active'>>) {
+    const [u] = await this.db.update(users).set(patch).where(eq(users.id, id)).returning();
+    return toPublicUser(u);
+  }
+
+  async setPassword(id: string, password: string) {
+    await this.db
+      .update(users)
+      .set({ passwordHash: await argon2.hash(password, { type: argon2.argon2id }) })
+      .where(eq(users.id, id));
+  }
+
+  async listByOrganization(organizationId: string | null) {
+    const q = this.db.select().from(users);
+    const rows = await (organizationId ? q.where(eq(users.organizationId, organizationId)) : q).orderBy(asc(users.email));
+    return rows.map(toPublicUser);
   }
 
   async findByEmail(email: string) {
