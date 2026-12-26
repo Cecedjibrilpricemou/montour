@@ -1,3 +1,6 @@
+import type { ConfigService } from '@nestjs/config';
+import type { CookieOptions } from 'express';
+
 /** Nom du cookie qui porte la session du personnel. */
 export const SESSION_COOKIE = 'qms_session';
 
@@ -34,4 +37,14 @@ export function sameOrigin(origin: string | undefined, host: string | undefined)
   } catch {
     return false;
   }
+}
+
+/**
+ * Options des cookies du personnel : HttpOnly, SameSite=Strict ; Secure forcé par COOKIE_SECURE,
+ * sinon dès que l'API sert elle-même en HTTPS.
+ */
+export function staffCookie(config: ConfigService, path = '/'): CookieOptions {
+  const flag = config.get<string>('COOKIE_SECURE');
+  const secure = flag ? flag === 'true' : Boolean(config.get<string>('TLS_CERT_FILE'));
+  return { httpOnly: true, sameSite: 'strict', path, secure };
 }

@@ -31,6 +31,6 @@ import { UsersService } from './users.service.js';
     AccessService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [UsersService, AccessService, SessionsService],
+  exports: [UsersService, AccessService, SessionsService, AuthService],
 })
 export class AuthModule {}

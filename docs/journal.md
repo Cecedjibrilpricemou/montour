@@ -389,7 +389,29 @@ maninka et poular fournis par des locuteurs natifs, puis pilote de 2 semaines.
 - `npm run test:charge -w @qms/api` : 2/2 (voir [charge.md](charge.md)).
 - Build de production web : 288 ko au chargement initial (78 ko compressés).
 
+### Tableau de bord du personnel : menu de gauche, compte, profil (26/12/2026)
+- **Menu de gauche** (bleu nuit) : espaces permis par le rôle ; sous l'administration, ses
+  rubriques (utilisateurs, services, guichets, motifs, équipements) remplacent les onglets et
+  suivent l'adresse (`?section=`). En bas : « Mon profil » et « Déconnexion ». Sous 960 px, le menu
+  devient un tiroir ouvert par le bouton ☰.
+- **En-tête** : agence et client, menu du compte (photo ou initiales, nom, rôle) avec « Mon profil »,
+  « Sécurité et appareils », « Déconnexion ». Échap ferme menus et fenêtres.
+- **Déconnexion confirmée** dans une fenêtre. Au poste agent, elle annonce la fermeture du guichet,
+  et elle est refusée (avec l'explication) tant qu'un client est appelé ou au guichet.
+- **Mon profil** (`/profil`) : photo (changer, retirer), nom modifiable, e-mail en lecture seule,
+  changement de mot de passe (jauge de solidité, confirmation ; les autres appareils sont
+  déconnectés), liste des appareils connectés avec déconnexion à distance.
+- **API** `/api/me` (voir [api.md](api.md)) ; fermer une session coupe aussi sa connexion temps
+  réel (salon Socket.IO par session).
+- **Tests** : API 9 nouveaux (172 au total), web 3 fichiers (133 au total) : cadre et menus,
+  déconnexion, page profil et ses outils.
+- Les tests ne peuvent plus envoyer d'e-mail réel : `OTP_MODE=off` et aucun transport forcés dans
+  les configurations Vitest, quel que soit le `.env` du poste.
+- Corrigé au passage : les libellés invisibles (lecteurs d'écran) des tableaux élargissaient la page
+  sur téléphone.
+
 ## Prochaines étapes
-- Brancher Brevo : clé d'API, expéditeur vérifié, `OTP_MODE=email` (voir [otp-brevo.md](otp-brevo.md)).
+- Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
+  Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
 - Fusionner `lot2/frontend` après relecture ; essais sur le matériel dès sa réception.

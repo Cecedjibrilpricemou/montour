@@ -7,7 +7,6 @@ import { apiMessage, AuthStore } from '../../core/auth.store';
 import { minutes, PRIORITY_LABELS, PROBLEM_LABELS, STATUS_LABELS } from '../../core/labels';
 import type { Agency, Dashboard, Device, SyncStatus, Ticket } from '../../core/models';
 import { Realtime, type RealtimeConnection } from '../../core/realtime';
-import { Topbar } from '../../ui/topbar';
 import { Icon } from '../../ui/icon';
 
 /** Rafraîchissement de secours si un événement temps réel est perdu. */
@@ -33,7 +32,7 @@ function today(): string {
 @Component({
   selector: 'app-supervision',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Topbar, Icon],
+  imports: [DatePipe, Icon],
   templateUrl: './supervision.page.html',
   styleUrl: './supervision.page.scss',
 })

@@ -26,6 +26,26 @@ Dans Swagger (même origine) : se connecter avec `POST /api/auth/login` ; le coo
 envoyé avec les essais suivants. Avec curl : `curl -c cookies.txt …/api/auth/login` puis
 `curl -b cookies.txt …`.
 
+## Mon profil (`/api/me`, toute personne connectée)
+
+Chacun gère son propre compte ; l'e-mail et les rôles restent l'affaire de l'administrateur.
+
+- `GET /api/me` → nom, e-mail, rôles, client et agence (noms), photo présente ou non, date de
+  création. Jamais l'empreinte du mot de passe.
+- `PATCH /api/me` `{ fullName }` → nom modifié (espaces retirés, 2 à 120 caractères). Tout autre
+  champ (`email`, `roles`…) est refusé (`400`). Journal : `profile.update`.
+- `GET /api/me/photo` → la photo (`Cache-Control: private`), `404` sans photo. Envoi et retrait :
+  `PUT` / `DELETE /api/users/me/photo` (mêmes règles que pour l'administrateur).
+- `POST /api/me/password` `{ currentPassword, newPassword }` → `204` et **un nouveau cookie** :
+  toutes les sessions sont fermées (y compris l'ancienne, et leurs connexions temps réel), puis une
+  session neuve est ouverte sur cet appareil. `400` si le mot de passe actuel est faux, si le nouveau
+  fait moins de 8 caractères ou s'il est identique. Journal : `profile.password`.
+- `GET /api/me/sessions` → mes appareils connectés : identifiant public (jamais l'empreinte
+  stockée ni le jeton), date de connexion, dernière activité, adresse IP, navigateur, `current`.
+- `DELETE /api/me/sessions/{id}` → `204`, ferme un autre appareil et coupe sa connexion temps réel ;
+  `400` pour la session courante (utiliser la déconnexion), `404` pour celle d'un autre compte.
+- `DELETE /api/me/sessions` → `{ closed }` : ferme tous mes autres appareils.
+
 ## Groupes de routes
 
 | Groupe | Qui l'utilise | Authentification |
@@ -37,6 +57,7 @@ envoyé avec les essais suivants. Avec curl : `curl -c cookies.txt …/api/auth/
 | Poste agent | Agents (et accueil / chef pour transfert, attente, annulation) | Session, rôle `AGENT` |
 | Supervision | Chef d'agence, accueil, administrateur, audit | Session + accès à l'agence |
 | Clients | Éditeur du logiciel (super-administrateur) | Session, rôle `SUPER_ADMIN` |
+| Mon profil | Toute personne connectée, pour son propre compte | Session |
 
 ## Parcours type (slide 3)
 
@@ -116,7 +137,10 @@ Routes ajoutées pour les interfaces :
   ou non, avec durée moyenne et quota. Le poste agent l'utilise pour les noms de service et le
   transfert : elle reste accessible quand la borne est verrouillée, contrairement à `/kiosk`.
 
-Adresses de l'application web (port **4204** en développement, `npm run dev:web`) :
+Adresses de l'application web (port **4204** en développement, `npm run dev:web`). Les postes du
+personnel partagent un même cadre : menu à gauche selon le rôle, en-tête avec l'agence et le menu
+du compte, déconnexion confirmée.
+
 
 | Adresse | Écran | Accès |
 |---------|-------|-------|
@@ -126,7 +150,8 @@ Adresses de l'application web (port **4204** en développement, `npm run dev:web
 | `/connexion` | Connexion du personnel | — |
 | `/agent` | Poste agent | Rôle `AGENT` |
 | `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
-| `/admin` | Utilisateurs, services, guichets, motifs de rejet, équipements, verrouillage | Administrateur |
+| `/admin?section=…` | Utilisateurs (`users`, par défaut), services, guichets (`counters`), motifs de rejet (`reasons`), équipements (`devices`) | Administrateur |
+| `/profil` | Mon profil : photo, nom, mot de passe, appareils connectés (`#securite`) | Toute personne connectée |
 | `/clients` | Créer un client et ses agences ; dans le cloud, relier une agence (jeton) | Super-administrateur (page d'accueil après connexion) |
 
 En production, **l'API sert aussi l'application web** (build Angular `apps/web/dist/web/browser`,

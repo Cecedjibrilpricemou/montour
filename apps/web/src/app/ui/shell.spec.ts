@@ -1,0 +1,151 @@
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { ShellState } from '../core/shell-state';
+import type { Profile } from '../core/models';
+import { renderPage } from '../../testing/render-page';
+import { Shell } from './shell';
+
+@Component({ template: 'page' })
+class Blank {}
+const ROUTES = provideRouter([
+  { path: 'admin', component: Blank },
+  { path: 'profil', component: Blank },
+  { path: 'connexion', component: Blank },
+]);
+
+const PROFILE: Profile = {
+  id: 'u-admin',
+  email: 'admin@b.c',
+  fullName: 'Kadiatou Barry',
+  roles: ['ADMIN'],
+  organizationId: 'o1',
+  organizationName: 'Banque de démonstration',
+  agencyId: 'a1',
+  agencyName: 'Agence de Kaloum',
+  hasPhoto: false,
+  photoUpdatedAt: null,
+  createdAt: '2026-01-10T09:00:00Z',
+};
+
+async function setup(roles: Profile['roles'] = ['ADMIN'], profile: Partial<Profile> = {}) {
+  const p = await renderPage(Shell, { roles, providers: [ROUTES] });
+  p.http.expectOne('/api/me').flush({ ...PROFILE, roles, ...profile });
+  await p.flush();
+  return p;
+}
+const navLinks = (el: HTMLElement) => [...el.querySelectorAll('.nav > a')].map((a) => a.getAttribute('href'));
+const dialog = (el: HTMLElement) => el.querySelector<HTMLElement>('[role=alertdialog]');
+
+describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
+  it('le menu ne montre que les espaces permis par le rôle', async () => {
+    expect(navLinks((await setup(['ADMIN'])).el)).toEqual(['/supervision', '/admin']);
+    TestBed.resetTestingModule();
+    expect(navLinks((await setup(['SUPER_ADMIN'])).el)).toEqual(['/supervision', '/admin', '/clients']);
+    TestBed.resetTestingModule();
+    expect(navLinks((await setup(['AGENT'])).el)).toEqual(['/agent']);
+    TestBed.resetTestingModule();
+    expect(navLinks((await setup(['AGENT', 'SUPERVISOR'])).el)).toEqual(['/agent', '/supervision']);
+  });
+
+  it('« Mon profil » et « Déconnexion » sont toujours en bas du menu', async () => {
+    const { el } = await setup(['AGENT']);
+    const foot = el.querySelector('.side-foot')!;
+    expect(foot.querySelector('a')!.getAttribute('href')).toBe('/profil');
+    expect(foot.textContent).toContain('Déconnexion');
+  });
+
+  it('dans l’administration, les rubriques apparaissent sous le menu et suivent l’adresse', async () => {
+    const p = await setup(['ADMIN']);
+    expect(p.el.querySelector('.sub')).toBeNull();
+    await TestBed.inject(Router).navigateByUrl('/admin?section=services');
+    await p.flush();
+    const subs = [...p.el.querySelectorAll('.sub a')];
+    expect(subs.map((a) => a.textContent!.trim())).toEqual([
+      'Utilisateurs',
+      'Services',
+      'Guichets',
+      'Motifs de rejet',
+      'Équipements',
+    ]);
+    expect(subs[1]!.getAttribute('href')).toBe('/admin?section=services');
+    expect(subs[1]!.getAttribute('aria-current')).toBe('page');
+    expect(p.el.querySelector('.nav > a.active')!.getAttribute('href')).toBe('/admin');
+  });
+
+  it('en-tête : agence, client, et le compte (initiales, nom, rôle principal)', async () => {
+    const { el } = await setup(['SUPERVISOR']);
+    expect(el.querySelector('.where')!.textContent).toContain('Agence de Kaloum');
+    expect(el.querySelector('.where')!.textContent).toContain('Banque de démonstration');
+    expect(el.querySelector('.account-btn .avatar')!.textContent!.trim()).toBe('KB');
+    expect(el.querySelector('.account-btn')!.textContent).toContain('Chef d’agence');
+  });
+
+  it('avec une photo, l’avatar la montre', async () => {
+    const { el } = await setup(['ADMIN'], { hasPhoto: true, photoUpdatedAt: '2026-02-01T10:00:00Z' });
+    expect(el.querySelector('.account-btn img')!.getAttribute('src')).toBe(
+      '/api/me/photo?v=2026-02-01T10%3A00%3A00Z',
+    );
+  });
+
+  it('menu du compte : s’ouvre, propose le profil et la sécurité, se ferme avec Échap', async () => {
+    const p = await setup();
+    const btn = p.el.querySelector<HTMLButtonElement>('.account-btn')!;
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    btn.click();
+    await p.flush();
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    const menu = p.el.querySelector('[role=menu]')!;
+    expect(menu.textContent).toContain('admin@b.c');
+    expect([...menu.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/profil', '/profil#securite']);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await p.flush();
+    expect(p.el.querySelector('[role=menu]')).toBeNull();
+  });
+
+  it('déconnexion : demande confirmation ; « Annuler » ne déconnecte pas', async () => {
+    const p = await setup();
+    await p.click('Déconnexion', p.el.querySelector('.side-foot'));
+    expect(dialog(p.el)!.textContent).toContain('Se déconnecter ?');
+    await p.click('Annuler', dialog(p.el));
+    expect(dialog(p.el)).toBeNull();
+    p.http.expectNone('/api/auth/logout');
+  });
+
+  it('déconnexion confirmée : action préalable de la page, fin de session, retour à la connexion', async () => {
+    const p = await setup(['AGENT']);
+    const before = vi.fn().mockResolvedValue(undefined);
+    TestBed.inject(ShellState).setLogoutPolicy({ note: 'Votre guichet (G2) sera fermé.', before });
+    const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await p.click('Déconnexion', p.el.querySelector('.side-foot'));
+    expect(dialog(p.el)!.textContent).toContain('Votre guichet (G2) sera fermé.');
+    await p.click('Se déconnecter', dialog(p.el));
+    expect(before).toHaveBeenCalledOnce();
+    p.http.expectOne('/api/auth/logout').flush({});
+    await p.flush();
+    expect(go).toHaveBeenCalledWith('/connexion');
+    expect(dialog(p.el)).toBeNull();
+  });
+
+  it('déconnexion depuis le menu du compte : même confirmation', async () => {
+    const p = await setup();
+    p.el.querySelector<HTMLButtonElement>('.account-btn')!.click();
+    await p.flush();
+    await p.click('Déconnexion', p.el.querySelector('[role=menu]'));
+    expect(p.el.querySelector('[role=menu]')).toBeNull();
+    expect(dialog(p.el)!.textContent).toContain('Se déconnecter ?');
+  });
+
+  it('déconnexion impossible tant qu’un client est au guichet : explication, aucun appel', async () => {
+    const p = await setup(['AGENT']);
+    TestBed.inject(ShellState).setLogoutPolicy({ blocked: 'Un client est appelé ou au guichet.' });
+    await p.click('Déconnexion', p.el.querySelector('.side-foot'));
+    const d = dialog(p.el)!;
+    expect(d.textContent).toContain('Déconnexion impossible');
+    expect(d.textContent).toContain('Un client est appelé ou au guichet.');
+    expect(p.button('Se déconnecter', d)).toBeUndefined();
+    await p.click('Retour', d);
+    expect(dialog(p.el)).toBeNull();
+    p.http.expectNone('/api/auth/logout');
+  });
+});

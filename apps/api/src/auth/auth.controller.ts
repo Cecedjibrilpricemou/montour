@@ -29,7 +29,7 @@ import {
   OtpVerifyDto,
   UserDto,
 } from './auth.dto.js';
-import { SESSION_COOKIE, TRUSTED_COOKIE, readCookie } from './cookies.js';
+import { SESSION_COOKIE, TRUSTED_COOKIE, readCookie, staffCookie } from './cookies.js';
 import type { AuthUser } from './auth.types.js';
 
 @ApiTags('Authentification')
@@ -45,14 +45,8 @@ export class AuthController {
     private readonly config: ConfigService,
   ) {}
 
-  /** Secure : forcé par COOKIE_SECURE, sinon dès que l'API sert elle-même en HTTPS. */
-  private get secure(): boolean {
-    const flag = this.config.get<string>('COOKIE_SECURE');
-    return flag ? flag === 'true' : Boolean(this.config.get<string>('TLS_CERT_FILE'));
-  }
-
   private cookie(path = '/'): CookieOptions {
-    return { httpOnly: true, sameSite: 'strict', path, secure: this.secure };
+    return staffCookie(this.config, path);
   }
 
   private meta(req: Request) {

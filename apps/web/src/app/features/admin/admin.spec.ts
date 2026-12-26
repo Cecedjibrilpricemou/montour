@@ -272,28 +272,34 @@ describe('Administration (slides 6 et 11)', () => {
   });
 
   describe('Page', () => {
-    it('onglets : utilisateurs par défaut, puis services', async () => {
+    it('sans rubrique dans l’adresse : les utilisateurs', async () => {
       const p = await renderPage(AdminPage);
       http = p.http;
       http.expectOne('/api/agencies').flush([AGENCY]);
       await p.flush();
       http.expectOne('/api/users').flush([]);
       await p.flush();
-      await p.click('Services');
+      expect(p.el.textContent).toContain('Ajouter un utilisateur');
+    });
+
+    it('la rubrique vient du menu de gauche (?section=services)', async () => {
+      const p = await renderPage(AdminPage, { inputs: { section: 'services' } });
+      http = p.http;
+      http.expectOne('/api/agencies').flush([AGENCY]);
+      await p.flush();
       http.expectOne('/api/agencies/a1/services').flush(SERVICES);
       await p.flush();
       expect(p.el.textContent).toContain('Crédit');
-      expect(p.el.querySelector('a[href="/clients"]')).toBeNull();
+      http.expectNone('/api/users');
     });
 
-    it('super-administrateur : lien vers les clients', async () => {
-      const p = await renderPage(AdminPage, { roles: ['SUPER_ADMIN'] });
+    it('rubrique inconnue : retour aux utilisateurs', async () => {
+      const p = await renderPage(AdminPage, { inputs: { section: 'n-importe-quoi' } });
       http = p.http;
       http.expectOne('/api/agencies').flush([AGENCY]);
       await p.flush();
       http.expectOne('/api/users').flush([]);
       await p.flush();
-      expect(p.el.querySelector('a[href="/clients"]')!.textContent).toContain('Clients');
     });
   });
 });

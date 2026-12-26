@@ -5,7 +5,8 @@ import { roleGuard } from './core/role.guard';
  * Adresses de l'application :
  * - /borne/:agencyId, /ecran/:agencyId, /ecran/:agencyId/guichet/:counterId : équipements
  *   (appairés par `?jeton=…`, voir docs/api.md) ;
- * - /connexion, /agent, /supervision, /admin, /clients : personnel connecté, selon son rôle.
+ * - /connexion ; puis, dans le cadre commun : /agent, /supervision, /admin, /clients, /profil
+ *   (personnel connecté, selon son rôle).
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'connexion' },
@@ -17,29 +18,42 @@ export const routes: Routes = [
     title: 'Écran de guichet',
     loadComponent: () => import('./features/display/counter-display.page').then((m) => m.CounterDisplayPage),
   },
+  // Postes du personnel, dans le cadre commun (menu à gauche, compte en haut).
   {
-    path: 'agent',
-    title: 'Poste agent',
-    canActivate: [roleGuard('AGENT')],
-    loadComponent: () => import('./features/agent/agent.page').then((m) => m.AgentPage),
-  },
-  {
-    path: 'supervision',
-    title: 'Supervision',
-    canActivate: [roleGuard('SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR', 'SUPER_ADMIN')],
-    loadComponent: () => import('./features/supervision/supervision.page').then((m) => m.SupervisionPage),
-  },
-  {
-    path: 'admin',
-    title: 'Administration',
-    canActivate: [roleGuard('ADMIN', 'SUPER_ADMIN')],
-    loadComponent: () => import('./features/admin/admin.page').then((m) => m.AdminPage),
-  },
-  {
-    path: 'clients',
-    title: 'Clients',
-    canActivate: [roleGuard('SUPER_ADMIN')],
-    loadComponent: () => import('./features/clients/clients.page').then((m) => m.ClientsPage),
+    path: '',
+    loadComponent: () => import('./ui/shell').then((m) => m.Shell),
+    children: [
+      {
+        path: 'agent',
+        title: 'Poste agent',
+        canActivate: [roleGuard('AGENT')],
+        loadComponent: () => import('./features/agent/agent.page').then((m) => m.AgentPage),
+      },
+      {
+        path: 'supervision',
+        title: 'Supervision',
+        canActivate: [roleGuard('SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR', 'SUPER_ADMIN')],
+        loadComponent: () => import('./features/supervision/supervision.page').then((m) => m.SupervisionPage),
+      },
+      {
+        path: 'admin',
+        title: 'Administration',
+        canActivate: [roleGuard('ADMIN', 'SUPER_ADMIN')],
+        loadComponent: () => import('./features/admin/admin.page').then((m) => m.AdminPage),
+      },
+      {
+        path: 'clients',
+        title: 'Clients',
+        canActivate: [roleGuard('SUPER_ADMIN')],
+        loadComponent: () => import('./features/clients/clients.page').then((m) => m.ClientsPage),
+      },
+      {
+        path: 'profil',
+        title: 'Mon profil',
+        canActivate: [roleGuard('AGENT', 'SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR', 'SUPER_ADMIN')],
+        loadComponent: () => import('./features/profile/profile.page').then((m) => m.ProfilePage),
+      },
+    ],
   },
   { path: '**', redirectTo: 'connexion' },
 ];

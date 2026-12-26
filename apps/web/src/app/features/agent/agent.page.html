@@ -1,9 +1,3 @@
-<app-topbar [beforeLogout]="closeMine" [logoutDisabled]="engaged()" logoutHint="Terminez d’abord le client en cours.">
-  @if (!connected()) {
-    <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> Hors ligne, reconnexion…</span>
-  }
-</app-topbar>
-
 <header class="context">
   <div class="where">
     @if (counter(); as c) {
@@ -12,6 +6,9 @@
       @if (servicePrefixes(c); as p) { <span class="lines" [attr.aria-label]="'Services ' + p">@for (l of p.split(' '); track l) {<span class="svc" [style.background]="lineColor(l)">{{ l }}</span>}</span> }
     } @else {
       <h1>Poste agent</h1>
+    }
+    @if (!connected()) {
+      <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> Hors ligne, reconnexion…</span>
     }
   </div>
   @if (counter(); as c) {
@@ -30,7 +27,7 @@
   }
 </header>
 
-<main class="desk" aria-live="polite">
+<div class="desk" aria-live="polite">
   @if (error(); as e) {
     <p class="notice is-alert banner" role="alert"><app-icon name="alert" [size]="18" /> {{ e }}</p>
   }
@@ -200,4 +197,4 @@
       <p class="quiet">Le prochain client vous sera proposé ici, avec un signal sonore.</p>
     </section>
   }
-</main>
+</div>

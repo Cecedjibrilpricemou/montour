@@ -5,7 +5,6 @@ import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { SECTOR_LABELS } from '../../core/labels';
 import type { Agency, Client, SyncedAgency } from '../../core/models';
-import { Topbar } from '../../ui/topbar';
 import { Icon } from '../../ui/icon';
 
 type Sector = Agency['sector'];
@@ -37,7 +36,7 @@ interface Created {
 @Component({
   selector: 'app-clients',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Topbar, Icon],
+  imports: [DatePipe, Icon],
   templateUrl: './clients.page.html',
   styleUrls: ['../admin/admin-section.scss', './clients.page.scss'],
 })

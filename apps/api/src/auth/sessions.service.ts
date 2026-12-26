@@ -1,7 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, lte } from 'drizzle-orm';
+import { and, desc, eq, gt, lte, ne } from 'drizzle-orm';
 import { Subject } from 'rxjs';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { loginChallenges, sessions, trustedDevices, users } from '../db/schema.js';
@@ -12,6 +12,20 @@ const TOUCH_EVERY_MS = 5 * 60_000;
 const PURGE_EVERY_MS = 60 * 60_000;
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+/** Empreinte d'une session telle qu'elle est stockée (salle temps réel `session:<empreinte>`). */
+export const sessionKey = hash;
+/** Identifiant montré à l'utilisateur : dérivé de l'empreinte, qui ne sort jamais du serveur. */
+const publicId = (stored: string) => hash(`public:${stored}`).slice(0, 24);
+
+export interface SessionView {
+  id: string;
+  createdAt: Date;
+  lastSeenAt: Date;
+  expiresAt: Date;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
 
 /**
  * Sessions du personnel, enregistrées en base. Le cookie porte un secret aléatoire de 256 bits ;
@@ -25,6 +39,8 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
 
   /** Utilisateurs dont toutes les sessions viennent d'être révoquées (pour couper le temps réel). */
   readonly revoked$ = new Subject<string>();
+  /** Sessions précises fermées (empreintes) : leur connexion temps réel est coupée. */
+  readonly sessionsClosed$ = new Subject<string[]>();
 
   constructor(
     @InjectDb() private readonly db: Db,
@@ -46,6 +62,7 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() {
     clearInterval(this.timer);
     this.revoked$.complete();
+    this.sessionsClosed$.complete();
   }
 
   /** Ouvre une session et renvoie le secret à mettre dans le cookie (jamais stocké tel quel). */
@@ -102,6 +119,49 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
     await this.db.delete(sessions).where(eq(sessions.userId, userId));
     await this.db.delete(trustedDevices).where(eq(trustedDevices.userId, userId));
     this.revoked$.next(userId);
+  }
+
+  /** Sessions ouvertes d'un utilisateur, la plus récemment active d'abord. */
+  async list(userId: string, currentToken: string | undefined): Promise<SessionView[]> {
+    const current = currentToken ? hash(currentToken) : null;
+    const rows = await this.db
+      .select()
+      .from(sessions)
+      .where(and(eq(sessions.userId, userId), gt(sessions.expiresAt, new Date())))
+      .orderBy(desc(sessions.lastSeenAt));
+    return rows.map((r) => ({
+      id: publicId(r.id),
+      createdAt: r.createdAt,
+      lastSeenAt: r.lastSeenAt,
+      expiresAt: r.expiresAt,
+      ip: r.ip,
+      userAgent: r.userAgent,
+      current: r.id === current,
+    }));
+  }
+
+  /**
+   * Ferme une session de l'utilisateur d'après son identifiant public.
+   * Renvoie `current` si c'est celle de la requête (non fermée), `false` si elle n'existe pas.
+   */
+  async closeOne(userId: string, id: string, currentToken: string | undefined): Promise<boolean | 'current'> {
+    const rows = await this.db.select({ id: sessions.id }).from(sessions).where(eq(sessions.userId, userId));
+    const row = rows.find((r) => publicId(r.id) === id);
+    if (!row) return false;
+    if (currentToken && row.id === hash(currentToken)) return 'current';
+    await this.db.delete(sessions).where(eq(sessions.id, row.id));
+    this.sessionsClosed$.next([row.id]);
+    return true;
+  }
+
+  /** Ferme toutes les autres sessions de l'utilisateur ; renvoie leur nombre. */
+  async closeOthers(userId: string, currentToken: string): Promise<number> {
+    const closed = await this.db
+      .delete(sessions)
+      .where(and(eq(sessions.userId, userId), ne(sessions.id, hash(currentToken))))
+      .returning({ id: sessions.id });
+    if (closed.length) this.sessionsClosed$.next(closed.map((r) => r.id));
+    return closed.length;
   }
 
   /** Supprime les sessions expirées (et les codes, postes de confiance expirés) ; renvoie le nombre de sessions. */

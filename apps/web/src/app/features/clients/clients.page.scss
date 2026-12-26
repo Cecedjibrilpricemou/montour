@@ -1,4 +1,4 @@
-:host { display: flex; flex-direction: column; min-height: 100dvh; gap: 0; }
+:host { display: flex; flex-direction: column; flex: 1; gap: 0; }
 .context { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; padding: 0.85rem max(clamp(1rem, 3vw, 2rem), calc((100% - 1280px) / 2 + clamp(1rem, 3vw, 2rem))); background: var(--surface); border-bottom: 1px solid var(--line); }
 .where { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
 .where h1 { font-size: var(--t2); font-weight: 750; line-height: 1.1; }

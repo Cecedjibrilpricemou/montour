@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type { Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, Profile, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -14,6 +14,15 @@ export class Api {
   private patch = <T>(url: string, body: unknown) => firstValueFrom(this.http.patch<T>(url, body));
   private put = <T>(url: string, body: unknown) => firstValueFrom(this.http.put<T>(url, body));
   private del = <T>(url: string) => firstValueFrom(this.http.delete<T>(url));
+
+  // Mon profil
+  profile = () => this.get<Profile>('/api/me');
+  updateProfile = (fullName: string) => this.patch<Profile>('/api/me', { fullName });
+  changePassword = (currentPassword: string, newPassword: string) =>
+    this.post<void>('/api/me/password', { currentPassword, newPassword });
+  mySessions = () => this.get<SessionInfo[]>('/api/me/sessions');
+  closeSession = (id: string) => this.del<void>(`/api/me/sessions/${id}`);
+  closeOtherSessions = () => this.del<{ closed: number }>('/api/me/sessions');
 
   // Borne et affichages
   kiosk = (agencyId: string) => this.get<KioskConfig>(`/api/agencies/${agencyId}/kiosk`);

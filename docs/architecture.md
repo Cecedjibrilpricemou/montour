@@ -22,6 +22,7 @@ Référence : `Cahier des charges file attente (6).pptx` (racine du projet).
 | D13 | Répartition des tickets | **Une lecture de file par passage**, sortie rapide sans verrou si aucun agent n'est libre, **demandes regroupées par agence** (une en cours, une en attente) sous verrou consultatif PostgreSQL | Tenue de charge mesurée : 1096 tickets/min en rafale, ticket p95 130 ms à 120/min ([charge.md](charge.md)) |
 | D14 | Installation en agence | Conteneurs `restart: always` + Docker activé au démarrage ; migrations au démarrage de l'API ; sauvegarde `pg_dump` quotidienne vérifiée et copiée | Reprise en 11 à 19 s mesurée (< 3 min exigé) ; restauration en une commande ([installation-agence.md](installation-agence.md)) |
 | D15 | Borne Windows | Installateur **NSIS** (electron-builder), installation pour toute la machine, configuration par **lien d'appairage** au premier démarrage | Aucun fichier à éditer sur place ; même configuration pour tout compte Windows |
+| D16 | Compte personnel | **`/api/me`** : chacun change son nom, sa photo, son mot de passe et ferme ses appareils ; e-mail et rôles réservés à l'administrateur. Changer de mot de passe ferme toutes les sessions puis en rouvre une | Pas d'élévation de droits possible depuis le profil ; un appareil perdu se ferme à distance, temps réel compris |
 | D11 | Secteurs pilotes | **Banque, hôpital, clinique** | Modèles de secteur fournis en configuration (pas de code spécifique) |
 
 ## 2. Vue d'ensemble
@@ -79,6 +80,9 @@ ligne est suspendue (slide 9) et tout le reste continue ; l'activité part au re
   est servie par le même serveur. La borne, les écrans (jeton d'équipement) et la synchronisation
   (jeton d'agence) n'utilisent pas de cookie.
 - Côté navigateur, rien n'est stocké : au chargement, l'application demande `GET /api/auth/me`.
+- Chacun voit ses appareils connectés (`GET /api/me/sessions`) sous un **identifiant public** dérivé
+  de l'empreinte (jamais l'empreinte elle-même) et peut les fermer ; chaque connexion temps réel
+  rejoint un salon propre à sa session, vidé dès que la session est fermée.
 
 ### Connexions chiffrées
 Sur le réseau de l'agence, l'API sert HTTPS et WSS sur son port quand `TLS_CERT_FILE` et

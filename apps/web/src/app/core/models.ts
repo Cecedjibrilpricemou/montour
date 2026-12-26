@@ -11,6 +11,32 @@ export interface User {
   active: boolean;
 }
 
+/** Mon profil (GET /api/me). */
+export interface Profile {
+  id: string;
+  email: string;
+  fullName: string;
+  roles: Role[];
+  organizationId: string | null;
+  organizationName: string | null;
+  agencyId: string | null;
+  agencyName: string | null;
+  hasPhoto: boolean;
+  photoUpdatedAt: string | null;
+  createdAt: string;
+}
+
+/** Un appareil où je suis connecté (GET /api/me/sessions). */
+export interface SessionInfo {
+  id: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
 export interface Agency {
   id: string;
   organizationId: string;

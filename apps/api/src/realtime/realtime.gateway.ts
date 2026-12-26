@@ -12,7 +12,7 @@ import type { Subscription } from 'rxjs';
 import { RealtimeEvent, type TicketCalledPayload } from '@qms/shared';
 import type { AuthUser } from '../auth/auth.types.js';
 import { AccessService } from '../auth/access.service.js';
-import { SessionsService } from '../auth/sessions.service.js';
+import { SessionsService, sessionKey } from '../auth/sessions.service.js';
 import { SESSION_COOKIE, readCookie, sameOrigin } from '../auth/cookies.js';
 import { QueueEvents } from '../queue/queue-events.js';
 import { DevicesService } from '../devices/devices.service.js';
@@ -96,6 +96,12 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
     this.revokedSub = this.sessions.revoked$.subscribe((userId) => {
       this.server.in(`agent:${userId}`).disconnectSockets(true);
     });
+    // Un appareil déconnecté depuis « Mon profil » : seule sa connexion tombe.
+    this.revokedSub.add(
+      this.sessions.sessionsClosed$.subscribe((keys) => {
+        for (const k of keys) this.server.in(`session:${k}`).disconnectSockets(true);
+      }),
+    );
     this.sub = this.events.events$.subscribe((e) => {
       switch (e.type) {
         case 'ticket.offered':
@@ -182,6 +188,7 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
       if (!user) throw new Error('Session expirée ou invalide');
       socket.data.user = user;
       await socket.join(`agent:${user.sub}`);
+      await socket.join(`session:${sessionKey(session)}`);
       if (user.agencyId) await socket.join(`agency:${user.agencyId}`);
       return;
     }

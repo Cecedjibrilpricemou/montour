@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { canApply, RealtimeEvent, TicketAction, type RejectOutcome } from '@qms/shared';
 import { Api } from '../../core/api';
@@ -7,8 +7,8 @@ import { apiMessage, AuthStore } from '../../core/auth.store';
 import { PRIORITY_LABELS } from '../../core/labels';
 import type { Counter, RejectReason, ServiceAdmin, Ticket } from '../../core/models';
 import { Realtime } from '../../core/realtime';
+import { ShellState } from '../../core/shell-state';
 import { Icon } from '../../ui/icon';
-import { Topbar } from '../../ui/topbar';
 
 /** Nombre d'appels maximum avant « Absent » (règle commune aux trois modèles de secteur). */
 export const MAX_CALLS = 3;
@@ -23,7 +23,7 @@ const OFFER_SECONDS = 30;
 @Component({
   selector: 'app-agent',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, Topbar],
+  imports: [Icon],
   templateUrl: './agent.page.html',
   styleUrl: './agent.page.scss',
 })
@@ -33,6 +33,7 @@ export class AgentPage implements OnInit, OnDestroy {
   private readonly realtime = inject(Realtime);
   private readonly announcer = inject(Announcer);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly shell = inject(ShellState);
 
   protected readonly user = this.auth.user;
   private readonly me = computed(() => this.user()?.id ?? '');
@@ -98,6 +99,18 @@ export class AgentPage implements OnInit, OnDestroy {
 
   private timer?: ReturnType<typeof setInterval>;
 
+  constructor() {
+    // Déconnexion depuis le menu : impossible pendant un client ; sinon le guichet est fermé.
+    effect(() => {
+      const c = this.counter();
+      this.shell.setLogoutPolicy({
+        blocked: this.engaged() ? 'Un client est appelé ou au guichet : terminez, mettez en attente ou transférez d’abord.' : null,
+        note: c ? `Votre guichet (${c.label}) sera fermé.` : null,
+        before: this.closeMine,
+      });
+    });
+  }
+
   ngOnInit(): void {
     const agencyId = this.agencyId();
     if (!agencyId) {
@@ -138,6 +151,7 @@ export class AgentPage implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     clearInterval(this.timer);
+    this.shell.clearLogoutPolicy();
   }
 
   private async load(agencyId: string): Promise<void> {

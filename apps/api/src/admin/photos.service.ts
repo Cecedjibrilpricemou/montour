@@ -32,6 +32,11 @@ export class PhotosService {
       .onConflictDoUpdate({ target: userPhotos.userId, set: { mime, data, updatedAt: new Date() } });
   }
 
+  async get(userId: string): Promise<{ mime: string; data: Buffer; updatedAt: Date } | undefined> {
+    const [row] = await this.db.select().from(userPhotos).where(eq(userPhotos.userId, userId));
+    return row;
+  }
+
   async remove(userId: string): Promise<void> {
     await this.db.delete(userPhotos).where(eq(userPhotos.userId, userId));
   }
