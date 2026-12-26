@@ -5,7 +5,7 @@ import { AdminServices } from './admin-services';
 import { AdminCounters } from './admin-counters';
 import { AdminReasons } from './admin-reasons';
 import { AdminDevices } from './admin-devices';
-import { AGENCY, COUNTERS, SERVICES, user } from './admin-fixtures';
+import { AGENCY, COUNTERS, SERVICES, svc, user } from './admin-fixtures';
 import type { HttpTestingController } from '@angular/common/http/testing';
 import { PHOTO_RESIZER } from '../../ui/photo';
 
@@ -193,6 +193,120 @@ describe('Administration (slides 6 et 11)', () => {
       expect(p.toasts('error')).toEqual(['Service K non enregistré — Ce service est le seul du guichet 2']);
       http.expectOne('/api/agencies/a1/services').flush(SERVICES);
       await p.flush();
+    });
+  });
+
+  describe('Services ajoutés par le client', () => {
+    const setup = async () => {
+      const p = await renderPage(AdminServices, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      await p.click('Ajouter un service');
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      await p.flush();
+      return p;
+    };
+
+    it('ajoute un service : lettre proposée d’après le nom, guichets choisis, il rejoint la liste', async () => {
+      const p = await setup();
+      const form = p.el.querySelector('[data-testid=service-form]')!;
+      expect(form).toBeTruthy();
+      await p.type('#svc-name', 'Western Union');
+      expect(p.el.querySelector<HTMLInputElement>('#svc-prefix')!.value).toBe('W');
+      await p.check('input[name=svc-icon][value=cash]', true);
+      await p.type('#svc-color', '#ffcc00');
+      await p.type('#svc-minutes', '6');
+      await p.check('input[name=svc-counter][value=c1]', true);
+      await p.click('Ajouter le service');
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/agencies/a1/services');
+      expect(req.request.body).toEqual({
+        name: { fr: 'Western Union' },
+        prefix: 'W',
+        icon: 'cash',
+        color: '#ffcc00',
+        avgServiceMinutes: 6,
+        dailyQuota: null,
+        counterIds: ['c1'],
+      });
+      req.flush(svc('s-w', 'W', 'Western Union', { color: '#ffcc00', avgServiceMinutes: 6, sortOrder: 2 }));
+      await p.flush();
+      expect(p.row('Western Union')).toBeTruthy();
+      expect(p.el.querySelector('[data-testid=service-form]')).toBeNull();
+      expect(p.toasts('success')).toEqual([
+        'Service « Western Union » ajouté — Ses tickets commencent par W ; il est proposé à la borne et traité au Guichet 1.',
+      ]);
+    });
+
+    it('sans guichet : ajouté quand même, avec la consigne de l’affecter', async () => {
+      const p = await setup();
+      await p.type('#svc-name', 'Change');
+      // C est pris par la Caisse : la lettre suivante du nom
+      expect(p.el.querySelector<HTMLInputElement>('#svc-prefix')!.value).toBe('H');
+      await p.click('Ajouter le service');
+      const req = http.expectOne('/api/agencies/a1/services');
+      expect(req.request.body.counterIds).toEqual([]);
+      req.flush(svc('s-h', 'H', 'Change'));
+      await p.flush();
+      expect(p.toasts('warning')).toEqual([
+        'Service « Change » ajouté — Aucun guichet ne le traite encore : choisissez-en un dans Guichets, sinon ses tickets attendront.',
+      ]);
+    });
+
+    it('lettre déjà prise ou nom trop court : ajout impossible, la raison est affichée', async () => {
+      const p = await setup();
+      await p.type('#svc-name', 'C');
+      expect(p.button('Ajouter le service')!.disabled).toBe(true);
+      await p.type('#svc-name', 'Change');
+      await p.type('#svc-prefix', 'k');
+      expect(p.el.querySelector('[data-testid=service-problem]')!.textContent).toContain('La lettre K est déjà utilisée par « Crédit »');
+      expect(p.button('Ajouter le service')!.disabled).toBe(true);
+      await p.type('#svc-prefix', 'x');
+      expect(p.button('Ajouter le service')!.disabled).toBe(false);
+      await p.click('Annuler');
+      expect(p.el.querySelector('[data-testid=service-form]')).toBeNull();
+      http.expectNone('/api/agencies/a1/services');
+    });
+
+    it('refus du serveur : notification d’erreur, formulaire gardé', async () => {
+      const p = await setup();
+      await p.type('#svc-name', 'Change');
+      await p.click('Ajouter le service');
+      http
+        .expectOne('/api/agencies/a1/services')
+        .flush({ message: 'La lettre H est déjà utilisée par « Hors guichet » dans cette agence : choisissez-en une autre.' }, { status: 409, statusText: 'Conflict' });
+      await p.flush();
+      expect(p.toasts('error')).toEqual(['Service non ajouté — La lettre H est déjà utilisée par « Hors guichet » dans cette agence : choisissez-en une autre.']);
+      expect(p.el.querySelector<HTMLInputElement>('#svc-name')!.value).toBe('Change');
+    });
+
+    it('retirer un service après confirmation ; s’il a déjà servi, le message propose de le désactiver', async () => {
+      const p = await renderPage(AdminServices, { inputs: { agency: AGENCY } });
+      http = p.http;
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      await p.click('Retirer', p.row('Crédit'));
+      expect(p.row('Crédit')!.textContent).toMatch(/Retirer « Crédit » \?/);
+      await p.click('Annuler', p.row('Crédit'));
+      http.expectNone('/api/services/s-k');
+
+      await p.click('Retirer', p.row('Crédit'));
+      await p.click('Confirmer', p.row('Crédit'));
+      http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/services/s-k').flush(null, { status: 204, statusText: 'No Content' });
+      await p.flush();
+      expect(p.row('Crédit')).toBeFalsy();
+      expect(p.toasts('success')).toEqual(['Service « Crédit » retiré — Il n’apparaît plus à la borne ni aux guichets.']);
+
+      await p.click('Retirer', p.row('Caisse'));
+      await p.click('Confirmer', p.row('Caisse'));
+      http
+        .expectOne('/api/services/s-c')
+        .flush({ message: '« Caisse » a déjà servi : son historique doit rester dans les rapports. Pour ne plus le proposer, désactivez-le.' }, { status: 409, statusText: 'Conflict' });
+      await p.flush();
+      expect(p.toasts('error')).toEqual([
+        'Service « Caisse » non retiré — « Caisse » a déjà servi : son historique doit rester dans les rapports. Pour ne plus le proposer, désactivez-le.',
+      ]);
+      expect(p.row('Caisse')).toBeTruthy();
     });
   });
 

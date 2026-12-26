@@ -310,6 +310,17 @@ export interface SyncStatus {
   lastError: string | null;
 }
 
+/** Service ajouté par l'administrateur du client. */
+export interface NewService {
+  name: I18nText;
+  prefix: string;
+  icon: string;
+  color: string;
+  avgServiceMinutes: number;
+  dailyQuota: number | null;
+  counterIds: string[];
+}
+
 export interface ServiceAdmin {
   id: string;
   agencyId: string;

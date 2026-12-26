@@ -552,6 +552,16 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   global des services, largeur des pastilles de couleur.
 - Tests : paquet partagé 57/57, API 236/236 (13 nouveaux), web 210/210.
 
+### Services du client et écran des situations à la borne (26/12/2026)
+- Demande : le client doit pouvoir ajouter ses propres services ; à la borne, que faire si l'on
+  n'est ni âgé, ni enceinte, ni handicapé ?
+- `POST /api/agencies/{id}/services` et `DELETE /api/services/{id}` (administrateur du client) ;
+  formulaire « Ajouter un service » : nom, lettre proposée d'après le nom, durée, quota, couleur,
+  pictogramme, guichets. Un service qui a servi ne se supprime pas : il se désactive.
+- Borne : le bouton « Aucune priorité » devient « Non, prendre mon ticket — Aucune de ces
+  situations », en premier et en grand ; les situations suivent sous « Oui, je suis : ».
+- Tests : API 7 nouveaux (53/53 sur les fichiers touchés), web 216/216.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

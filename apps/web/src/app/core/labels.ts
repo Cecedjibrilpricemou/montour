@@ -73,3 +73,21 @@ export function tr(text: I18nText, lang: Language): string {
 export function minutes(n: number): string {
   return `${n.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} min`;
 }
+
+/** Nom de chaque pictogramme de service (borne). */
+export const SERVICE_ICON_NAMES: Record<string, string> = {
+  reception: 'Accueil',
+  cash: 'Caisse',
+  'account-new': 'Nouveau compte',
+  credit: 'Crédit',
+  complaint: 'Réclamation',
+  emergency: 'Urgence',
+  doctor: 'Consultation',
+  lab: 'Laboratoire',
+  pharmacy: 'Pharmacie',
+  file: 'Dossier',
+  'id-card': 'Pièce d’identité',
+  users: 'Groupe',
+  mail: 'Courrier',
+  ticket: 'Ticket',
+};

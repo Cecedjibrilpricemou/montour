@@ -93,7 +93,7 @@ describe('Borne (slides 3, 6 et 12)', () => {
     expect(el.textContent).toContain('Femme enceinte');
     expect(el.textContent).not.toContain('Client prioritaire');
 
-    await click('Aucune priorité');
+    await click('Non, prendre mon ticket');
     const req = http.expectOne('/api/agencies/a1/tickets');
     expect(req.request.body).toEqual({ serviceId: 's-c', priority: 'NORMAL', language: 'sus' });
     req.flush(RECEIPT);
@@ -105,11 +105,22 @@ describe('Borne (slides 3, 6 et 12)', () => {
     expect(printer.print).toHaveBeenCalledWith(RECEIPT, 'Agence de Kaloum');
   });
 
+  it('écran des situations : « Non, prendre mon ticket » en premier, en grand ; les situations ensuite', async () => {
+    await click('Français');
+    await click('Caisse');
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>('.priorities button')];
+    expect(buttons[0]!.textContent).toContain('Non, prendre mon ticket');
+    expect(buttons[0]!.textContent).toContain('Aucune de ces situations');
+    expect(el.querySelector('.priorities')!.textContent).toContain('Oui, je suis');
+    expect(el.textContent).not.toContain('Aucune priorité');
+    http.expectNone('/api/agencies/a1/tickets');
+  });
+
   it("imprimante en panne : le numéro reste affiché et le visiteur est invité à le noter", async () => {
     printer.print.mockRejectedValueOnce(new Error('Imprimante injoignable'));
     await click('Français');
     await click('Caisse');
-    await click('Aucune priorité');
+    await click('Non, prendre mon ticket');
     http.expectOne('/api/agencies/a1/tickets').flush(RECEIPT);
     await flush();
     expect(el.textContent).toContain('C-045');
@@ -153,7 +164,7 @@ describe('Borne (slides 3, 6 et 12)', () => {
   it('erreur du serveur : message clair et possibilité de réessayer', async () => {
     await click('Français');
     await click('Caisse');
-    await click('Aucune priorité');
+    await click('Non, prendre mon ticket');
     http
       .expectOne('/api/agencies/a1/tickets')
       .flush({ message: 'Quota quotidien atteint pour ce service (2 tickets)' }, { status: 409, statusText: 'Conflict' });

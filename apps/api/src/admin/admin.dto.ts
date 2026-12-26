@@ -16,8 +16,11 @@ import {
   MaxLength,
   Min,
   MinLength,
+  Matches,
   ValidateIf,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { SERVICE_ICONS } from '@qms/shared';
 import { Role } from '@qms/shared';
 
 const ROLES = Object.values(Role);
@@ -187,4 +190,48 @@ export class PhotoDto {
   @IsString()
   @MaxLength(1_000_000)
   image: string;
+}
+
+export class CreateServiceDto {
+  @ApiProperty({ example: { fr: 'Western Union' }, description: 'Nom par langue ; fr obligatoire' })
+  @IsObject({ message: 'Indiquez le nom du service.' })
+  name: Record<string, string>;
+
+  @ApiPropertyOptional({
+    example: 'W',
+    description: 'Lettre des tickets (A à Z). Omise : une lettre libre est prise dans le nom.',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value))
+  @Matches(/^[A-Z]$/, { message: 'La lettre des tickets doit être une lettre de A à Z.' })
+  prefix?: string;
+
+  @ApiProperty({ example: 'cash', enum: SERVICE_ICONS })
+  @IsIn(SERVICE_ICONS as readonly string[], { message: 'Choisissez un pictogramme dans la liste.' })
+  icon: string;
+
+  @ApiProperty({ example: '#ffcc00' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @Matches(/^#[0-9a-f]{6}$/, { message: 'La couleur doit être au format #RRGGBB (exemple : #FFCC00).' })
+  color: string;
+
+  @ApiProperty({ example: 6, description: 'Durée moyenne d’un passage, en minutes (1 à 480)' })
+  @IsInt({ message: 'La durée moyenne doit être un nombre entier de minutes.' })
+  @Min(1, { message: 'La durée moyenne doit être d’au moins 1 minute.' })
+  @Max(480, { message: 'La durée moyenne ne peut dépasser 480 minutes.' })
+  avgServiceMinutes: number;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Tickets par jour au plus ; null : illimité' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt({ message: 'Le quota doit être un nombre entier.' })
+  @Min(1, { message: 'Le quota doit être d’au moins 1 ticket.' })
+  dailyQuota?: number | null;
+
+  @ApiPropertyOptional({ type: [String], format: 'uuid', description: 'Guichets de l’agence qui traiteront ce service' })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsUUID('all', { each: true, message: 'Un des guichets choisis est introuvable.' })
+  counterIds?: string[];
 }

@@ -45,9 +45,13 @@
         <h1 class="question">Êtes-vous dans l’une de ces situations ?</h1>
         <div class="priorities">
           <button type="button" class="priority none" [disabled]="busy()" (click)="take('NORMAL')">
-            <app-icon name="none" [size]="56" />
-            <span>{{ priorityLabels.NORMAL }}</span>
+            <app-icon name="check" [size]="56" />
+            <span class="none-text">
+              <span>Non, prendre mon ticket</span>
+              <small>Aucune de ces situations</small>
+            </span>
           </button>
+          <p class="yes">Oui, je suis :</p>
           @for (p of priorities(); track p) {
             <button type="button" class="priority" [class.urgent]="p === 'EMERGENCY'" [disabled]="busy()" (click)="take(p)">
               <app-icon [name]="priorityIcons[p] ?? 'none'" [size]="56" />

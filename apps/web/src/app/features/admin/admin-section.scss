@@ -30,3 +30,13 @@ input.cell.text { width: 100%; min-width: 10rem; text-align: left; }
 .ok { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.9rem; border-radius: var(--r-s); background: var(--ok-soft); color: #125a37; font-weight: 650; margin: 0; }
 .banner { padding: 0.7rem 1rem; border-radius: var(--r-s); background: var(--alert-soft); color: #8a0c20; border: 1px solid color-mix(in srgb, var(--alert) 25%, transparent); margin: 0; }
 .quiet { color: var(--ink-2); margin: 0; }
+.svc-form h3 { margin: 0; }
+.svc-form small { color: var(--ink-3); font-size: var(--t-2); }
+.svc-form input.letter { width: 4rem; text-align: center; text-transform: uppercase; font-weight: 800; }
+.color-pick { display: flex; gap: 0.5rem; align-items: center; }
+.color-pick input.swatch { flex: none; width: 2.75rem; height: 2.5rem; min-height: 0; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--surface); cursor: pointer; }
+.icons { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem; }
+.icon-choice { display: flex; align-items: center; gap: 0.45rem; padding: 0.4rem 0.6rem; border: 1px solid var(--line); border-radius: var(--r-s); cursor: pointer; font-size: var(--t-1); }
+.icon-choice.on { border-color: var(--ink); background: var(--surface-2); font-weight: 650; }
+.icon-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.icon-choice:focus-within { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }

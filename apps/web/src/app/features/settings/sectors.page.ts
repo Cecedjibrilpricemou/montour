@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { isHexColor, SECTOR_ICONS, SECTOR_PRIORITIES, SERVICE_ICONS, type TicketPriority } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
-import { PRIORITY_LABELS } from '../../core/labels';
+import { PRIORITY_LABELS, SERVICE_ICON_NAMES } from '../../core/labels';
 import type { Sector, SectorInput } from '../../core/models';
 import { SectorsStore } from '../../core/sectors.store';
 import { Toaster } from '../../core/toast';
@@ -21,23 +21,6 @@ const SECTOR_ICON_NAMES: Record<string, string> = {
   building: 'Bâtiment',
 };
 
-/** Nom de chaque pictogramme de service (borne). */
-const SERVICE_ICON_NAMES: Record<string, string> = {
-  reception: 'Accueil',
-  cash: 'Caisse',
-  'account-new': 'Nouveau compte',
-  credit: 'Crédit',
-  complaint: 'Réclamation',
-  emergency: 'Urgence',
-  doctor: 'Consultation',
-  lab: 'Laboratoire',
-  pharmacy: 'Pharmacie',
-  file: 'Dossier',
-  'id-card': 'Pièce d’identité',
-  users: 'Groupe',
-  mail: 'Courrier',
-  ticket: 'Ticket',
-};
 
 type Svc = SectorInput['services'][number];
 type Doc = SectorInput['documents'][number];

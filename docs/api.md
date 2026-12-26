@@ -62,6 +62,20 @@ Chacun gère son propre compte ; l'e-mail et les rôles restent l'affaire de l'a
 | Agences d'un client | Administrateur du client (sans agence), ou super-administrateur | Session, rôle `ADMIN` |
 | Mon profil | Toute personne connectée, pour son propre compte | Session |
 
+## Services ajoutés par le client
+
+L'administrateur du client complète les services venus du modèle de son secteur (par exemple
+« Western Union » ou « Change » dans une banque). Rubrique Administration → Services, bouton
+« Ajouter un service ».
+
+| Route | Rôle |
+|-------|------|
+| `POST /api/agencies/{agencyId}/services` `{name: {fr}, prefix?, icon, color, avgServiceMinutes, dailyQuota?, counterIds?}` | Ajoute un service à l'agence, proposé tout de suite à la borne. `prefix` : lettre des tickets (A à Z), omise → première lettre libre du nom (« Change » donne H si C est pris). Lettre déjà prise → `409` qui nomme le service qui l'a. `counterIds` : guichets de l'agence qui le traitent (autre agence → `400`). Journal : `service.create` |
+| `DELETE /api/services/{serviceId}` | Retire un service **jamais utilisé** (`204`). S'il a déjà eu des tickets → `409` : le désactiver (`PATCH … {active: false}`) pour garder son historique dans les rapports. Journal : `service.remove` |
+
+Réservées à l'administrateur du client (`ADMIN`) ; un autre client → `403`. Sans guichet, le service
+est créé mais l'écran prévient que ses tickets attendront tant qu'aucun guichet ne le traite.
+
 ## Parcours type (slide 3)
 
 ```
