@@ -1,4 +1,4 @@
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { ConfigService } from '@nestjs/config';
@@ -11,8 +11,12 @@ import { DB, type Db } from '../src/db/db.module.js';
  * Application complète sur la base de test. `env` remplace des variables d'environnement
  * pour cette application seulement (ex. un serveur central `APP_MODE=cloud` sur une autre base).
  */
-export async function createTestApp(env: Record<string, string> = {}): Promise<INestApplication> {
+export async function createTestApp(
+  env: Record<string, string> = {},
+  override?: (b: TestingModuleBuilder) => TestingModuleBuilder,
+): Promise<INestApplication> {
   let builder = Test.createTestingModule({ imports: [AppModule] });
+  if (override) builder = override(builder);
   if (Object.keys(env).length) {
     builder = builder.overrideProvider(ConfigService).useValue(new ConfigService(validateEnv({ ...process.env, ...env })));
   }
@@ -30,7 +34,7 @@ export function getDb(app: INestApplication): Db {
 /** Vide toutes les tables entre deux tests. */
 export async function resetDb(db: Db): Promise<void> {
   await db.execute(sql`
-    TRUNCATE sessions, sync_credentials, outbox, audit_logs, devices, ticket_events, ticket_steps, tickets, daily_sequences,
+    TRUNCATE sessions, login_challenges, trusted_devices, sync_credentials, outbox, audit_logs, devices, ticket_events, ticket_steps, tickets, daily_sequences,
       reject_reasons, counter_services, counters, users, services, agencies, organizations
     RESTART IDENTITY CASCADE`);
 }

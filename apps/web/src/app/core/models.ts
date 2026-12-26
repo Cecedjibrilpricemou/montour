@@ -216,3 +216,15 @@ export interface ServiceAdmin {
   active: boolean;
   sortOrder: number;
 }
+
+/** Connexion en attente du code envoyé par e-mail (réponse 202 de `POST /api/auth/login`). */
+export interface OtpChallenge {
+  otpRequired: true;
+  challenge: string;
+  /** Adresse masquée (a***1@banque.gn). */
+  email: string;
+  expiresAt: string;
+  resendInSeconds: number;
+  /** Jours sans code si le poste est retenu (0 : option indisponible). */
+  trustDays: number;
+}

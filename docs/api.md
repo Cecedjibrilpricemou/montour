@@ -12,6 +12,9 @@ La documentation de référence est **Swagger**, générée à partir du code :
 - `POST /api/auth/login` `{ email, password }` → `201 { user }` et le cookie `qms_session`
   (HttpOnly, SameSite=Strict, 12 h). **Aucun jeton dans la réponse** : le navigateur renvoie le
   cookie seul, la page ne peut pas le lire.
+- Avec le code par e-mail (`OTP_MODE=email`) : `202 { otpRequired, challenge, email, … }`, puis
+  `POST /api/auth/otp/verify` `{ challenge, code, trustDevice }` → `201 { user }` + cookie.
+  Détails : [otp-brevo.md](otp-brevo.md).
 - `GET /api/auth/me` → l'utilisateur de la session (`401` sans session valide).
 - `POST /api/auth/logout` → `204` ; la session est supprimée en base et le cookie effacé.
 - Une session tombe aussitôt si le compte est désactivé ou si l'administrateur change son mot de

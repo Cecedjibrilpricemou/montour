@@ -4,7 +4,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lte } from 'drizzle-orm';
 import { Subject } from 'rxjs';
 import { InjectDb, type Db } from '../db/db.module.js';
-import { sessions, users } from '../db/schema.js';
+import { loginChallenges, sessions, trustedDevices, users } from '../db/schema.js';
 import type { AuthUser } from './auth.types.js';
 
 /** La date de dernière activité n'est réécrite qu'au plus une fois par période (pas à chaque requête). */
@@ -94,14 +94,21 @@ export class SessionsService implements OnModuleInit, OnModuleDestroy {
     await this.db.delete(sessions).where(eq(sessions.id, hash(token)));
   }
 
-  /** Ferme toutes les sessions d'un utilisateur (compte désactivé, mot de passe changé). */
+  /**
+   * Ferme toutes les sessions d'un utilisateur et retire la confiance de ses postes
+   * (compte désactivé, mot de passe changé).
+   */
   async revokeUser(userId: string): Promise<void> {
     await this.db.delete(sessions).where(eq(sessions.userId, userId));
+    await this.db.delete(trustedDevices).where(eq(trustedDevices.userId, userId));
     this.revoked$.next(userId);
   }
 
-  /** Supprime les sessions expirées ; renvoie leur nombre. */
+  /** Supprime les sessions expirées (et les codes, postes de confiance expirés) ; renvoie le nombre de sessions. */
   async purgeExpired(): Promise<number> {
+    const now = new Date();
+    await this.db.delete(loginChallenges).where(lte(loginChallenges.expiresAt, now));
+    await this.db.delete(trustedDevices).where(lte(trustedDevices.expiresAt, now));
     const rows = await this.db
       .delete(sessions)
       .where(lte(sessions.expiresAt, new Date()))

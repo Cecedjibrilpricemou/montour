@@ -306,6 +306,23 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   en temps réel à travers le proxy de développement.
 - Vérification : `npm test` → partagé **37/37**, API **135/135**, web **92/92**, borne **30/30**.
 
+### Code de connexion par e-mail (Brevo) (tests écrits avant le code)
+- **Demande** : lier la connexion à un code envoyé par e-mail via Brevo (compte Brevo à brancher
+  par l'utilisateur à la fin).
+- **API** : `POST /api/auth/login` → `202` avec un défi quand `OTP_MODE=email` ;
+  `POST /api/auth/otp/verify`, `POST /api/auth/otp/resend`. Tables `login_challenges` et
+  `trusted_devices` (migration `0004_otp`), empreintes seulement. 5 essais, renvoi après 60 s,
+  5 envois. Postes de confiance 30 jours (cookie `qms_trusted`, plusieurs agents par poste) : la
+  connexion reste possible sans Internet. Limite de 10 tentatives par minute et par adresse
+  (`@nestjs/throttler`). Module `mail` : Brevo (`POST /v3/smtp/email`, clé dans `api-key`), journal
+  (développement), aucun. Configuration validée au démarrage.
+- **Choix** : client Brevo écrit en une fonction (`fetch`) plutôt qu'une dépendance : un seul appel,
+  testé contre un faux serveur Brevo. Le code n'est jamais dans l'objet du message (écran verrouillé).
+- **Web** : écran de connexion refait (panneau d'appel à gauche, formulaire à droite), afficher le
+  mot de passe, deuxième étape avec adresse masquée, code en gros chiffres, décompte de renvoi,
+  case « poste de confiance », changer de compte.
+- Guide : [otp-brevo.md](otp-brevo.md).
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

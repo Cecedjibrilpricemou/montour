@@ -341,3 +341,40 @@ export const sessions = pgTable(
   },
   (t) => [index('sessions_user_idx').on(t.userId), index('sessions_expires_idx').on(t.expiresAt)],
 );
+
+/**
+ * Connexions en attente du code envoyé par e-mail. `id` = empreinte du défi remis au navigateur ;
+ * `codeHash` = empreinte de (défi + code) : sans le défi, la base ne permet pas de retrouver le code.
+ */
+export const loginChallenges = pgTable(
+  'login_challenges',
+  {
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    codeHash: text('code_hash').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    sends: integer('sends').notNull().default(1),
+    lastSentAt: ts('last_sent_at').notNull().defaultNow(),
+    expiresAt: ts('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('login_challenges_user_idx').on(t.userId)],
+);
+
+/** Postes de confiance : plus de code pendant `OTP_TRUST_DAYS` (cookie `qms_trusted`, empreinte en base). */
+export const trustedDevices = pgTable(
+  'trusted_devices',
+  {
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: createdAt(),
+    expiresAt: ts('expires_at').notNull(),
+    lastUsedAt: ts('last_used_at').notNull().defaultNow(),
+    userAgent: text('user_agent'),
+  },
+  (t) => [index('trusted_devices_user_idx').on(t.userId)],
+);

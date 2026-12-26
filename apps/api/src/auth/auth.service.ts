@@ -15,14 +15,21 @@ export class AuthService {
     private readonly sessions: SessionsService,
   ) {}
 
-  /** Vérifie le mot de passe et ouvre une session ; renvoie le secret du cookie et l'utilisateur. */
-  async login(email: string, password: string, meta: { ip?: string; userAgent?: string } = {}) {
+  /** Vérifie e-mail et mot de passe (temps constant) ; renvoie le compte. */
+  async checkPassword(email: string, password: string) {
     const user = await this.users.findByEmail(email);
     const ok = user
       ? user.active && (await argon2.verify(user.passwordHash, password))
       : await argon2.verify(await getDummyHash(), password).then(() => false);
     if (!user || !ok)
       throw new UnauthorizedException('E-mail ou mot de passe incorrect');
+    return user;
+  }
+
+  /** Ouvre une session pour un compte actif ; renvoie le secret du cookie et l'utilisateur. */
+  async openSession(userId: string, meta: { ip?: string; userAgent?: string } = {}) {
+    const user = await this.users.findById(userId);
+    if (!user?.active) throw new UnauthorizedException('Compte inactif');
     return {
       token: await this.sessions.create(user.id, meta),
       user: toPublicUser(user),

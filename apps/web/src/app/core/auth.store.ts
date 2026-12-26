@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Role } from '@qms/shared';
-import type { User } from './models';
+import type { OtpChallenge, User } from './models';
 
 /** Message d'erreur lisible à partir d'une réponse de l'API. */
 export function apiMessage(e: unknown, fallback = 'Le serveur ne répond pas. Vérifiez le réseau.'): string {
@@ -36,11 +36,41 @@ export class AuthStore {
     return '/supervision';
   }
 
-  async login(email: string, password: string): Promise<User> {
+  /**
+   * Première étape : e-mail et mot de passe. Renvoie l'utilisateur (session ouverte) ou, si le
+   * code par e-mail est activé, le défi à compléter avec `verifyOtp`.
+   */
+  async login(email: string, password: string): Promise<User | OtpChallenge> {
     try {
-      const res = await firstValueFrom(this.http.post<{ user: User }>('/api/auth/login', { email, password }));
+      const res = await firstValueFrom(
+        this.http.post<{ user: User } | OtpChallenge>('/api/auth/login', { email, password }),
+      );
+      if ('otpRequired' in res) return res;
       this.current.set(res.user);
       return res.user;
+    } catch (e) {
+      throw new Error(apiMessage(e));
+    }
+  }
+
+  /** Deuxième étape : code reçu par e-mail ; `trustDevice` retient ce poste. */
+  async verifyOtp(challenge: string, code: string, trustDevice: boolean): Promise<User> {
+    try {
+      const res = await firstValueFrom(
+        this.http.post<{ user: User }>('/api/auth/otp/verify', { challenge, code, trustDevice }),
+      );
+      this.current.set(res.user);
+      return res.user;
+    } catch (e) {
+      throw new Error(apiMessage(e));
+    }
+  }
+
+  async resendOtp(challenge: string): Promise<{ expiresAt: string; resendInSeconds: number }> {
+    try {
+      return await firstValueFrom(
+        this.http.post<{ expiresAt: string; resendInSeconds: number }>('/api/auth/otp/resend', { challenge }),
+      );
     } catch (e) {
       throw new Error(apiMessage(e));
     }

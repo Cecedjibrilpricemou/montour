@@ -16,6 +16,8 @@ export default defineConfig({
     hookTimeout: 60_000,
     env: {
       NODE_ENV: 'test',
+      // Les suites se connectent des centaines de fois : la limite par adresse est testée à part.
+      AUTH_RATE_LIMIT: '100000',
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://djibril:djibril_dev@localhost:3005/qms_test',
     },
   },

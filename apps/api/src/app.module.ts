@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { DevicesModule } from './devices/devices.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { HealthController } from './health/health.controller.js';
 import { OrgModule } from './org/org.module.js';
 import { QueueModule } from './queue/queue.module.js';
@@ -17,6 +18,7 @@ import { SyncModule } from './sync/sync.module.js';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
     DbModule,
+    MailModule,
     AuditModule,
     AuthModule,
     AdminModule,

@@ -16,6 +16,27 @@ export const envSchema = z.object({
    * HTTPS elle-même (TLS_CERT_FILE) ; forcer à true derrière un proxy qui chiffre.
    */
   COOKIE_SECURE: z.enum(['true', 'false']).optional(),
+  /** Tentatives de connexion (mot de passe, code) par adresse IP et par minute. */
+  AUTH_RATE_LIMIT: z.coerce.number().int().min(1).default(10),
+  /**
+   * Second facteur à la connexion du personnel : `email` = code à usage unique envoyé par e-mail.
+   * `off` (par défaut) : mot de passe seul.
+   */
+  OTP_MODE: z.enum(['off', 'email']).default('off'),
+  /** Validité d'un code, en minutes. */
+  OTP_TTL_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
+  /** Un poste de confiance n'a plus besoin de code pendant ce nombre de jours (0 : jamais retenu). */
+  OTP_TRUST_DAYS: z.coerce.number().int().min(0).max(365).default(30),
+  /**
+   * Envoi des e-mails : `brevo` (API transactionnelle Brevo), `log` (écrit le message dans le
+   * journal du serveur : développement seulement), `none`.
+   */
+  MAIL_TRANSPORT: z.enum(['none', 'brevo', 'log']).default('none'),
+  BREVO_API_KEY: z.string().min(8).optional(),
+  BREVO_API_URL: z.string().url().default('https://api.brevo.com/v3'),
+  /** Expéditeur (adresse vérifiée dans Brevo) et nom affiché. */
+  MAIL_FROM: z.string().email().optional(),
+  MAIL_FROM_NAME: z.string().min(1).default("QMS — File d'attente"),
   /** Serveur d'agence : adresse du serveur central. Sans elle, l'agence fonctionne seule. */
   CLOUD_URL: z.string().url().optional(),
   /** Serveur d'agence : jeton délivré par le super-administrateur du cloud (`POST /api/sync/credentials`). */
@@ -32,6 +53,17 @@ export const envSchema = z.object({
   if (!!env.TLS_CERT_FILE !== !!env.TLS_KEY_FILE) {
     const missing = env.TLS_CERT_FILE ? 'TLS_KEY_FILE' : 'TLS_CERT_FILE';
     ctx.addIssue({ code: 'custom', path: [missing], message: `${missing} est requis avec ${missing === 'TLS_KEY_FILE' ? 'TLS_CERT_FILE' : 'TLS_KEY_FILE'}` });
+  }
+  if (env.OTP_MODE === 'email' && env.MAIL_TRANSPORT === 'none') {
+    ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'OTP_MODE=email exige MAIL_TRANSPORT=brevo (ou log en développement)' });
+  }
+  if (env.MAIL_TRANSPORT === 'brevo') {
+    for (const key of ['BREVO_API_KEY', 'MAIL_FROM'] as const) {
+      if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `${key} est requis avec MAIL_TRANSPORT=brevo` });
+    }
+  }
+  if (env.MAIL_TRANSPORT === 'log' && env.NODE_ENV === 'production') {
+    ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'MAIL_TRANSPORT=log écrit les codes dans le journal : interdit en production' });
   }
 });
 

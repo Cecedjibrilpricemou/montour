@@ -1,23 +1,52 @@
 /*
- * Jetons de style QMS — vocabulaire de la signalétique (gares, aéroports) :
- * le numéro est le héros, les pictogrammes passent avant les mots.
- * Police : Atkinson Hyperlegible Next (conçue pour la lisibilité, embarquée : fonctionne hors ligne).
+ * QMS — système visuel « signalétique ».
+ * Le vocabulaire des gares et aéroports : le numéro est le héros, les lettres de service sont des
+ * lignes colorées, les écrans publics sont des panneaux bleu nuit à chiffres jaunes. Les postes de
+ * travail restent calmes (papier, filets) pour que seuls l'appel et l'alerte attirent l'œil.
+ * Police : Atkinson Hyperlegible Next (lisibilité maximale, embarquée : fonctionne hors ligne).
  */
 @use '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 
 :root {
-  --ink: #1b2a4a; /* texte, fonds des écrans d'appel */
-  --ink-2: #4a5875; /* texte secondaire */
-  --paper: #f5f7fa; /* fond des postes de travail */
+  /* Encres */
+  --ink: #13233f; /* texte principal, panneaux d'appel, action principale */
+  --ink-2: #45536d; /* texte secondaire */
+  --ink-3: #6f7b91; /* métadonnées, aides */
+  --ink-hover: #1d3158;
+
+  /* Surfaces */
+  --paper: #f2f4f7;
   --surface: #ffffff;
-  --line: #d5dbe5;
+  --surface-2: #f7f8fa;
+  --line: #dde2e9;
+  --line-strong: #c2cad6;
+
+  /* Signaux */
   --signal: #ffc72c; /* numéros appelés, sur fond sombre uniquement */
-  --alert: #c8102e;
-  --ok: #1e7f4f;
+  --signal-ink: #3a2c00;
+  --ok: #1b7a4b;
+  --ok-soft: #e2f2e9;
+  --alert: #c0122c;
+  --alert-soft: #fbe8eb;
+  --warn: #9a5200;
+  --warn-soft: #fff1da;
+  --info: #1f5fbf;
+  --info-soft: #e7eefa;
   --focus: #1f6feb;
 
+  /* Lignes de service (lettre du ticket) — teintes de plan de réseau, contrastées sur blanc */
+  --line-a: #0f6e8c;
+  --line-b: #7b3fa0;
+  --line-c: #1b7a4b;
+  --line-d: #b4462a;
+  --line-e: #2c55b8;
+  --line-f: #8a6a00;
+  --line-g: #a3245e;
+  --line-h: #3f5a6b;
+
   --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
-  /* échelle typographique (rapport 1,333) */
+  /* Échelle typographique (quarte, 1,333) */
+  --t-2: 0.75rem;
   --t-1: 0.875rem;
   --t0: 1rem;
   --t1: 1.333rem;
@@ -26,8 +55,13 @@
   --t4: 3.157rem;
   --t5: 4.209rem;
 
+  /* Rayons selon la hiérarchie : contrôle < panneau < tuile de borne */
   --r-s: 6px;
-  --r-m: 14px;
+  --r-m: 10px;
+  --r-l: 18px;
+
+  --shadow-float: 0 10px 30px -12px rgba(19, 35, 63, 0.28), 0 2px 6px rgba(19, 35, 63, 0.08);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: light;
 }
 
@@ -51,6 +85,7 @@ body {
   background: var(--paper);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -58,6 +93,21 @@ h2,
 h3 {
   line-height: 1.15;
   margin: 0;
+  letter-spacing: -0.01em;
+}
+h2 {
+  font-size: var(--t1);
+}
+h3 {
+  font-size: var(--t0);
+}
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--info);
+  text-underline-offset: 3px;
 }
 
 button,
@@ -74,62 +124,350 @@ button {
 
 :focus-visible {
   outline: 3px solid var(--focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
-/* Boutons des postes de travail */
+/* ── Boutons ─────────────────────────────────────────────────────────── */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   min-height: 44px;
-  padding: 0.6rem 1.1rem;
+  padding: 0.55rem 1.05rem;
   border-radius: var(--r-s);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
-  font-weight: 600;
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    transform 0.08s var(--ease);
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--ink-3);
+  background: var(--surface-2);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.btn svg {
+  flex: none;
 }
 .btn-primary {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
 }
+.btn-primary:hover:not(:disabled) {
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
+}
 .btn-ok {
   background: var(--ok);
   border-color: var(--ok);
   color: #fff;
 }
+.btn-ok:hover:not(:disabled) {
+  background: #166640;
+  border-color: #166640;
+}
 .btn-danger {
   color: var(--alert);
-  border-color: currentColor;
+  border-color: color-mix(in srgb, var(--alert) 45%, transparent);
 }
-
-.field {
-  display: grid;
-  gap: 0.3rem;
+.btn-danger:hover:not(:disabled) {
+  background: var(--alert-soft);
+  border-color: var(--alert);
 }
-.field label {
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  border-color: transparent;
+}
+.btn.link {
+  border: 0;
+  background: none;
+  min-height: 0;
+  padding: 0.25rem 0.1rem;
+  color: var(--ink-2);
   font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.btn.link:hover:not(:disabled) {
+  color: var(--ink);
+  background: none;
+}
+.btn-sm {
+  min-height: 34px;
+  padding: 0.3rem 0.7rem;
   font-size: var(--t-1);
 }
-.field input,
+.btn-lg {
+  min-height: 56px;
+  padding: 0.8rem 1.4rem;
+  font-size: var(--t1);
+  border-radius: var(--r-m);
+}
+
+/* ── Champs ──────────────────────────────────────────────────────────── */
+.field {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.field > label,
+.field > .label {
+  font-weight: 650;
+  font-size: var(--t-1);
+  color: var(--ink);
+}
+.field input:not([type='checkbox']):not([type='radio']),
 .field select,
 .field textarea {
+  width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--r-s);
   background: var(--surface);
+  transition:
+    border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
+}
+.field input:hover,
+.field select:hover,
+.field textarea:hover {
+  border-color: var(--ink-3);
+}
+.field input:focus-visible,
+.field select:focus-visible,
+.field textarea:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
+}
+.field .hint {
+  font-size: var(--t-1);
+  color: var(--ink-3);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  cursor: pointer;
+  font-size: var(--t-1);
+  color: var(--ink-2);
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0.05rem 0 0;
+  accent-color: var(--ink);
+  flex: none;
 }
 
 .error {
   color: var(--alert);
   font-weight: 600;
+}
+
+/* Bandeaux de message */
+.notice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-s);
+  border: 1px solid transparent;
+  font-size: var(--t-1);
+  line-height: 1.45;
+}
+.notice svg {
+  flex: none;
+  margin-top: 0.1rem;
+}
+.notice.is-alert {
+  background: var(--alert-soft);
+  border-color: color-mix(in srgb, var(--alert) 25%, transparent);
+  color: #8a0c20;
+}
+.notice.is-ok {
+  background: var(--ok-soft);
+  border-color: color-mix(in srgb, var(--ok) 25%, transparent);
+  color: #125a37;
+}
+.notice.is-warn {
+  background: var(--warn-soft);
+  border-color: color-mix(in srgb, var(--warn) 25%, transparent);
+  color: #6e3b00;
+}
+.notice.is-info {
+  background: var(--info-soft);
+  border-color: color-mix(in srgb, var(--info) 22%, transparent);
+  color: #163f80;
+}
+
+/* ── Panneaux, tableaux, badges ──────────────────────────────────────── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+.panel-body {
+  padding: 1rem 1.1rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-1);
+}
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  font-weight: 650;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  padding: 0.55rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.table td {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table tbody tr:hover td {
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.12rem 0.55rem;
+  border-radius: 999px;
+  font-size: var(--t-2);
+  font-weight: 700;
+  line-height: 1.5;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+}
+.badge.is-ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: transparent;
+}
+.badge.is-alert {
+  background: var(--alert-soft);
+  color: var(--alert);
+  border-color: transparent;
+}
+.badge.is-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: transparent;
+}
+.badge.is-info {
+  background: var(--info-soft);
+  color: var(--info);
+  border-color: transparent;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+/* Lettre de service : pastille de ligne */
+.svc {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.3em;
+  border-radius: 5px;
+  background: var(--line-h);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.85em;
+  line-height: 1;
+}
+
+/* État vide : une invitation à agir */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  color: var(--ink-2);
+}
+.empty svg {
+  color: var(--ink-3);
+}
+.empty strong {
+  color: var(--ink);
+  font-size: var(--t0);
+}
+
+/* Chargement */
+.skeleton {
+  display: block;
+  border-radius: var(--r-s);
+  background: linear-gradient(90deg, #e9edf2 0%, #f4f6f9 40%, #e9edf2 80%) 0 0 / 300% 100%;
+  animation: skeleton 1.4s linear infinite;
+  min-height: 1em;
+}
+@keyframes skeleton {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.page-title {
+  font-size: var(--t2);
+  font-weight: 750;
+}
+.muted {
+  color: var(--ink-3);
 }
 
 .visually-hidden {
@@ -146,6 +484,7 @@ button {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

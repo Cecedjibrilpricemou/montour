@@ -39,6 +39,38 @@ describe('AuthStore', () => {
     expect(sessionStorage.length).toBe(0);
   });
 
+  it('code par e-mail demandé (202) : pas encore connecté, le défi est renvoyé', async () => {
+    const done = store.login('agent1@banque.demo', 'Demo#2026!');
+    const challenge = { otpRequired: true, challenge: 'c'.repeat(43), email: 'a***1@banque.demo', expiresAt: '2026-12-26T10:10:00Z', resendInSeconds: 60, trustDays: 30 };
+    http.expectOne('/api/auth/login').flush(challenge, { status: 202, statusText: 'Accepted' });
+    expect(await done).toEqual(challenge);
+    expect(store.isLoggedIn()).toBe(false);
+  });
+
+  it('code vérifié : connecté ; le choix du poste de confiance est transmis', async () => {
+    const done = store.verifyOtp('c'.repeat(43), '482913', true);
+    const req = http.expectOne('/api/auth/otp/verify');
+    expect(req.request.body).toEqual({ challenge: 'c'.repeat(43), code: '482913', trustDevice: true });
+    req.flush({ user });
+    expect((await done).id).toBe('u1');
+    expect(store.isLoggedIn()).toBe(true);
+  });
+
+  it('code refusé : message du serveur', async () => {
+    const done = store.verifyOtp('c'.repeat(43), '000000', false);
+    http.expectOne('/api/auth/otp/verify').flush({ message: 'Code incorrect. 4 essais restants.' }, { status: 401, statusText: 'Unauthorized' });
+    await expect(done).rejects.toThrow('Code incorrect. 4 essais restants.');
+    expect(store.isLoggedIn()).toBe(false);
+  });
+
+  it('renvoi du code', async () => {
+    const done = store.resendOtp('c'.repeat(43));
+    const req = http.expectOne('/api/auth/otp/resend');
+    expect(req.request.body).toEqual({ challenge: 'c'.repeat(43) });
+    req.flush({ expiresAt: 'x', resendInSeconds: 60 });
+    expect((await done).resendInSeconds).toBe(60);
+  });
+
   it('au chargement : la session est retrouvée auprès du serveur (cookie)', async () => {
     const done = store.restore();
     http.expectOne('/api/auth/me').flush(user);

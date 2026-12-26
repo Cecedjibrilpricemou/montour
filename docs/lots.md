@@ -21,6 +21,7 @@ Branche : `lot1/backend`
 | 1.10 | Synchronisation agence → cloud : outbox par lots, jeton par agence, contrôles et copie idempotente, cloud en lecture seule, état en supervision | 2, 6 | ✅ 17 tests |
 | 1.11 | Connexions chiffrées en agence : HTTPS/WSS, autorité propre à l'agence (script), confiance de la borne | 14 | ✅ 9 + 6 tests |
 | 1.13 | Sessions du personnel en base (cookie HttpOnly, SameSite=Strict) à la place du JWT : révocation immédiate, temps réel coupé, rôles relus à chaque requête, anti-CSRF par l'origine | 14 | ✅ 12 + 7 tests |
+| 1.14 | Code de connexion par e-mail (Brevo) : 5 essais, renvoi limité, postes de confiance (connexion sans Internet), limite par adresse IP | 14 | ✅ 17 + 10 tests |
 | 1.12 | Écran super-administrateur : créer un client prêt à l'emploi (avec son administrateur), ajouter ses agences, relier une agence au cloud | 2 | ✅ 9 + 9 tests |
 
 **Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle

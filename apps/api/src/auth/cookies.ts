@@ -1,6 +1,9 @@
 /** Nom du cookie qui porte la session du personnel. */
 export const SESSION_COOKIE = 'qms_session';
 
+/** Postes de confiance (code par e-mail) : envoyé seulement aux routes `/api/auth`. */
+export const TRUSTED_COOKIE = 'qms_trusted';
+
 /** Lit un cookie dans l'en-tête `Cookie` (sans dépendance : un seul cookie nous intéresse). */
 export function readCookie(header: string | undefined, name: string): string | undefined {
   if (!header) return undefined;
