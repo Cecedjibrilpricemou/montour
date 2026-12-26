@@ -154,6 +154,16 @@ export interface Device {
   problems: string[];
 }
 
+/** État de l'envoi vers le serveur central (serveur d'agence). */
+export interface SyncStatus {
+  mode: 'agency' | 'cloud';
+  enabled: boolean;
+  pending: number;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+}
+
 export interface ServiceAdmin {
   id: string;
   agencyId: string;

@@ -33,8 +33,10 @@ type Registrable = (typeof REGISTRABLE)[number];
 
     <div class="panel" data-testid="addresses">
       <h3>Adresses à ouvrir sur les équipements</h3>
-      <p class="hint">Identifiant de l’agence : <code>{{ agency().id }}</code>. Quand la borne et les écrans sont
-        verrouillés, utilisez l’adresse avec jeton donnée à l’enregistrement de l’équipement.</p>
+      <p class="hint">Identifiant de l’agence : <code>{{ agency().id }}</code>. Identifiant du client :
+        <code>{{ agency().organizationId }}</code> (tous deux servent à relier l’agence au serveur central).
+        Quand la borne et les écrans sont verrouillés, utilisez l’adresse avec jeton donnée à
+        l’enregistrement de l’équipement.</p>
       <table>
         <tbody>
           @for (a of addresses(); track a.url) {

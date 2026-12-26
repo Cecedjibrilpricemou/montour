@@ -304,3 +304,20 @@ export const outbox = pgTable(
   },
   (t) => [index('outbox_pending_idx').on(t.syncedAt, t.createdAt)],
 );
+
+/**
+ * Serveur central : agences autorisées à envoyer leur activité, une ligne par agence.
+ * Pas de clé étrangère : l'agence et son client n'existent dans le cloud qu'après le premier envoi.
+ */
+export const syncCredentials = pgTable(
+  'sync_credentials',
+  {
+    agencyId: uuid('agency_id').primaryKey(),
+    organizationId: uuid('organization_id').notNull(),
+    /** Empreinte SHA-256 du jeton de synchronisation, montré une seule fois. */
+    tokenHash: text('token_hash').notNull(),
+    createdAt: createdAt(),
+    lastSyncAt: ts('last_sync_at'),
+  },
+  (t) => [uniqueIndex('sync_credentials_token_hash_uq').on(t.tokenHash)],
+);

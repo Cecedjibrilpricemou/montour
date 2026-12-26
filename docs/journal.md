@@ -232,6 +232,27 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
   adresse de la borne, du grand écran et de chaque écran de guichet, avec bouton Copier.
 - Vérification : `npm test` → partagé **37/37**, API **88/88**, web **73/73**, borne **24/24**.
 
+### Synchronisation agence → cloud (tests écrits avant le code)
+- **Envoi** (serveur d'agence, `CLOUD_URL` + `SYNC_TOKEN`) : toutes les 30 s, lots de 200 lignes de
+  l'outbox ; chaque lot porte l'état actuel des tickets, leurs étapes, leur journal et le paramétrage
+  de l'agence. Échec : lignes gardées, `attempts` + 1, délai doublé jusqu'à 10 min.
+- **Réception** (serveur central, `APP_MODE=cloud`) : jeton par agence délivré par le
+  super-administrateur (empreinte SHA-256 en base, table `sync_credentials`) ; tout le lot doit
+  appartenir à l'agence du jeton ; copie idempotente en une transaction.
+- **Choix** : le serveur d'agence reste maître de sa file et de son paramétrage ; le cloud est en
+  lecture seule pour eux (`409`). Les agents y sont des fiches inactives (nom, rôles) sans e-mail ni
+  mot de passe ; un compte propre au cloud n'est jamais modifié par une agence. Le téléphone des
+  clients ne part pas (et le cloud l'ignorerait). L'expiration des propositions ne tourne pas dans le
+  cloud. Limite des requêtes JSON portée à 2 Mo.
+- **Interfaces** : la supervision affiche l'état de l'envoi (à jour, en attente, en échec) ;
+  Administration → Équipements montre l'identifiant du client en plus de celui de l'agence.
+- **Essai réel** : cloud sur le port 3006 (base `qms_cloud`), agence sur 3004 avec les données de
+  démonstration. 17 tickets et 25 événements recopiés en 5 s, aucun téléphone ; tableau de bord du
+  cloud identique à celui de l'agence ; écriture refusée sur le cloud (409). Cloud arrêté : la borne
+  délivre toujours ses tickets, la supervision indique « Cloud injoignable », 2 événements en
+  attente ; cloud relancé : envoyés au tour suivant, bases identiques (20 tickets, 28 événements).
+- Vérification : `npm test` → partagé **37/37**, API **105/105**, web **76/76**, borne **24/24**.
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

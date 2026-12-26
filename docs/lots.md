@@ -18,6 +18,7 @@ Branche : `lot1/backend`
 | 1.7 | Authentification JWT + rôles, gestion des utilisateurs, paramétrage (services, guichets, motifs), journal d'audit | 6, 11, 14 | ✅ 13 + 16 tests |
 | 1.8 | Équipements : enregistrement, jeton d'appairage, signes de vie, alertes (papier, bourrage), borne verrouillée | 12 | ✅ 5 + 10 tests |
 | 1.9 | Tableau de bord en direct, rapport par agent (rejets, tickets ignorés), rapports Excel / PDF | 6, 18 | ✅ 9 tests |
+| 1.10 | Synchronisation agence → cloud : outbox par lots, jeton par agence, contrôles et copie idempotente, cloud en lecture seule, état en supervision | 2, 6 | ✅ 17 tests |
 
 **Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle
 sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger complet.
@@ -29,7 +30,7 @@ sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger comp
 | Redémarrage sans ticket perdu, numérotation continue | ✅ `test/restart.e2e-spec.ts` |
 | Alerte agent < 2 s | ✅ `test/realtime.e2e-spec.ts` |
 | Swagger complet | ✅ toutes les routes, `/api/docs` |
-| Fonctionnement sans Internet | ✅ par conception : aucune dépendance externe ; synchronisation cloud (outbox) à brancher en phase 2 |
+| Fonctionnement sans Internet | ✅ aucune dépendance externe ; l'activité part au cloud au retour de la connexion (`test/sync.e2e-spec.ts`) |
 
 ## Lot 2 — Interfaces (Angular + borne Electron)
 

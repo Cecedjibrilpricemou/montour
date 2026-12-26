@@ -6,7 +6,7 @@ import { RealtimeEvent } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { minutes, PRIORITY_LABELS, PROBLEM_LABELS, STATUS_LABELS } from '../../core/labels';
-import type { Agency, Dashboard, Device, Ticket } from '../../core/models';
+import type { Agency, Dashboard, Device, SyncStatus, Ticket } from '../../core/models';
 import { Realtime, type RealtimeConnection } from '../../core/realtime';
 
 /** Rafraîchissement de secours si un événement temps réel est perdu. */
@@ -60,6 +60,8 @@ export class SupervisionPage implements OnInit, OnDestroy {
   protected readonly cancelComment = signal('');
   protected readonly acting = signal(false);
   protected readonly devices = signal<Device[]>([]);
+  /** Envoi vers le serveur central ; null si non configuré (agence autonome) ou illisible. */
+  protected readonly sync = signal<SyncStatus | null>(null);
   protected readonly alerts = signal<DeviceAlert[]>([]);
   protected readonly error = signal<string | null>(null);
   protected readonly updatedAt = signal<Date | null>(null);
@@ -168,6 +170,7 @@ export class SupervisionPage implements OnInit, OnDestroy {
         this.canDashboard() ? this.api.dashboard(id) : Promise.resolve(null),
         this.api.queue(id),
         withDevices ? this.loadDevices() : Promise.resolve(),
+        withDevices ? this.loadSync() : Promise.resolve(),
       ]);
       if (id !== this.agencyId()) return;
       this.dashboard.set(dashboard);
@@ -185,6 +188,17 @@ export class SupervisionPage implements OnInit, OnDestroy {
     if (!id || !this.canDevices()) return;
     const list = await this.api.devices(id);
     if (id === this.agencyId()) this.devices.set(list);
+  }
+
+  /** L'état de l'envoi au cloud est secondaire : une erreur ici ne bloque pas la page. */
+  private async loadSync(): Promise<void> {
+    if (!this.canDevices()) return;
+    try {
+      const s = await this.api.syncStatus();
+      this.sync.set(s.enabled ? s : null);
+    } catch {
+      this.sync.set(null);
+    }
   }
 
   protected waitedMinutes(t: Ticket): number {

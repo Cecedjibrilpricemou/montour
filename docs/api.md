@@ -122,6 +122,30 @@ Le jeton est rangé dans le navigateur de l'équipement puis retiré de la barre
 Accès : `SUPERVISOR`, `ADMIN`, `AUDITOR` de l'agence ou de l'organisation. Les durées sont
 calculées par étape : un patient qui passe par trois services compte trois passages.
 
+## Synchronisation avec le serveur central
+
+Le même programme tourne en agence (`APP_MODE=agency`) et dans le cloud (`APP_MODE=cloud`).
+
+| Route | Serveur | Accès | Rôle |
+|-------|---------|-------|------|
+| `POST /api/sync/credentials` `{organizationId, agencyId}` | cloud | `SUPER_ADMIN` | Délivre le jeton de l'agence (montré une fois ; remplace l'ancien) |
+| `GET /api/sync/agencies` | cloud | `ADMIN`, `SUPERVISOR`, `AUDITOR` | Agences reliées et date de leur dernier envoi |
+| `GET /api/sync/whoami` | cloud | en-tête `X-Sync-Token` | Agence correspondant au jeton |
+| `POST /api/sync/batch` | cloud | en-tête `X-Sync-Token` | Reçoit un lot (2 Mo maximum) |
+| `GET /api/sync/status` | agence | `ADMIN`, `SUPERVISOR` | `{enabled, pending, lastAttemptAt, lastSuccessAt, lastError}` |
+
+**Relier une agence au cloud**
+1. Dans le cloud, le super-administrateur appelle `POST /api/sync/credentials` avec l'identifiant
+   du client et celui de l'agence (Administration → Équipements → Adresses).
+2. Sur le serveur de l'agence, dans `.env` : `CLOUD_URL=https://…` et `SYNC_TOKEN=<jeton>`, puis
+   redémarrer l'API. Le journal affiche « Synchronisation vers … toutes les 30 s ».
+3. La supervision de l'agence indique « Envoi au cloud à jour » ou le nombre d'événements en attente.
+
+Dans le cloud, les écritures ne sont permises que sur `/api/auth`, `/api/sync`, `/api/users`
+(comptes du cloud) et `/api/organizations` ; ailleurs, `409` « Serveur central : la file et le
+paramétrage se gèrent depuis le serveur de l'agence ». Les tableaux de bord et rapports Excel / PDF
+du cloud portent sur la copie reçue, pour toutes les agences du client.
+
 ## Erreurs
 
 Format Nest standard : `{ statusCode, message, error }`, messages en français.

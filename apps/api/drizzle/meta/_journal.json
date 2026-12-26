@@ -15,6 +15,13 @@
       "when": 1798277524226,
       "tag": "0001_devices_and_kiosk_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798287323929,
+      "tag": "0002_sync_credentials",
+      "breakpoints": true
     }
   ]
 }

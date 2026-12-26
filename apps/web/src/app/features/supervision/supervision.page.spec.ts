@@ -7,7 +7,7 @@ import { SupervisionPage } from './supervision.page';
 import { AuthStore } from '../../core/auth.store';
 import { SOCKET_FACTORY } from '../../core/realtime';
 import { FakeSocket, fakeSocketFactory } from '../../../testing/fake-socket';
-import type { Agency, Dashboard, Device, Ticket } from '../../core/models';
+import type { Agency, Dashboard, Device, SyncStatus, Ticket } from '../../core/models';
 
 const agency = (id: string, name: string): Agency => ({
   id,
@@ -49,6 +49,8 @@ const DEVICES: Device[] = [
   { id: 'd2', agencyId: 'a1', type: 'KIOSK', name: 'Borne étage', lastSeenAt: '2026-12-26T10:00:00Z', state: null, online: true, problems: ['PAPER_LOW'] },
 ];
 
+const SYNC_OFF: SyncStatus = { mode: 'agency', enabled: false, pending: 0, lastAttemptAt: null, lastSuccessAt: null, lastError: null };
+
 describe('Supervision en direct (slides 6 et 12)', () => {
   let fixture: ComponentFixture<SupervisionPage>;
   let http: HttpTestingController;
@@ -86,10 +88,16 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     http.expectOne('/api/agencies').flush(agencies);
     await flush();
   };
-  const flushAll = async (opts: { dashboard?: boolean; devices?: boolean } = { dashboard: true, devices: true }, id = 'a1') => {
+  const flushAll = async (
+    opts: { dashboard?: boolean; devices?: boolean; sync?: SyncStatus } = { dashboard: true, devices: true },
+    id = 'a1',
+  ) => {
     if (opts.dashboard) http.expectOne(`/api/agencies/${id}/dashboard`).flush(DASHBOARD);
     http.expectOne(`/api/agencies/${id}/queue`).flush(QUEUE);
-    if (opts.devices) http.expectOne(`/api/agencies/${id}/devices`).flush(DEVICES);
+    if (opts.devices) {
+      http.expectOne(`/api/agencies/${id}/devices`).flush(DEVICES);
+      http.expectOne('/api/sync/status').flush(opts.sync ?? SYNC_OFF);
+    }
     await flush();
   };
 
@@ -199,6 +207,33 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     expect(el.querySelector('[role="alert"]')!.textContent).toContain('Borne entrée : Plus de papier');
     http.expectOne('/api/agencies/a1/devices').flush(DEVICES);
     await flush();
+  });
+
+  describe('Envoi au cloud', () => {
+    const sync = (over: Partial<SyncStatus>): SyncStatus => ({ ...SYNC_OFF, enabled: true, ...over });
+    const text = () => el.querySelector('[data-testid="sync"]')?.textContent?.replace(/\s+/g, ' ') ?? null;
+
+    it('en échec : le dit, avec le nombre d’événements gardés sur le serveur de l’agence', async () => {
+      await create(['SUPERVISOR'], 'a1');
+      await flushAll({ dashboard: true, devices: true, sync: sync({ pending: 12, lastError: 'Cloud injoignable (fetch failed)' }) });
+      expect(text()).toContain('en échec');
+      expect(text()).toContain('Cloud injoignable');
+      expect(text()).toContain('12 événements en attente');
+      expect(el.querySelector('[data-testid="sync"]')!.classList).toContain('bad');
+    });
+
+    it('à jour : heure du dernier envoi réussi', async () => {
+      await create(['SUPERVISOR'], 'a1');
+      await flushAll({ dashboard: true, devices: true, sync: sync({ lastSuccessAt: '2026-12-26T09:41:00' }) });
+      expect(text()).toContain('à jour');
+      expect(text()).toContain('09:41');
+    });
+
+    it('non configuré (agence autonome ou serveur central) : rien n’est affiché', async () => {
+      await create(['SUPERVISOR'], 'a1');
+      await flushAll();
+      expect(text()).toBeNull();
+    });
   });
 
   it('rapport Excel de la période choisie', async () => {

@@ -27,6 +27,8 @@ export class OfferExpiryScheduler
 
   onApplicationBootstrap() {
     if (this.config.get('NODE_ENV') === 'test') return;
+    // Le serveur central ne fait que recopier l'activité des agences : il ne touche pas aux tickets.
+    if (this.config.get('APP_MODE') === 'cloud') return;
     this.timer = setInterval(() => void this.tick(), 5_000);
   }
 

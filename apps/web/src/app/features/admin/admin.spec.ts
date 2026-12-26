@@ -217,6 +217,8 @@ describe('Administration (slides 6 et 11)', () => {
       const p = await setup();
       const box = p.el.querySelector('[data-testid="addresses"]')!.textContent!;
       expect(box).toContain('a1');
+      // Identifiants à donner au super-administrateur pour relier l'agence au serveur central.
+      expect(box).toMatch(/Identifiant du client\s*:\s*o1/);
       expect(box).toContain(`${location.origin}/borne/a1`);
       expect(box).toContain(`${location.origin}/ecran/a1`);
       expect(box).toContain('Guichet 2');

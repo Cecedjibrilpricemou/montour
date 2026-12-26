@@ -11,6 +11,12 @@ export const envSchema = z.object({
   APP_MODE: z.enum(['agency', 'cloud']).default('agency'),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().default('12h'),
+  /** Serveur d'agence : adresse du serveur central. Sans elle, l'agence fonctionne seule. */
+  CLOUD_URL: z.string().url().optional(),
+  /** Serveur d'agence : jeton délivré par le super-administrateur du cloud (`POST /api/sync/credentials`). */
+  SYNC_TOKEN: z.string().min(32).optional(),
+  /** Délai entre deux envois au cloud, en millisecondes (allongé après un échec). */
+  SYNC_INTERVAL_MS: z.coerce.number().int().min(1_000).default(30_000),
 });
 
 export type Env = z.infer<typeof envSchema>;

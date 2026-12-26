@@ -11,6 +11,7 @@ import { OrgModule } from './org/org.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { ReportsModule } from './reports/reports.module.js';
+import { SyncModule } from './sync/sync.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { ReportsModule } from './reports/reports.module.js';
     DevicesModule,
     ReportsModule,
     RealtimeModule,
+    SyncModule,
   ],
   controllers: [HealthController],
 })

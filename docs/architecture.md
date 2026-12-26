@@ -28,7 +28,7 @@ Référence : `Cahier des charges file attente (6).pptx` (racine du projet).
                  │ Paramétrage · Stats multi-agences · E-mail / SMS │
                  │ Réservation en ligne (phase 2)                   │
                  └───────────────▲─────────────────────────────────┘
-                                 │ outbox : événements ↑ / configuration ↓
+                                 │ outbox : activité et paramétrage ↑ (lots, jeton par agence)
 ┌──────────────────── AGENCE (réseau local dédié) ─────────────────────┐
 │ SERVEUR LOCAL (mini-PC Ubuntu + Docker Compose + onduleur)           │
 │   API (mode agence) + Socket.IO · PostgreSQL · app web · voix (P3)   │
@@ -38,10 +38,27 @@ Référence : `Cahier des charges file attente (6).pptx` (racine du projet).
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-**Règle d'or :** le serveur local est l'unique source de vérité pour la file de son agence.
-Le cloud reçoit les événements (append-only) et envoie la configuration. Pas de synchronisation
-bidirectionnelle d'une même donnée, donc pas de conflit. Sans Internet, la réservation en ligne
-est suspendue (slide 9) et tout le reste continue.
+**Règle d'or :** le serveur local est l'unique source de vérité pour la file **et le paramétrage**
+de son agence. Le cloud en tient une copie, envoyée dans un seul sens (agence → cloud) : pas de
+synchronisation bidirectionnelle d'une même donnée, donc pas de conflit. Sur le serveur central,
+la file et le paramétrage sont en lecture seule (`409` sinon). Sans Internet, la réservation en
+ligne est suspendue (slide 9) et tout le reste continue ; l'activité part au retour de la connexion.
+
+### Synchronisation agence → cloud (module `sync`)
+- Chaque changement de ticket écrit une ligne dans `outbox`, dans la même transaction.
+- Toutes les 30 s (`SYNC_INTERVAL_MS`), le serveur d'agence envoie les lignes en attente par lots
+  de 200 à `POST {CLOUD_URL}/api/sync/batch`, avec l'en-tête `X-Sync-Token`. Chaque lot porte
+  l'**état actuel** des tickets concernés, leurs étapes et leur journal, et le paramétrage de
+  l'agence (client, agence, services, guichets, motifs, noms des agents cités).
+- Le cloud vérifie que tout le lot appartient à l'agence du jeton, puis applique le lot en une
+  transaction, de façon idempotente (rejouer un lot ne crée aucun doublon ; un état plus ancien
+  n'écrase pas un plus récent). Les lignes ne sont marquées envoyées qu'après sa réponse.
+- Échec (coupure, cloud arrêté) : les lignes restent sur le serveur de l'agence, `attempts`
+  augmente, le délai double jusqu'à 10 min. La supervision affiche « Envoi au cloud en échec ».
+- **Ne quittent jamais l'agence** : le téléphone des clients, l'adresse e-mail et le mot de passe
+  des agents, les jetons des équipements. Les agents existent dans le cloud comme fiches inactives
+  (nom, rôles) qui ne permettent aucune connexion ; les comptes du cloud (direction, audit) y sont
+  créés à part et ne sont jamais modifiés par une agence.
 
 ## 3. Garanties de fiabilité
 
@@ -77,7 +94,7 @@ diagnostic n'est affiché, seulement le numéro.
 | `devices` | 1 | Enregistrement et santé des équipements (heartbeat) |
 | `realtime` | 1 | Passerelle Socket.IO (salles : agence, guichet, agent, affichage) |
 | `reports` | 1 | Tableau de bord en direct, exports Excel / PDF |
-| `sync` | 1 | Outbox vers le cloud, configuration descendante |
+| `sync` | 1 | Envoi de l'outbox au cloud, réception et contrôle des lots, jetons d'agence |
 | `bank` | 1-2 | Validation des opérations ≥ 30 000 000 GNF par le gestionnaire (slide 5) |
 | `visitors` | 2 | Visites autorisées, visiteurs attendus, QR (slides 7-8) |
 | `booking` | 2 | Réservation et suivi en ligne, SMS (slide 9) |

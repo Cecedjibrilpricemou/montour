@@ -2,20 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type {
-  Agency,
-  Counter,
-  CounterDisplayState,
-  Dashboard,
-  Device,
-  DisplayState,
-  KioskConfig,
-  RejectReason,
-  ServiceAdmin,
-  Ticket,
-  TicketReceipt,
-  User,
-} from './models';
+import type { Agency, Counter, CounterDisplayState, Dashboard, Device, DisplayState, KioskConfig, RejectReason, ServiceAdmin, SyncStatus, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -61,6 +48,7 @@ export class Api {
   queue = (agencyId: string) => this.get<Ticket[]>(`/api/agencies/${agencyId}/queue`);
   dashboard = (agencyId: string) => this.get<Dashboard>(`/api/agencies/${agencyId}/dashboard`);
   devices = (agencyId: string) => this.get<Device[]>(`/api/agencies/${agencyId}/devices`);
+  syncStatus = () => this.get<SyncStatus>('/api/sync/status');
   reportUrl = (agencyId: string, from: string, to: string, format: 'xlsx' | 'pdf') =>
     `/api/agencies/${agencyId}/reports?from=${from}&to=${to}&format=${format}`;
   reportFile = (agencyId: string, from: string, to: string, format: 'xlsx' | 'pdf') =>

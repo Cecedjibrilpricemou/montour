@@ -137,6 +137,18 @@
           } @else {
             <p class="quiet">Aucun équipement enregistré.</p>
           }
+          @if (sync(); as s) {
+            <p class="sync" data-testid="sync" [class.bad]="!!s.lastError">
+              @if (s.lastError) {
+                Envoi au cloud en échec : {{ s.lastError }}.
+                {{ s.pending }} {{ s.pending > 1 ? 'événements' : 'événement' }} en attente, gardés sur ce serveur.
+              } @else if (s.pending) {
+                Envoi au cloud : {{ s.pending }} {{ s.pending > 1 ? 'événements' : 'événement' }} en attente.
+              } @else {
+                Envoi au cloud à jour@if (s.lastSuccessAt) { (dernier envoi à {{ s.lastSuccessAt | date: 'HH:mm' }})}.
+              }
+            </p>
+          }
         </section>
       }
 

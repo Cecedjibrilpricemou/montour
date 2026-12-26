@@ -8,6 +8,8 @@ import { join } from 'node:path';
 export function configureApp(app: INestApplication): INestApplication {
   app.setGlobalPrefix('api');
   app.enableCors();
+  // Les lots de synchronisation agence → cloud dépassent la limite par défaut (100 ko).
+  (app as NestExpressApplication).useBodyParser('json', { limit: '2mb' });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
