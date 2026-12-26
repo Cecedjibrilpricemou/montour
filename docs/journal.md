@@ -56,3 +56,17 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
 - Vérification : `npm test` → paquet partagé **32/32**, API **44/44** (dont 500 tickets
   simultanés sans doublon, alerte agent < 2 s). `tsc --noEmit` sans erreur. Serveur réel
   démarré : `/api/health` OK, Swagger servi, connexion OK.
+
+### Incident corrigé — performance en forte affluence
+- Constat : le test de recette « 500 tickets simultanés » dépassait 30 s. Chaque prise de
+  ticket prenait le verrou d'agence de la proposition aux agents, même sans guichet ouvert.
+- Correctif (`637c8ed`) : sortie rapide sans verrou s'il n'y a aucun guichet ouvert avec un
+  agent, et calcul de position limité aux colonnes utiles. Résultat : ~10 s pour 500 tickets,
+  ni perte ni doublon.
+- Le commit précédent (`ba2bf0b`) avait été enregistré alors que ce test échouait. Désormais,
+  chaque commit n'est fait que si `npm test` réussit (vérification du code de sortie).
+
+## Prochaines étapes
+- Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
+- Lot 1 : 1.7 gestion des utilisateurs et journal d'audit, 1.8 équipements, 1.9 tableau de bord et rapports.
+- Lot 2 : interfaces Angular (borne, poste agent, grand écran, écran de guichet, administration).
