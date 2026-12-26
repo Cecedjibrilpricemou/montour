@@ -1,11 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal, type WritableSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { clientDocuments, missingDocuments, SECTOR_TEMPLATES, type ClientDocument } from '@qms/shared';
+import {
+  clientDocuments,
+  DOCUMENT_ACCEPT,
+  formatSize,
+  MAX_DOCUMENT_BYTES,
+  missingDocuments,
+  SECTOR_TEMPLATES,
+  type ClientDocument,
+} from '@qms/shared';
+import { documentFileProblem } from '../../core/document-file';
 import { Api } from '../../core/api';
 import { Toaster } from '../../core/toast';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { SECTOR_LABELS } from '../../core/labels';
-import type { Agency, Client, SyncedAgency } from '../../core/models';
+import type { Agency, Client, ClientDocumentFile, SyncedAgency } from '../../core/models';
 import { Icon } from '../../ui/icon';
 
 type Sector = Agency['sector'];
@@ -48,9 +57,17 @@ export class ClientsPage implements OnInit {
   protected readonly sector = signal<Sector | ''>('');
   protected readonly adminName = signal('');
   protected readonly adminEmail = signal('');
-  /** Pièces du dossier déjà reçues, cochées dans le formulaire. */
-  protected readonly received = signal<string[]>([]);
+  /** Fichier choisi pour chaque pièce du dossier, par code. */
+  protected readonly picked = signal<Record<string, File>>({});
+  /** Fichier refusé sur place, par code : la raison, affichée sous la pièce. */
+  protected readonly refused = signal<Record<string, string>>({});
   protected readonly documents = computed(() => clientDocuments(this.sector()));
+  /** Pièces jointes qui comptent pour le secteur choisi. */
+  protected readonly attached = computed(() => this.documents().map((d) => d.code).filter((c) => !!this.picked()[c]));
+  /** Pièces obligatoires encore à joindre : la création reste bloquée tant qu'il en manque. */
+  protected readonly missing = computed(() => (this.sector() ? missingDocuments(this.sector(), this.attached()) : []));
+  protected readonly accept = DOCUMENT_ACCEPT;
+  protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
   protected readonly template = computed(() => {
     const s = this.sector();
     return s ? (SECTOR_TEMPLATES[s]?.services ?? []) : [];
@@ -60,7 +77,8 @@ export class ClientsPage implements OnInit {
       this.orgName().trim().length >= 2 &&
       !!this.sector() &&
       this.adminName().trim().length >= 2 &&
-      EMAIL.test(this.adminEmail().trim()),
+      EMAIL.test(this.adminEmail().trim()) &&
+      this.missing().length === 0,
   );
 
   // Serveur central : relier une agence
@@ -117,47 +135,73 @@ export class ClientsPage implements OnInit {
     return this.run('Client non créé', async () => {
       const sector = this.sector();
       if (!this.canCreate() || !sector) return;
-      const received = this.documents()
-        .map((d) => d.code)
-        .filter((c) => this.received().includes(c));
+      const files = Object.fromEntries(this.attached().map((c) => [c, this.picked()[c]!]));
       const r = await this.api.provisionClient({
         organizationName: this.orgName().trim(),
         sector,
         admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim() },
-        documents: received,
+        files,
       });
       this.toast.success(
         `Client « ${r.organization.name} » créé`,
         `Le lien de connexion et le mot de passe de son administrateur ont été envoyés à ${r.accessSentTo}. ` +
           'Il créera ensuite ses agences, son personnel et ses équipements.',
       );
-      const missing = missingDocuments(sector, received).length;
-      if (missing)
-        this.toast.warning(
-          `Dossier de « ${r.organization.name} » incomplet`,
-          `${missing} ${missing > 1 ? 'pièces obligatoires' : 'pièce obligatoire'} à recevoir. Cochez-les sur sa fiche à leur arrivée.`,
-        );
       for (const s of [this.orgName, this.adminName, this.adminEmail]) s.set('');
       this.sector.set('');
-      this.received.set([]);
+      this.picked.set({});
+      this.refused.set({});
       await this.refreshList();
     });
   }
 
-  // Dossier du client
+  /** Fichier choisi dans un champ : vérifié sur place, rendu au champ vide pour pouvoir le rechoisir. */
+  private async chosen(e: Event): Promise<{ file: File; problem: string | null } | null> {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return null;
+    return { file, problem: await documentFileProblem(file) };
+  }
+
+  protected async pick(code: string, e: Event): Promise<void> {
+    const r = await this.chosen(e);
+    if (!r) return;
+    const { [code]: _, ...others } = this.refused();
+    if (r.problem) {
+      this.refused.set({ ...others, [code]: r.problem });
+      this.unpick(code);
+    } else {
+      this.refused.set(others);
+      this.picked.update((p) => ({ ...p, [code]: r.file }));
+    }
+  }
+
+  protected unpick(code: string): void {
+    const { [code]: _, ...others } = this.picked();
+    this.picked.set(others);
+  }
+
+  protected size(bytes: number): string {
+    return formatSize(bytes);
+  }
+
+  /** « Joignez encore 2 pièces obligatoires pour créer le client : A, B. » */
+  protected missingText(missing: readonly ClientDocument[]): string {
+    const n = missing.length;
+    return `Joignez encore ${n} ${n > 1 ? 'pièces obligatoires' : 'pièce obligatoire'} pour créer le client : ${missing.map((d) => d.label).join(', ')}.`;
+  }
+
+  // Dossier d'un client existant
   protected readonly editing = signal<string | null>(null);
-  protected readonly draft = signal<string[]>([]);
+  /** Pièce en cours d'envoi (« clientId/code »). */
+  protected readonly sending = signal<string | null>(null);
 
   protected docsOf(sector: string): readonly ClientDocument[] {
     return clientDocuments(sector);
   }
 
-  protected toggle(list: WritableSignal<string[]>, code: string): void {
-    const cur = list();
-    list.set(cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code]);
-  }
-
-  /** « 2 sur 7 pièces obligatoires reçues », ou « Dossier complet ». */
+  /** « 2 sur 7 pièces obligatoires », ou complet. */
   protected progress(sector: string, received: readonly string[]): { done: number; total: number; complete: boolean } {
     const required = clientDocuments(sector).filter((d) => d.required);
     const done = required.filter((d) => received.includes(d.code)).length;
@@ -168,28 +212,62 @@ export class ClientsPage implements OnInit {
     return c.documents.map((d) => d.code);
   }
 
-  protected receivedAt(c: Client, code: string): string | null {
-    return c.documents.find((d) => d.code === code)?.receivedAt ?? null;
+  protected fileOf(c: Client, code: string): ClientDocumentFile | null {
+    return c.documents.find((d) => d.code === code) ?? null;
+  }
+
+  protected fileUrl(c: Client, code: string): string {
+    return this.api.clientDocumentUrl(c.id, code);
   }
 
   protected openDossier(c: Client): void {
-    if (this.editing() === c.id) return this.editing.set(null);
-    this.draft.set(this.codes(c));
-    this.editing.set(c.id);
+    this.editing.set(this.editing() === c.id ? null : c.id);
   }
 
-  protected saveDossier(c: Client): Promise<void> {
-    return this.run(`Dossier de « ${c.name} » non enregistré`, async () => {
-      const order = this.docsOf(c.sector).map((d) => d.code);
-      const received = order.filter((code) => this.draft().includes(code));
-      const { documents } = await this.api.updateClientDocuments(c.id, received);
-      this.clients.update((list) => list.map((x) => (x.id === c.id ? { ...x, documents } : x)));
-      this.editing.set(null);
-      const p = this.progress(c.sector, documents.map((d) => d.code));
-      this.toast.success(
-        `Dossier de « ${c.name} » enregistré`,
-        p.complete ? 'Dossier complet : toutes les pièces obligatoires sont reçues.' : `${p.done} sur ${p.total} pièces obligatoires reçues.`,
-      );
+  private dossierState(c: Client): string {
+    const p = this.progress(c.sector, this.codes(c));
+    return p.complete ? 'Dossier complet.' : `Dossier : ${p.done} sur ${p.total} pièces obligatoires.`;
+  }
+
+  private setDocuments(id: string, documents: (c: Client) => ClientDocumentFile[]): Client {
+    let updated!: Client;
+    this.clients.update((list) =>
+      list.map((x) => {
+        if (x.id !== id) return x;
+        const order = this.docsOf(x.sector).map((d) => d.code);
+        updated = { ...x, documents: documents(x).sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code)) };
+        return updated;
+      }),
+    );
+    return updated;
+  }
+
+  /** Dépose ou remplace le fichier d'une pièce, aussitôt choisi. */
+  protected async upload(c: Client, d: ClientDocument, e: Event): Promise<void> {
+    const r = await this.chosen(e);
+    if (!r) return;
+    if (r.problem) {
+      this.toast.warning('Fichier refusé', `« ${d.label} » : ${r.problem.charAt(0).toLowerCase()}${r.problem.slice(1)}`);
+      return;
+    }
+    const replaced = !!this.fileOf(c, d.code);
+    this.sending.set(`${c.id}/${d.code}`);
+    try {
+      const doc = await this.api.uploadClientDocument(c.id, d.code, r.file);
+      const updated = this.setDocuments(c.id, (x) => [...x.documents.filter((y) => y.code !== d.code), doc]);
+      this.toast.success(`« ${d.label} » ${replaced ? 'remplacée' : 'déposée'}`, this.dossierState(updated));
+    } catch (err) {
+      this.toast.failure(`« ${d.label} » non déposée`, err);
+    } finally {
+      this.sending.set(null);
+    }
+  }
+
+  protected remove(c: Client, d: ClientDocument): Promise<void> {
+    return this.run(`« ${d.label} » non retirée`, async () => {
+      await this.api.removeClientDocument(c.id, d.code);
+      const updated = this.setDocuments(c.id, (x) => x.documents.filter((y) => y.code !== d.code));
+      this.toast.success(`« ${d.label} » retirée`, this.dossierState(updated));
     });
   }
 

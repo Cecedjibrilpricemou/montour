@@ -477,6 +477,26 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Migration `0006_client_documents` (colonne `documents` des organisations), appliquée en local.
 - Tests : partagé 5, API 5 (`dossier-client.e2e-spec.ts`), web 8. API 209/209, web 162/162.
 
+### Dossier du client : vrais fichiers, création bloquée (26/12/2026)
+- Demande : bloquer la création tant que les fichiers ne sont pas déposés, avec des messages clairs,
+  et limiter la taille. Liste des pièces validée.
+- Cases à cocher remplacées par le dépôt des fichiers. `POST /api/organizations` devient un
+  formulaire multipart (un fichier par pièce, nommé par son code) ; refus `400` qui nomme les pièces
+  obligatoires manquantes, `413` pour un fichier de plus de 5 Mo, `400` pour un fichier vide ou qui
+  n'est ni PDF, ni JPEG, ni PNG (reconnu au contenu). Tout dans la même transaction que le client et
+  son administrateur : en cas d'échec, y compris de l'e-mail, rien n'est gardé.
+- Fiche du client : déposer, remplacer, ouvrir (`nosniff`, `sandbox`), retirer une pièce conseillée.
+- Réception par multer (en mémoire, limites, noms accentués en UTF-8) ; règles communes dans le
+  paquet partagé (`MAX_DOCUMENT_BYTES`, `documentType`, `formatSize`), appliquées aussi par le
+  navigateur avant tout envoi.
+- Migration `0007_client_document_files` : table `client_documents` (contenu en `bytea`), retrait de
+  la colonne `organizations.documents`. Appliquée en local.
+- Vérifié dans le navigateur (API de test sans e-mail) : refus sur place d'un fichier de 6 Mo et d'un
+  `.docx`, encadré « Joignez encore 2 pièces obligatoires… » et bouton grisé, envoi complet accepté
+  par le serveur (puis `502` sans e-mail : rien créé), dépôt d'une pièce sur une fiche, nom accentué
+  conservé, téléchargement en PDF. Pièces de test retirées ensuite de la base locale.
+- Tests : partagé 45, API 217/217 (dont 13 sur le dossier), web 167/167 ; builds OK.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

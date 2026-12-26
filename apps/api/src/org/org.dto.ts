@@ -1,10 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  IsArray,
   IsDefined,
-  IsOptional,
   IsEmail,
   IsIn,
   IsInt,
@@ -77,37 +74,16 @@ export class ProvisionDto {
   @ValidateNested()
   @Type(() => AdminAccountDto)
   admin: AdminAccountDto;
-
-  @ApiProperty({
-    required: false,
-    type: [String],
-    example: ['RCCM', 'NIF', 'CONTRAT'],
-    description: 'Pièces du dossier déjà reçues (codes de la liste du secteur, voir docs/api.md)',
-  })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(30)
-  @IsString({ each: true })
-  @MaxLength(40, { each: true })
-  documents?: string[];
+  // Les pièces du dossier arrivent comme fichiers du formulaire multipart, un champ par code.
 }
 
 export class ClientDocumentDto {
-  @ApiProperty({ example: 'RCCM' }) code: string;
-  @ApiProperty({ description: 'Date de réception enregistrée' }) receivedAt: string;
-}
-
-export class UpdateDocumentsDto {
-  @ApiProperty({ type: [String], example: ['RCCM', 'NIF', 'STATUTS'], description: 'Toutes les pièces reçues à ce jour' })
-  @IsArray()
-  @ArrayMaxSize(30)
-  @IsString({ each: true })
-  @MaxLength(40, { each: true })
-  received: string[];
-}
-
-export class ClientDocumentsDto {
-  @ApiProperty({ type: [ClientDocumentDto] }) documents: ClientDocumentDto[];
+  @ApiProperty({ example: 'RCCM', description: 'Code de la pièce (liste du secteur, voir docs/api.md)' }) code: string;
+  @ApiProperty({ example: 'rccm-2026.pdf' }) filename: string;
+  @ApiProperty({ enum: ['application/pdf', 'image/jpeg', 'image/png'], description: 'Format reconnu au contenu du fichier' })
+  mime: string;
+  @ApiProperty({ example: 284311, description: 'Taille en octets (5 Mo au plus)' }) size: number;
+  @ApiProperty() uploadedAt: Date;
 }
 
 class ClientAgencyDto {
@@ -124,7 +100,7 @@ export class ClientDto {
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: [ClientAgencyDto] }) agencies: ClientAgencyDto[];
   @ApiProperty({ description: 'Administrateurs actifs du client' }) admins: number;
-  @ApiProperty({ type: [ClientDocumentDto], description: 'Pièces du dossier reçues' }) documents: ClientDocumentDto[];
+  @ApiProperty({ type: [ClientDocumentDto], description: 'Pièces du dossier déposées (sans leur contenu)' }) documents: ClientDocumentDto[];
 }
 
 class CreatedAgencyDto {
@@ -137,6 +113,7 @@ class CreatedAgencyDto {
 export class ProvisionedDto {
   @ApiProperty({ type: Object, description: 'Client créé' }) organization: Record<string, unknown>;
   @ApiProperty({ type: UserDto }) admin: UserDto;
+  @ApiProperty({ type: [ClientDocumentDto], description: 'Pièces du dossier déposées' }) documents: ClientDocumentDto[];
   @ApiProperty({ description: 'Adresse à laquelle le lien de connexion et le mot de passe ont été envoyés' })
   accessSentTo: string;
 }

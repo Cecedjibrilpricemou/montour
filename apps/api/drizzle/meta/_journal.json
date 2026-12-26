@@ -50,6 +50,13 @@
       "when": 1798313910958,
       "tag": "0006_client_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798315417093,
+      "tag": "0007_client_document_files",
+      "breakpoints": true
     }
   ]
 }

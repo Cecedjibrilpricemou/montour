@@ -41,25 +41,40 @@
         @if (documents().length) {
           <fieldset class="dossier" data-testid="documents">
             <legend>Dossier du client</legend>
-            <p class="hint">Pièces à demander au client. Cochez celles déjà reçues ; les autres se cochent ensuite
-              sur sa fiche. Le compte peut être ouvert avant que le dossier soit complet.</p>
+            <p class="hint">Joignez le fichier de chaque pièce : PDF, JPEG ou PNG, {{ maxSize }} au plus par fichier.
+              Le client ne peut être créé qu’une fois toutes les pièces obligatoires jointes.</p>
             <ul class="docs">
               @for (d of documents(); track d.code) {
-                <li>
-                  <label class="doc">
-                    <input type="checkbox" name="doc" [value]="d.code" [attr.data-required]="d.required" [checked]="received().includes(d.code)" (change)="toggle(received, d.code)" />
-                    <span class="doc-text">
-                      <span class="doc-label">{{ d.label }}</span>
-                      <small>{{ d.hint }}</small>
-                    </span>
-                    <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
-                  </label>
+                @let f = picked()[d.code];
+                @let why = refused()[d.code];
+                <li class="doc" [attr.data-doc]="d.code" [class.has-file]="!!f" [class.bad]="!!why">
+                  <span class="doc-text">
+                    <span class="doc-label">{{ d.label }}</span>
+                    <small>{{ d.hint }}</small>
+                    @if (f) {
+                      <span class="file"><app-icon name="file" [size]="15" /> {{ f.name }} · {{ size(f.size) }}</span>
+                    }
+                    @if (why) { <span class="doc-error" role="alert"><app-icon name="alert" [size]="15" /> {{ why }}</span> }
+                  </span>
+                  <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
+                  <span class="doc-actions">
+                    <label class="btn small pick">
+                      <app-icon name="upload" [size]="15" /> {{ f ? 'Changer' : 'Choisir le fichier' }}
+                      <input type="file" class="visually-hidden" [name]="'file-' + d.code" [accept]="accept"
+                        [attr.aria-label]="(f ? 'Changer le fichier de « ' : 'Choisir le fichier de « ') + d.label + ' »'"
+                        (change)="pick(d.code, $event)" />
+                    </label>
+                    @if (f) {
+                      <button class="btn small btn-ghost" type="button" (click)="unpick(d.code)"
+                        [attr.aria-label]="'Retirer le fichier de « ' + d.label + ' »'">Retirer</button>
+                    }
+                  </span>
                 </li>
               }
             </ul>
-            @if (progress(sector(), received()); as pr) {
+            @if (progress(sector(), attached()); as pr) {
               <p class="hint progress" [class.ok]="pr.complete" aria-live="polite">
-                {{ pr.complete ? 'Dossier complet.' : pr.done + ' sur ' + pr.total + ' pièces obligatoires reçues.' }}
+                {{ pr.complete ? 'Toutes les pièces obligatoires sont jointes.' : pr.done + ' sur ' + pr.total + ' pièces obligatoires jointes.' }}
               </p>
             }
           </fieldset>
@@ -79,8 +94,13 @@
             Il créera ensuite lui-même ses agences et son personnel.</p>
         </fieldset>
 
+        @if (sector() && missing().length) {
+          <p class="blocked" data-testid="missing" role="status">
+            <app-icon name="lock" [size]="16" /> {{ missingText(missing()) }}
+          </p>
+        }
         <button class="btn btn-primary" type="submit" [disabled]="!canCreate() || busy()">
-          {{ busy() ? 'Création…' : 'Créer le client' }}
+          {{ busy() ? 'Création et envoi des pièces…' : 'Créer le client' }}
         </button>
       </form>
     }
@@ -162,28 +182,40 @@ SYNC_TOKEN={{ t }}</pre>
               </button>
             </div>
             @if (editing() === c.id) {
-              <form class="dossier-edit" (submit)="$event.preventDefault(); saveDossier(c)">
-                <ul class="docs">
-                  @for (d of docsOf(c.sector); track d.code) {
-                    <li>
-                      <label class="doc">
-                        <input type="checkbox" [name]="'doc-' + c.id" [value]="d.code" [attr.data-required]="d.required" [checked]="draft().includes(d.code)" (change)="toggle(draft, d.code)" />
-                        <span class="doc-text">
-                          <span class="doc-label">{{ d.label }}</span>
-                          <small>
-                            @if (receivedAt(c, d.code); as at) { reçu le {{ at | date: 'dd/MM/yyyy' }} } @else { {{ d.hint }} }
-                          </small>
-                        </span>
-                        <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
+              <ul class="docs dossier-edit" [attr.aria-label]="'Pièces du dossier de ' + c.name">
+                @for (d of docsOf(c.sector); track d.code) {
+                  @let f = fileOf(c, d.code);
+                  @let sendingThis = sending() === c.id + '/' + d.code;
+                  <li class="doc" [attr.data-doc]="d.code" [class.has-file]="!!f">
+                    <span class="doc-text">
+                      <span class="doc-label">{{ d.label }}</span>
+                      @if (f) {
+                        <small class="file">
+                          <app-icon name="file" [size]="15" />
+                          <a [href]="fileUrl(c, d.code)" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet">{{ f.filename }}</a>
+                          · {{ size(f.size) }} · déposée le {{ f.uploadedAt | date: 'dd/MM/yyyy' }}
+                        </small>
+                      } @else {
+                        <small><strong class="todo">Pas encore déposée.</strong> {{ d.hint }}</small>
+                      }
+                    </span>
+                    <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
+                    <span class="doc-actions">
+                      <label class="btn small pick" [class.is-busy]="sendingThis">
+                        <app-icon name="upload" [size]="15" /> {{ sendingThis ? 'Envoi…' : f ? 'Remplacer' : 'Déposer' }}
+                        <input type="file" class="visually-hidden" [name]="'upload-' + c.id + '-' + d.code" [accept]="accept"
+                          [disabled]="!!sending()" [attr.aria-label]="(f ? 'Remplacer le fichier de « ' : 'Déposer le fichier de « ') + d.label + ' »'"
+                          (change)="upload(c, d, $event)" />
                       </label>
-                    </li>
-                  }
-                </ul>
-                <div class="row">
-                  <button class="btn btn-primary small" type="submit" [disabled]="busy()">Enregistrer le dossier</button>
-                  <button class="btn small" type="button" (click)="editing.set(null)">Annuler</button>
-                </div>
-              </form>
+                      @if (f && !d.required) {
+                        <button class="btn small btn-ghost" type="button" [disabled]="busy()" (click)="remove(c, d)"
+                          [attr.aria-label]="'Retirer « ' + d.label + ' » du dossier'">Retirer</button>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+              <p class="hint">PDF, JPEG ou PNG, {{ maxSize }} au plus. Une pièce obligatoire se remplace ; elle ne se retire pas.</p>
             }
           }
           <table>

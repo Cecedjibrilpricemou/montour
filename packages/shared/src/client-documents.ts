@@ -126,3 +126,32 @@ export function unknownDocuments(sector: Sector | string, codes: readonly string
   const known = new Set(clientDocuments(sector).map((d) => d.code));
   return codes.filter((c) => !known.has(c));
 }
+
+/** Taille maximale du fichier d'une pièce : 5 Mo (scan ou photo lisible d'un document). */
+export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
+
+/** Formats acceptés pour une pièce, reconnus au contenu du fichier et non à son nom. */
+export const DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+/** Pour l'attribut `accept` d'un champ fichier. */
+export const DOCUMENT_ACCEPT = '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
+
+const startsWith = (bytes: Uint8Array, signature: readonly number[]) =>
+  bytes.length >= signature.length && signature.every((b, i) => bytes[i] === b);
+
+/** Format d'une pièce d'après ses premiers octets ; null s'il n'est pas accepté. */
+export function documentType(bytes: Uint8Array): DocumentType | null {
+  if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) return 'application/pdf'; // %PDF-
+  if (startsWith(bytes, [0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  return null;
+}
+
+/** Taille lisible : « 512 octets », « 850 Ko », « 4,3 Mo ». */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} octets`;
+  const [value, unit] = bytes < 1024 * 1024 ? [bytes / 1024, 'Ko'] : [bytes / (1024 * 1024), 'Mo'];
+  const rounded = Math.round(value * 10) / 10;
+  return `${String(rounded).replace('.', ',')} ${unit}`;
+}

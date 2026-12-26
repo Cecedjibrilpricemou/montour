@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type { ClientDocumentReceived, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, Profile, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, Profile, ProvisionRequest, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -66,10 +66,27 @@ export class Api {
   // Clients (super-administrateur)
   health = () => this.get<Health>('/api/health');
   clients = () => this.get<Client[]>('/api/organizations');
-  provisionClient = (body: ProvisionRequest) => this.post<ProvisionResult>('/api/organizations', body);
-  /** Dossier du client : toutes les pièces reçues à ce jour. */
-  updateClientDocuments = (organizationId: string, received: string[]) =>
-    this.put<{ documents: ClientDocumentReceived[] }>(`/api/organizations/${organizationId}/documents`, { received });
+  /** Formulaire multipart : champs du client et un fichier par pièce, nommé par son code. */
+  provisionClient = (body: ProvisionRequest) => {
+    const form = new FormData();
+    form.set('organizationName', body.organizationName);
+    form.set('sector', body.sector);
+    form.set('admin[email]', body.admin.email);
+    form.set('admin[fullName]', body.admin.fullName);
+    for (const [code, file] of Object.entries(body.files)) form.append(code, file, file.name);
+    return this.post<ProvisionResult>('/api/organizations', form);
+  };
+  /** Adresse de téléchargement d'une pièce du dossier (ouverte dans un nouvel onglet). */
+  clientDocumentUrl = (organizationId: string, code: string) =>
+    `/api/organizations/${organizationId}/documents/${encodeURIComponent(code)}`;
+  /** Dépose ou remplace le fichier d'une pièce. */
+  uploadClientDocument = (organizationId: string, code: string, file: File) => {
+    const form = new FormData();
+    form.set('file', file, file.name);
+    return this.put<ClientDocumentFile>(this.clientDocumentUrl(organizationId, code), form);
+  };
+  /** Retire une pièce conseillée. */
+  removeClientDocument = (organizationId: string, code: string) => this.del<void>(this.clientDocumentUrl(organizationId, code));
   /** Par l'administrateur du client : une nouvelle agence (services du modèle, guichets). */
   addAgency = (organizationId: string, body: { agencyCode: string; agencyName: string; counterCount: number }) =>
     this.post<CreatedAgency>(`/api/organizations/${organizationId}/agencies`, body);

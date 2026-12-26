@@ -1,6 +1,8 @@
 import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
+import type request from 'supertest';
+import { clientDocuments } from '@qms/shared';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/bootstrap.js';
@@ -73,4 +75,42 @@ export function sessionCookie(res: { headers: Record<string, unknown> }): string
   const c = list.find((x: string) => x.startsWith('qms_session='));
   if (!c) throw new Error('Pas de cookie de session dans la réponse');
   return c.split(';')[0];
+}
+
+/** Plus petit PDF utile aux tests : les pièces sont reconnues à leur contenu (« %PDF- »). */
+export const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+
+type Fields = Record<string, unknown>;
+
+/**
+ * Création d'un client comme le fait l'application web : formulaire multipart, avec un fichier par
+ * pièce. Sans `files`, joint un PDF pour chaque pièce obligatoire du secteur.
+ */
+export function postClient(
+  http: ReturnType<typeof request>,
+  cookie: string,
+  body: Fields,
+  files?: Record<string, Buffer | { buffer: Buffer; filename: string }>,
+) {
+  let req = http.post('/api/organizations').set('Cookie', cookie);
+  const field = (name: string, value: unknown) => {
+    if (value === undefined) return;
+    if (value !== null && typeof value === 'object') {
+      for (const [k, v] of Object.entries(value as Fields)) field(`${name}[${k}]`, v);
+    } else req = req.field(name, String(value as string | number | boolean));
+  };
+  for (const [k, v] of Object.entries(body)) field(k, v);
+  const attached =
+    files ??
+    Object.fromEntries(
+      clientDocuments(String(body.sector))
+        .filter((d) => d.required)
+        .map((d) => [d.code, PDF]),
+    );
+  for (const [code, f] of Object.entries(attached)) {
+    req = Buffer.isBuffer(f)
+      ? req.attach(code, f, { filename: `${code.toLowerCase()}.pdf`, contentType: 'application/pdf' })
+      : req.attach(code, f.buffer, f.filename);
+  }
+  return req;
 }

@@ -44,7 +44,6 @@ export const organizations = pgTable('organizations', {
   /** Règles du métier, copiées depuis le modèle de secteur puis ajustables. */
   rules: jsonb('rules').$type<SectorRules>().notNull(),
   /** Dossier du client : pièces reçues par l'éditeur (codes de CLIENT_DOCUMENTS) et leur date. */
-  documents: jsonb('documents').$type<{ code: string; receivedAt: string }[]>().notNull().default([]),
   createdAt: createdAt(),
 });
 
@@ -395,3 +394,25 @@ export const userPhotos = pgTable('user_photos', {
   data: bytea('data').notNull(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
+
+/**
+ * Pièces du dossier d'un client (registre du commerce, contrat…), déposées par l'éditeur : une par
+ * code de la liste du secteur (packages/shared/src/client-documents.ts). PDF, JPEG ou PNG de 5 Mo au
+ * plus. Jamais synchronisées : elles restent sur le serveur où le client a été créé.
+ */
+export const clientDocuments = pgTable(
+  'client_documents',
+  {
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    code: text('code').notNull(),
+    filename: text('filename').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    data: bytea('data').notNull(),
+    uploadedAt: ts('uploaded_at').notNull().defaultNow(),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (t) => [primaryKey({ columns: [t.organizationId, t.code] })],
+);

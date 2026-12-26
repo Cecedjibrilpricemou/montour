@@ -25,7 +25,7 @@ Branche : `lot1/backend`
 | 1.15 | Installation du serveur d'agence : conteneurs à démarrage automatique, migrations au démarrage, sauvegardes quotidiennes vérifiées, scripts de restauration et de mise à jour | 13, 14 | ✅ essai mesuré |
 | 1.16 | Test de charge d'une journée (3000 tickets, 50 guichets) et optimisation de la répartition | 16 | ✅ 2 scénarios |
 | 1.18 | Clients et accès : l'éditeur crée le client et son administrateur, le client crée ses agences ; mots de passe générés et envoyés par e-mail (création, réinitialisation), jamais affichés ; premier super-administrateur défini au déploiement (Dokploy) | 2 | ✅ 15 + 5 tests |
-| 1.19 | Dossier du client : pièces à fournir selon le secteur (banque, clinique, hôpital), reçues à la création puis au fil de l'eau, datées et journalisées | 2 | ✅ 5 + 5 tests |
+| 1.19 | Dossier du client : pièces à fournir selon le secteur (banque, clinique, hôpital), **fichiers déposés** (5 Mo, PDF/JPEG/PNG), création bloquée sans les pièces obligatoires, dépôt, remplacement, téléchargement, journalisés | 2 | ✅ 8 + 15 tests |
 | 1.17 | Hébergement sur Internet (VPS) : HTTPS automatique (Caddy), bornes et écrans appairés d'office, prise de ticket limitée par borne, adresse réelle derrière le proxy, sauvegardes | 14 | ✅ 11 + 1 tests, essai mesuré |
 | 1.12 | Écran super-administrateur : créer un client prêt à l'emploi (avec son administrateur), ajouter ses agences, relier une agence au cloud | 2 | ✅ 9 + 9 tests |
 
@@ -61,7 +61,7 @@ Branche : `lot2/frontend`
 | 2.10 | Refonte visuelle des postes du personnel : bandeau commun selon le rôle, barre de contexte, couleurs de service, états vides et chargement | — | ✅ 4 tests |
 | 2.12 | Écran « Agences » de l'administrateur du client ; écrans Clients et Utilisateurs sans mot de passe (accès envoyé par e-mail, confirmation avant nouvel envoi) | 2, 11 | ✅ 4 + 6 tests |
 | 2.13 | Notifications passagères (toasts) sur toutes les actions du personnel : administration, poste agent, supervision, clients, profil, connexion ; session terminée, connexion rétablie | — | ✅ 8 + 30 tests |
-| 2.14 | Espace du super-administrateur réduit à Clients et Mon profil ; dossier du client dans l'écran Clients (liste à cocher, état « n sur N ») | 2 | ✅ 4 + 4 tests |
+| 2.14 | Espace du super-administrateur réduit à Clients et Mon profil ; dossier du client dans l'écran Clients (un fichier par pièce, refus immédiat, création bloquée avec la liste des pièces manquantes, dépôt depuis la fiche) | 2 | ✅ 4 + 9 tests |
 | 2.11 | Tableau de bord du personnel : menu de gauche selon le rôle, menu du compte, déconnexion confirmée ; « Mon profil » (photo, nom, mot de passe, appareils connectés) | — | ✅ 9 + 27 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

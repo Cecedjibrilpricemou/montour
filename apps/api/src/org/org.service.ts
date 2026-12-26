@@ -4,13 +4,22 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { clientDocuments, SECTOR_TEMPLATES, unknownDocuments, type Sector } from '@qms/shared';
+import {
+  clientDocuments as sectorDocuments,
+  documentType,
+  missingDocuments,
+  SECTOR_TEMPLATES,
+  unknownDocuments,
+  type Sector,
+} from '@qms/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { UsersService, type PublicUser } from '../auth/users.service.js';
 import { InjectDb, type Db, type DbOrTx } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
+import { cleanFilename, documentLabel, type UploadedDocument } from './document-upload.js';
 import {
   agencies,
+  clientDocuments,
   counterServices,
   counters,
   organizations,
@@ -42,6 +51,15 @@ export const DEFAULT_REJECT_REASONS = [
 ];
 
 type Organization = typeof organizations.$inferSelect;
+
+/** Ce que l'on montre d'une pièce déposée : tout sauf son contenu. */
+const DOCUMENT_META = {
+  code: clientDocuments.code,
+  filename: clientDocuments.filename,
+  mime: clientDocuments.mime,
+  size: clientDocuments.size,
+  uploadedAt: clientDocuments.uploadedAt,
+};
 
 /** Violation d'unicité PostgreSQL, même enveloppée par Drizzle. */
 function isUniqueViolation(e: unknown): boolean {
@@ -118,21 +136,23 @@ export class OrgService {
   }
 
   /**
-   * Nouveau client : organisation (règles du modèle de son secteur), motifs de rejet par défaut et
-   * administrateur. Ses agences, c'est lui qui les crée. `afterAdmin` s'exécute dans la
-   * transaction (envoi de l'accès) : s'il échoue, rien n'est créé.
+   * Nouveau client : organisation (règles du modèle de son secteur), motifs de rejet par défaut,
+   * administrateur et pièces de son dossier. Refusé tant qu'une pièce obligatoire manque.
+   * `afterAdmin` s'exécute en dernier dans la transaction (envoi de l'accès) : s'il échoue, rien
+   * n'est créé.
    */
   async createClient(
     input: {
       organizationName: string;
       sector: Sector;
       admin: { email: string; fullName: string; password: string };
-      documents?: string[];
     },
+    files: UploadedDocument[],
+    uploadedBy: string,
     afterAdmin: (admin: PublicUser) => Promise<void>,
   ) {
     const template = this.template(input.sector);
-    const documents = this.dossier(input.sector, input.documents ?? [], []);
+    const pieces = this.checkDossier(input.sector, files);
     try {
       return await this.db.transaction(async (tx) => {
         const [organization] = await tx
@@ -142,18 +162,21 @@ export class OrgService {
             name: input.organizationName.trim(),
             sector: input.sector,
             rules: structuredClone(template.rules),
-            documents,
           })
           .returning();
         await tx.insert(rejectReasons).values(
           DEFAULT_REJECT_REASONS.map((label) => ({ id: newId(), organizationId: organization!.id, label })),
         );
+        const documents = await tx
+          .insert(clientDocuments)
+          .values(pieces.map((p) => ({ ...p, organizationId: organization!.id, uploadedBy })))
+          .returning(DOCUMENT_META);
         const admin = await this.users.create(
           { ...input.admin, roles: ['ADMIN'], organizationId: organization!.id, agencyId: null },
           tx,
         );
         await afterAdmin(admin);
-        return { organization: organization!, admin };
+        return { organization: organization!, admin, documents };
       });
     } catch (e) {
       if (isUniqueViolation(e)) throw new ConflictException('Un compte existe déjà avec cet e-mail');
@@ -162,30 +185,95 @@ export class OrgService {
   }
 
   /**
-   * Pièces reçues, dans l'ordre de la liste du secteur. Une pièce déjà reçue garde sa date ;
-   * un code inconnu pour ce secteur est refusé.
+   * Pièces jointes à la création : codes de la liste du secteur, une fois chacun, fichiers valides,
+   * et toutes les pièces obligatoires présentes. Rendues dans l'ordre de la liste.
    */
-  private dossier(sector: Sector, received: string[], current: { code: string; receivedAt: string }[]) {
-    const unknown = unknownDocuments(sector, received);
+  private checkDossier(sector: Sector, files: UploadedDocument[]) {
+    const codes = files.map((f) => f.fieldname);
+    const unknown = unknownDocuments(sector, codes);
     if (unknown.length) throw new BadRequestException(`Pièce inconnue pour ce secteur : ${unknown.join(', ')}`);
-    const now = new Date().toISOString();
-    return clientDocuments(sector)
-      .filter((d) => received.includes(d.code))
-      .map((d) => ({ code: d.code, receivedAt: current.find((c) => c.code === d.code)?.receivedAt ?? now }));
+    const twice = codes.find((c, i) => codes.indexOf(c) !== i);
+    if (twice) throw new BadRequestException(`« ${documentLabel(twice)} » est jointe deux fois : gardez un seul fichier.`);
+    const pieces = files.map((f) => this.piece(f.fieldname, f));
+    const missing = missingDocuments(sector, codes);
+    if (missing.length) {
+      const n = missing.length;
+      throw new BadRequestException(
+        `Dossier incomplet : ${n} ${n > 1 ? 'pièces obligatoires manquent' : 'pièce obligatoire manque'} : ` +
+          `${missing.map((d) => d.label).join(', ')}. Le client n’est pas créé.`,
+      );
+    }
+    const order = sectorDocuments(sector).map((d) => d.code);
+    return pieces.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
   }
 
-  /** Dossier du client : remplace la liste des pièces reçues. */
-  async updateDocuments(organizationId: string, received: string[]) {
+  /** Fichier d'une pièce, vérifié : non vide, PDF, JPEG ou PNG d'après son contenu. */
+  private piece(code: string, file: UploadedDocument | undefined) {
+    const label = documentLabel(code);
+    if (!file) throw new BadRequestException(`Aucun fichier reçu pour « ${label} ».`);
+    const filename = cleanFilename(file.originalname);
+    if (!file.size) throw new BadRequestException(`« ${label} » : le fichier ${filename} est vide.`);
+    const mime = documentType(file.buffer);
+    if (!mime) {
+      throw new BadRequestException(
+        `« ${label} » : le fichier ${filename} n’est ni un PDF ni une image JPEG ou PNG. ` +
+          'Enregistrez le document en PDF, ou photographiez-le, puis déposez-le à nouveau.',
+      );
+    }
+    return { code, filename, mime, size: file.size, data: file.buffer };
+  }
+
+  private async organization(organizationId: string) {
     const [organization] = await this.db.select().from(organizations).where(eq(organizations.id, organizationId));
     if (!organization) throw new NotFoundException('Client introuvable');
-    const documents = this.dossier(organization.sector, received, organization.documents);
-    await this.db.update(organizations).set({ documents }).where(eq(organizations.id, organizationId));
-    const kept = new Set(documents.map((d) => d.code));
-    return {
-      documents,
-      removed: organization.documents.map((d) => d.code).filter((c) => !kept.has(c)),
-      added: documents.map((d) => d.code).filter((c) => !organization.documents.some((d) => d.code === c)),
-    };
+    return organization;
+  }
+
+  /** Dépose ou remplace le fichier d'une pièce du dossier d'un client. */
+  async putDocument(organizationId: string, code: string, file: UploadedDocument | undefined, uploadedBy: string) {
+    const organization = await this.organization(organizationId);
+    if (unknownDocuments(organization.sector, [code]).length) {
+      throw new BadRequestException(`Pièce inconnue pour ce secteur : ${code}`);
+    }
+    const piece = this.piece(code, file);
+    const [before] = await this.db
+      .select({ code: clientDocuments.code })
+      .from(clientDocuments)
+      .where(and(eq(clientDocuments.organizationId, organizationId), eq(clientDocuments.code, code)));
+    const row = { ...piece, organizationId, uploadedBy, uploadedAt: new Date() };
+    const [document] = await this.db
+      .insert(clientDocuments)
+      .values(row)
+      .onConflictDoUpdate({ target: [clientDocuments.organizationId, clientDocuments.code], set: row })
+      .returning(DOCUMENT_META);
+    return { document: document!, replaced: Boolean(before) };
+  }
+
+  /** Fichier d'une pièce, pour le téléchargement. */
+  async getDocument(organizationId: string, code: string) {
+    await this.organization(organizationId);
+    const [document] = await this.db
+      .select()
+      .from(clientDocuments)
+      .where(and(eq(clientDocuments.organizationId, organizationId), eq(clientDocuments.code, code)));
+    if (!document) throw new NotFoundException(`« ${documentLabel(code)} » n’a pas encore été déposée.`);
+    return document;
+  }
+
+  /** Retire une pièce conseillée ; une pièce obligatoire se remplace, elle ne se retire pas. */
+  async removeDocument(organizationId: string, code: string) {
+    const organization = await this.organization(organizationId);
+    if (sectorDocuments(organization.sector).some((d) => d.code === code && d.required)) {
+      throw new BadRequestException(
+        `« ${documentLabel(code)} » est une pièce obligatoire : remplacez son fichier plutôt que de la retirer.`,
+      );
+    }
+    const removed = await this.db
+      .delete(clientDocuments)
+      .where(and(eq(clientDocuments.organizationId, organizationId), eq(clientDocuments.code, code)))
+      .returning({ filename: clientDocuments.filename });
+    if (!removed.length) throw new NotFoundException(`« ${documentLabel(code)} » n’a pas encore été déposée.`);
+    return removed[0]!;
   }
 
   /** Nouvelle agence d'un client existant, avec les services du modèle de son secteur. */
@@ -240,6 +328,10 @@ export class OrgService {
       .where(and(eq(users.active, true), sql`'ADMIN' = any(${users.roles})`))
       .groupBy(users.organizationId);
     const admins = new Map(adminRows.map((r) => [r.organizationId, r.n]));
+    const documentRows = await this.db
+      .select({ organizationId: clientDocuments.organizationId, ...DOCUMENT_META })
+      .from(clientDocuments);
+    const order = (sector: Sector, code: string) => sectorDocuments(sector).findIndex((d) => d.code === code);
     return orgs.map((o) => ({
       id: o.id,
       name: o.name,
@@ -249,7 +341,10 @@ export class OrgService {
         .filter((a) => a.organizationId === o.id)
         .map(({ organizationId: _o, ...a }) => ({ ...a, counters: counterCount.get(a.id) ?? 0 })),
       admins: admins.get(o.id) ?? 0,
-      documents: o.documents,
+      documents: documentRows
+        .filter((d) => d.organizationId === o.id)
+        .map(({ organizationId: _o, ...d }) => d)
+        .sort((a, b) => order(o.sector, a.code) - order(o.sector, b.code)),
     }));
   }
 

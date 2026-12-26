@@ -194,18 +194,28 @@ administrateur**, rien de plus. C'est ensuite le client qui crée ses agences et
 
 | Route | Rôle |
 |-------|------|
-| `GET /api/organizations` | Clients, du plus récent au plus ancien : secteur, agences (code, nom, nombre de guichets), nombre d'administrateurs actifs |
-| `POST /api/organizations` `{organizationName, sector, admin: {email, fullName}}` | Crée le client (règles du modèle de son secteur, motifs de rejet) et son administrateur, rattaché au client et non à une agence. Le mot de passe est **généré par le serveur** et envoyé par e-mail avec le lien de connexion ; la réponse ne contient que `accessSentTo`. Champ `password` ou champs d'agence → `400`. E-mail déjà pris → `409`. E-mail non envoyé → `502` et **rien n'est créé** |
+| `GET /api/organizations` | Clients, du plus récent au plus ancien : secteur, agences (code, nom, nombre de guichets), nombre d'administrateurs actifs, pièces du dossier déposées (`code`, `filename`, `mime`, `size`, `uploadedAt`, jamais le contenu) |
+| `POST /api/organizations` — formulaire **multipart** : `organizationName`, `sector`, `admin[email]`, `admin[fullName]`, et un fichier par pièce, nommé par son code (`RCCM`, `CONTRAT`…) | Crée le client (règles du modèle de son secteur, motifs de rejet), son dossier et son administrateur, rattaché au client et non à une agence. Le mot de passe est **généré par le serveur** et envoyé par e-mail avec le lien de connexion ; la réponse ne contient que `accessSentTo`. Champ `password` ou champs d'agence → `400`. **Pièce obligatoire manquante → `400`** qui les nomme (« Dossier incomplet : 2 pièces obligatoires manquent : … Le client n'est pas créé. »). Fichier de plus de 5 Mo → `413` qui nomme la pièce ; fichier vide, d'un autre format, pièce inconnue pour le secteur ou jointe deux fois → `400`. E-mail déjà pris → `409`. E-mail non envoyé → `502` et **rien n'est créé**, fichiers compris |
 | `POST /api/organizations/{id}/agencies` `{agencyCode, agencyName, counterCount}` | Crée une agence du client, avec les services du modèle de son secteur et ses guichets. Réservé à l'**administrateur de ce client** (`ADMIN` sans agence) et au super-administrateur ; un autre client ou un administrateur d'agence → `403`. Code déjà utilisé chez ce client → `409` |
+| `PUT /api/organizations/{id}/documents/{code}` — multipart, champ `file` | Dépose ou remplace le fichier d'une pièce (mêmes règles : 5 Mo, PDF, JPEG ou PNG). Renvoie ses informations. Sans fichier, fichier refusé ou code inconnu → `400`/`413` ; client introuvable → `404` |
+| `GET /api/organizations/{id}/documents/{code}` | Télécharge le fichier (ouvert dans le navigateur, nom d'origine). En-têtes `X-Content-Type-Options: nosniff` et `Content-Security-Policy: sandbox` : le fichier ne peut rien exécuter. Pièce pas encore déposée → `404` |
+| `DELETE /api/organizations/{id}/documents/{code}` | Retire une pièce **conseillée** (`204`). Une pièce obligatoire se remplace, elle ne se retire pas → `400` |
 
-| `PUT /api/organizations/{id}/documents` `{received: [codes]}` | Dossier du client : remplace la liste des pièces reçues. Une pièce déjà reçue garde sa date. Code inconnu pour le secteur → `400` ; client introuvable → `404` |
+Les routes du dossier sont réservées au super-administrateur : l'administrateur du client → `403`.
 
 ### Dossier du client : pièces à fournir
 
-À la création (`documents` dans `POST /api/organizations`) puis au fil de leur arrivée, l'éditeur
-coche les pièces reçues. Le compte peut être ouvert avant que le dossier soit complet ; l'écran
-Clients signale « Dossier : n sur N pièces obligatoires ». Liste proposée (à valider avec le
-service juridique), dans `packages/shared/src/client-documents.ts` :
+L'éditeur **dépose le fichier** de chaque pièce. Le client n'est créé que lorsque **toutes les pièces
+obligatoires de son secteur** sont jointes ; les pièces conseillées peuvent suivre, depuis la fiche du
+client. Règles, identiques dans le navigateur (refus immédiat, sans envoi) et sur le serveur :
+
+- **5 Mo au plus** par fichier (`MAX_DOCUMENT_BYTES`) : le serveur coupe la réception d'un fichier
+  plus lourd et répond `413` ;
+- **PDF, JPEG ou PNG**, reconnus à leurs premiers octets et non à leur nom (`documentType`) : un
+  `.docx` renommé en `.pdf` est refusé ;
+- 12 fichiers au plus par demande, fichier vide refusé.
+
+Liste validée, dans `packages/shared/src/client-documents.ts` :
 
 | Pièce (code) | Banque | Clinique | Hôpital |
 |--------------|--------|----------|---------|
@@ -221,13 +231,21 @@ service juridique), dans `packages/shared/src/client-documents.ts` :
 | Contrat de service ou bon de commande signé (`CONTRAT`) | obligatoire | obligatoire | obligatoire |
 | Liste des agences ou sites à équiper (`LISTE_SITES`) | conseillé | conseillé | conseillé |
 
-Seule la réception est enregistrée (code et date), pas les fichiers eux-mêmes.
+Les fichiers sont gardés en base (table `client_documents` : client, code, nom, format, taille,
+contenu, date et auteur du dépôt), sur le serveur où le client a été créé. Ils ne sont **jamais
+synchronisés** vers le cloud. Derrière un proxy, laisser passer des requêtes d'au moins 60 Mo
+(8 pièces de 5 Mo) : Caddy et Traefik (Dokploy) n'ont pas de limite par défaut.
 
 Chaque création est inscrite au journal d'audit (`organization.create`, `agency.create`,
-`organization.documents`), sans mot de passe. Les clients se créent **sur le serveur de l'agence** ; le cloud les reçoit par la
+`organization.document` pour un dépôt ou un remplacement, `organization.document.remove`), sans mot de passe ni contenu de fichier. Les clients se créent **sur le serveur de l'agence** ; le cloud les reçoit par la
 synchronisation et refuse leur création (`409`).
 
-Écran `/clients` : client et secteur (avec l'aperçu des services), puis administrateur du client.
+Écran `/clients` : client et secteur (avec l'aperçu des services), pièces du dossier (un bouton
+« Choisir le fichier » par pièce, nom et taille du fichier choisi, raison d'un refus sous la pièce),
+puis administrateur du client. Tant qu'une pièce obligatoire manque, le bouton « Créer le client »
+reste grisé et un encadré dit lesquelles joindre. Sur la fiche d'un client, « Pièces du dossier »
+liste les fichiers (ouvrir, remplacer, retirer une pièce conseillée) et permet de déposer les
+pièces manquantes.
 Après création, l'écran indique seulement l'adresse à laquelle l'accès a été envoyé. Dans le cloud,
 le même écran sert à relier une agence et à suivre le dernier contact de chacune.
 

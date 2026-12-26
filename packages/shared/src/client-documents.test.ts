@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLIENT_DOCUMENTS, clientDocuments, missingDocuments, unknownDocuments } from './client-documents.ts';
+import {
+  CLIENT_DOCUMENTS,
+  DOCUMENT_TYPES,
+  MAX_DOCUMENT_BYTES,
+  clientDocuments,
+  documentType,
+  formatSize,
+  missingDocuments,
+  unknownDocuments,
+} from './client-documents.ts';
 import { SECTOR_TEMPLATES } from './templates/index.ts';
 
 test('chaque secteur proposé à la création a sa liste de pièces', () => {
@@ -38,4 +47,26 @@ test('pièces obligatoires manquantes, codes inconnus', () => {
   assert.deepEqual(missingDocuments('BANK', all.filter((c) => c !== 'CONTRAT')).map((d) => d.code), ['CONTRAT']);
   assert.deepEqual(unknownDocuments('BANK', ['RCCM', 'AUTORISATION_SANTE', 'X']), ['AUTORISATION_SANTE', 'X']);
   assert.deepEqual(clientDocuments('RESTAURANT'), []);
+});
+
+test('fichier d’une pièce : 5 Mo au plus', () => {
+  assert.equal(MAX_DOCUMENT_BYTES, 5 * 1024 * 1024);
+});
+
+test('type reconnu au contenu du fichier : PDF, JPEG, PNG ; tout le reste est refusé', () => {
+  const bytes = (...b: number[]) => new Uint8Array([...b, 0, 0, 0, 0]);
+  assert.equal(documentType(new TextEncoder().encode('%PDF-1.7\n')), 'application/pdf');
+  assert.equal(documentType(bytes(0xff, 0xd8, 0xff, 0xe0)), 'image/jpeg');
+  assert.equal(documentType(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)), 'image/png');
+  assert.equal(documentType(new TextEncoder().encode('MZ exécutable')), null);
+  assert.equal(documentType(bytes(0x50, 0x4b, 0x03, 0x04)), null); // .docx (zip)
+  assert.equal(documentType(new Uint8Array()), null);
+  assert.deepEqual([...DOCUMENT_TYPES], ['application/pdf', 'image/jpeg', 'image/png']);
+});
+
+test('taille lisible, en français', () => {
+  assert.equal(formatSize(512), '512 octets');
+  assert.equal(formatSize(2048), '2 Ko');
+  assert.equal(formatSize(5 * 1024 * 1024), '5 Mo');
+  assert.equal(formatSize(Math.round(4.25 * 1024 * 1024)), '4,3 Mo');
 });

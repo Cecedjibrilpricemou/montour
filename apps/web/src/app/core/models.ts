@@ -59,13 +59,17 @@ export interface Client {
   createdAt: string;
   agencies: { id: string; code: string; name: string; counters: number }[];
   admins: number;
-  /** Dossier : pièces reçues par l'éditeur (codes de CLIENT_DOCUMENTS), avec leur date. */
-  documents: ClientDocumentReceived[];
+  /** Dossier : pièces déposées par l'éditeur (codes de CLIENT_DOCUMENTS), sans leur contenu. */
+  documents: ClientDocumentFile[];
 }
 
-export interface ClientDocumentReceived {
+/** Fichier d'une pièce du dossier ; il se télécharge à `/api/organizations/:id/documents/:code`. */
+export interface ClientDocumentFile {
   code: string;
-  receivedAt: string;
+  filename: string;
+  mime: string;
+  size: number;
+  uploadedAt: string;
 }
 
 /** Nouveau client : son compte et son administrateur (il crée ensuite ses agences). */
@@ -73,8 +77,8 @@ export interface ProvisionRequest {
   organizationName: string;
   sector: Agency['sector'];
   admin: { email: string; fullName: string };
-  /** Pièces du dossier déjà reçues. */
-  documents: string[];
+  /** Fichier de chaque pièce jointe, par code (toutes les pièces obligatoires du secteur). */
+  files: Record<string, File>;
 }
 
 export interface ProvisionResult {

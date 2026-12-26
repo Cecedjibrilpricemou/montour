@@ -1,0 +1,82 @@
+import {
+  BadRequestException,
+  Injectable,
+  PayloadTooLargeException,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
+} from '@nestjs/common';
+import { CLIENT_DOCUMENTS, formatSize, MAX_DOCUMENT_BYTES } from '@qms/shared';
+import type { Request, Response } from 'express';
+import multer from 'multer';
+
+/** Fichier reçu d'un formulaire multipart (en mémoire : 5 Mo au plus). */
+export type UploadedDocument = Express.Multer.File;
+
+/** Nombre de pièces au plus dans une demande (la liste la plus longue en compte 8). */
+const MAX_FILES = 12;
+
+/** Libellé d'une pièce d'après son code, quel que soit le secteur ; le code s'il est inconnu. */
+export function documentLabel(code: string): string {
+  for (const docs of Object.values(CLIENT_DOCUMENTS)) {
+    const d = docs?.find((x) => x.code === code);
+    if (d) return d.label;
+  }
+  return code;
+}
+
+/** Erreur de multer → message clair pour l'éditeur. */
+function translate(err: unknown): Error {
+  if (!(err instanceof multer.MulterError)) return err as Error;
+  switch (err.code) {
+    case 'LIMIT_FILE_SIZE': {
+      const piece = err.field && err.field !== 'file' ? `« ${documentLabel(err.field)} » : le fichier` : 'Le fichier';
+      return new PayloadTooLargeException(
+        `${piece} dépasse la taille maximale de ${formatSize(MAX_DOCUMENT_BYTES)}. ` +
+          'Réduisez-le (scan en 150 ppp, ou PDF compressé) puis déposez-le à nouveau.',
+      );
+    }
+    case 'LIMIT_FILE_COUNT':
+      return new BadRequestException(`Trop de fichiers : ${MAX_FILES} au plus, un par pièce.`);
+    case 'LIMIT_FIELD_VALUE':
+    case 'LIMIT_FIELD_COUNT':
+    case 'LIMIT_FIELD_KEY':
+    case 'LIMIT_PART_COUNT':
+      return new BadRequestException('Formulaire trop volumineux.');
+    default:
+      return new BadRequestException(`Envoi du fichier impossible (${err.message}).`);
+  }
+}
+
+/**
+ * Lit les fichiers d'un formulaire multipart (`req.files`) et ses champs (`req.body`, avec la
+ * notation `admin[email]`). Refuse tout fichier de plus de 5 Mo avant qu'il ne soit entièrement reçu.
+ * Une demande qui n'est pas multipart passe telle quelle (sans fichier).
+ */
+@Injectable()
+export class DocumentUploadInterceptor implements NestInterceptor {
+  private readonly upload = multer({
+    storage: multer.memoryStorage(),
+    // Noms de fichiers accentués (navigateurs) : UTF-8.
+    defParamCharset: 'utf8',
+    limits: { fileSize: MAX_DOCUMENT_BYTES, files: MAX_FILES, fields: 20, fieldSize: 4 * 1024, parts: 40 },
+  }).any();
+
+  async intercept(context: ExecutionContext, next: CallHandler) {
+    const http = context.switchToHttp();
+    await new Promise<void>((resolve, reject) =>
+      this.upload(http.getRequest<Request>(), http.getResponse<Response>(), (err?: unknown) =>
+        err ? reject(translate(err)) : resolve(),
+      ),
+    );
+    return next.handle();
+  }
+}
+
+/** Nom de fichier gardé pour le téléchargement : sans chemin ni caractère de contrôle, 200 caractères au plus. */
+export function cleanFilename(name: string): string {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  // eslint-disable-next-line no-control-regex
+  const clean = base.replace(/[\u0000-\u001f\u007f"]/g, '').trim().slice(0, 200);
+  return clean || 'piece';
+}

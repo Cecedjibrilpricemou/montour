@@ -1,26 +1,38 @@
 import {
   Body,
   Controller,
+  Delete,
+  ForbiddenException,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
   Req,
-  ForbiddenException,
+  Res,
+  StreamableFile,
+  UploadedFiles,
+  UseInterceptors,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import { formatSize, MAX_DOCUMENT_BYTES } from '@qms/shared';
+import type { Request, Response } from 'express';
 import { AccountAccessService } from '../auth/account-access.service.js';
 import { generatePassword } from '../auth/password.js';
 import {
   ApiBadGatewayResponse,
   ApiBadRequestResponse,
+  ApiBody,
+  ApiConsumes,
   ApiCookieAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiPayloadTooLargeResponse,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import { AuditService } from '../audit/audit.service.js';
@@ -30,12 +42,30 @@ import { OrgService } from './org.service.js';
 import {
   AgencyCreatedDto,
   AgencyInputDto,
-  ClientDocumentsDto,
+  ClientDocumentDto,
   ClientDto,
   ProvisionDto,
-  UpdateDocumentsDto,
   ProvisionedDto,
 } from './org.dto.js';
+import { DocumentUploadInterceptor, type UploadedDocument } from './document-upload.js';
+
+/** Formulaire de création d'un client, pour Swagger. */
+const PROVISION_FORM = {
+  type: 'object',
+  required: ['organizationName', 'sector', 'admin[email]', 'admin[fullName]'],
+  properties: {
+    organizationName: { type: 'string', example: 'Banque Exemple de Guinée' },
+    sector: { type: 'string', enum: ['BANK', 'HOSPITAL', 'CLINIC'] },
+    'admin[email]': { type: 'string', format: 'email', example: 'admin@banque.gn' },
+    'admin[fullName]': { type: 'string', example: 'Mariama Diallo' },
+    RCCM: { type: 'string', format: 'binary', description: 'Une pièce : le champ porte son code' },
+    CONTRAT: { type: 'string', format: 'binary' },
+  },
+};
+
+/** Nom de fichier sans accent pour l'ancien paramètre `filename` (le vrai nom suit en UTF-8). */
+const asciiName = (name: string) =>
+  name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
 
 /**
  * Clients (banques, hôpitaux, cliniques). L'éditeur (super-administrateur) crée le compte du client
@@ -60,22 +90,36 @@ export class OrgController {
   }
 
   @Post()
+  @UseInterceptors(DocumentUploadInterceptor)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: PROVISION_FORM })
   @ApiOperation({
-    summary: 'Créer un client et son administrateur',
+    summary: 'Créer un client, son administrateur et son dossier',
     description:
-      'Organisation (règles du modèle de son secteur), motifs de rejet par défaut et administrateur, ' +
-      'en une opération. Le mot de passe de l’administrateur est généré et lui est envoyé par e-mail ' +
-      'avec le lien de connexion ; si l’e-mail ne part pas, rien n’est créé (502). ' +
-      'L’administrateur crée ensuite les agences du client.',
+      'Formulaire multipart : champs du client, et un fichier par pièce du dossier, nommé par son code ' +
+      '(liste du secteur, voir docs/api.md). Refusé (400) tant qu’une pièce obligatoire manque ; ' +
+      `PDF, JPEG ou PNG reconnus à leur contenu, ${formatSize(MAX_DOCUMENT_BYTES)} au plus par fichier (413). ` +
+      'Le mot de passe de l’administrateur est généré et lui est envoyé par e-mail avec le lien de ' +
+      'connexion ; si l’e-mail ne part pas, rien n’est créé (502). L’administrateur crée ensuite les ' +
+      'agences du client.',
   })
   @ApiCreatedResponse({ type: ProvisionedDto })
+  @ApiBadRequestResponse({ description: 'Dossier incomplet, pièce inconnue, fichier vide ou d’un format refusé' })
+  @ApiPayloadTooLargeResponse({ description: `Fichier de plus de ${formatSize(MAX_DOCUMENT_BYTES)}` })
   @ApiConflictResponse({ description: 'Un compte existe déjà avec cet e-mail' })
   @ApiBadGatewayResponse({ description: 'E-mail impossible à envoyer : rien n’a été créé' })
-  async provision(@Body() dto: ProvisionDto, @CurrentUser() u: AuthUser, @Req() req: Request) {
+  async provision(
+    @Body() dto: ProvisionDto,
+    @UploadedFiles() files: UploadedDocument[] | undefined,
+    @CurrentUser() u: AuthUser,
+    @Req() req: Request,
+  ) {
     const password = generatePassword();
     const loginUrl = this.accounts.loginUrl(req);
     const r = await this.org.createClient(
-      { organizationName: dto.organizationName, sector: dto.sector, admin: { ...dto.admin, password }, documents: dto.documents },
+      { organizationName: dto.organizationName, sector: dto.sector, admin: { ...dto.admin, password } },
+      files ?? [],
+      u.sub,
       (admin) =>
         this.accounts.send(admin, 'welcome', password, loginUrl, dto.organizationName.trim(), 'rien n’a été créé'),
     );
@@ -88,35 +132,88 @@ export class OrgController {
         name: r.organization.name,
         sector: r.organization.sector,
         adminId: r.admin.id,
-        documents: r.organization.documents.map((d) => d.code),
+        documents: r.documents.map((d) => ({ code: d.code, filename: d.filename, size: d.size })),
       },
     });
     return { ...r, accessSentTo: r.admin.email };
   }
 
-  @Put(':organizationId/documents')
-  @ApiOperation({
-    summary: 'Dossier du client : pièces reçues',
-    description:
-      'Remplace la liste des pièces reçues (codes de la liste du secteur). Une pièce déjà reçue garde sa date de réception.',
+  @Put(':organizationId/documents/:code')
+  @UseInterceptors(DocumentUploadInterceptor)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } },
   })
-  @ApiOkResponse({ type: ClientDocumentsDto })
-  @ApiBadRequestResponse({ description: 'Pièce inconnue pour ce secteur' })
+  @ApiOperation({
+    summary: 'Déposer ou remplacer le fichier d’une pièce du dossier',
+    description: `Champ \`file\` : PDF, JPEG ou PNG, ${formatSize(MAX_DOCUMENT_BYTES)} au plus. Remplace le fichier déjà déposé.`,
+  })
+  @ApiOkResponse({ type: ClientDocumentDto })
+  @ApiBadRequestResponse({ description: 'Aucun fichier, fichier vide, format refusé ou pièce inconnue pour ce secteur' })
+  @ApiPayloadTooLargeResponse({ description: `Fichier de plus de ${formatSize(MAX_DOCUMENT_BYTES)}` })
   @ApiNotFoundResponse({ description: 'Client introuvable' })
-  async updateDocuments(
+  async putDocument(
     @Param('organizationId', ParseUUIDPipe) organizationId: string,
-    @Body() dto: UpdateDocumentsDto,
+    @Param('code') code: string,
+    @UploadedFiles() files: UploadedDocument[] | undefined,
     @CurrentUser() u: AuthUser,
   ) {
-    const r = await this.org.updateDocuments(organizationId, dto.received);
+    const file = files?.find((f) => f.fieldname === 'file') ?? files?.[0];
+    const { document, replaced } = await this.org.putDocument(organizationId, code, file, u.sub);
     await this.audit.log(u, {
       organizationId,
-      action: 'organization.documents',
+      action: 'organization.document',
       entity: 'organization',
       entityId: organizationId,
-      data: { received: r.documents.map((d) => d.code), added: r.added, removed: r.removed },
+      data: { code, filename: document.filename, size: document.size, replaced },
     });
-    return { documents: r.documents };
+    return document;
+  }
+
+  @Get(':organizationId/documents/:code')
+  @ApiOperation({ summary: 'Télécharger le fichier d’une pièce du dossier' })
+  @ApiProduces('application/pdf', 'image/jpeg', 'image/png')
+  @ApiOkResponse({ description: 'Le fichier déposé' })
+  @ApiNotFoundResponse({ description: 'Client introuvable, ou pièce pas encore déposée' })
+  async getDocument(
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('code') code: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const d = await this.org.getDocument(organizationId, code);
+    // Ouvert dans le navigateur, sans exécution possible : format imposé, page isolée.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', 'sandbox; default-src \'none\'; img-src \'self\'; object-src \'self\'');
+    res.setHeader('Cache-Control', 'private, no-store');
+    return new StreamableFile(d.data, {
+      type: d.mime,
+      length: d.size,
+      disposition: `inline; filename="${asciiName(d.filename)}"; filename*=UTF-8''${encodeURIComponent(d.filename)}`,
+    });
+  }
+
+  @Delete(':organizationId/documents/:code')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Retirer une pièce conseillée du dossier',
+    description: 'Une pièce obligatoire ne se retire pas (400) : on remplace son fichier.',
+  })
+  @ApiNoContentResponse({ description: 'Pièce retirée' })
+  @ApiBadRequestResponse({ description: 'Pièce obligatoire' })
+  @ApiNotFoundResponse({ description: 'Client introuvable, ou pièce pas encore déposée' })
+  async removeDocument(
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Param('code') code: string,
+    @CurrentUser() u: AuthUser,
+  ) {
+    const removed = await this.org.removeDocument(organizationId, code);
+    await this.audit.log(u, {
+      organizationId,
+      action: 'organization.document.remove',
+      entity: 'organization',
+      entityId: organizationId,
+      data: { code, filename: removed.filename },
+    });
   }
 
   @Post(':organizationId/agencies')

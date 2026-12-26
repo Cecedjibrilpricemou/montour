@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
-import { createTestApp, getDb, mailbox, mailedPassword, resetDb, sessionCookie } from './helpers.js';
+import { createTestApp, getDb, mailbox, mailedPassword, postClient, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 import { agencies, auditLogs, counters, organizations, rejectReasons, services, users } from '../src/db/schema.js';
@@ -27,7 +27,7 @@ describe('Clients : le compte par l’éditeur, les agences par le client', () =
     ...over,
   });
   const createClient = async (over: Record<string, unknown> = {}) =>
-    (await http.post('/api/organizations').set('Cookie', superAdmin).send(newClient(over)).expect(201)).body;
+    (await postClient(http, superAdmin, newClient(over)).expect(201)).body;
   /** Connexion de l'administrateur du client avec le mot de passe reçu par e-mail. */
   const loginClientAdmin = () => login('admin@fleuve.gn', mailedPassword(mailbox(app).sent.at(-1)!));
 
@@ -68,10 +68,7 @@ describe('Clients : le compte par l’éditeur, les agences par le client', () =
 
     it('e-mail déjà pris : 409 et rien n’est créé', async () => {
       await createClient();
-      const res = await http
-        .post('/api/organizations')
-        .set('Cookie', superAdmin)
-        .send(newClient({ organizationName: 'Autre banque' }))
+      const res = await postClient(http, superAdmin, newClient({ organizationName: 'Autre banque' }))
         .expect(409);
       expect(res.body.message).toMatch(/e-mail/);
       const orgs = await getDb(app).select().from(organizations);
@@ -79,7 +76,7 @@ describe('Clients : le compte par l’éditeur, les agences par le client', () =
     });
 
     it('valide les champs (e-mail, secteur inconnu, administrateur manquant)', async () => {
-      const post = (body: object) => http.post('/api/organizations').set('Cookie', superAdmin).send(body);
+      const post = (body: Record<string, unknown>) => postClient(http, superAdmin, body);
       await post(newClient({ admin: { email: 'pas-un-email', fullName: 'A B' } })).expect(400);
       await post(newClient({ sector: 'TELECOM' })).expect(400);
       await post(newClient({ admin: undefined })).expect(400);
@@ -88,7 +85,7 @@ describe('Clients : le compte par l’éditeur, les agences par le client', () =
     it('réservé au super-administrateur, et tracé dans le journal d’audit', async () => {
       const body = await createClient();
       const admin = await loginClientAdmin();
-      await http.post('/api/organizations').set('Cookie', admin).send(newClient()).expect(403);
+      await postClient(http, admin, newClient()).expect(403);
 
       const logs = await getDb(app).select().from(auditLogs).where(eq(auditLogs.action, 'organization.create'));
       expect(logs).toHaveLength(1);

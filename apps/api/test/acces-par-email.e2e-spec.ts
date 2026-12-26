@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, getDb, mailbox, mailedPassword, resetDb, sessionCookie } from './helpers.js';
+import { createTestApp, getDb, mailbox, mailedPassword, postClient, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 import { Mailer, type MailMessage } from '../src/mail/mailer.js';
@@ -53,7 +53,7 @@ describe('Accès envoyés par e-mail (aucun mot de passe affiché ni saisi)', ()
   describe('création d’un client (compte et administrateur seulement)', () => {
     it('le client est créé sans agence : c’est son administrateur qui les créera', async () => {
       await start();
-      const res = await http.post('/api/organizations').set('Cookie', superAdmin).send(newClient()).expect(201);
+      const res = await postClient(http, superAdmin, newClient()).expect(201);
       expect(res.body.organization).toMatchObject({ name: 'United Bank', sector: 'BANK' });
       expect(res.body.admin).toMatchObject({ roles: ['ADMIN'], organizationId: res.body.organization.id, agencyId: null });
       expect(res.body).not.toHaveProperty('agency');
@@ -63,16 +63,13 @@ describe('Accès envoyés par e-mail (aucun mot de passe affiché ni saisi)', ()
 
     it('les champs d’agence ne sont plus acceptés à la création du client (400)', async () => {
       await start();
-      await http
-        .post('/api/organizations')
-        .set('Cookie', superAdmin)
-        .send({ ...newClient(), agencyCode: 'UBA', agencyName: 'Agence UBA', counterCount: 2 })
+      await postClient(http, superAdmin, { ...newClient(), agencyCode: 'UBA', agencyName: 'Agence UBA', counterCount: 2 })
         .expect(400);
     });
 
     it('l’administrateur du client reçoit le lien et un mot de passe généré, qui fonctionne', async () => {
       await start();
-      const res = await http.post('/api/organizations').set('Cookie', superAdmin).send(newClient()).expect(201);
+      const res = await postClient(http, superAdmin, newClient()).expect(201);
       expect(res.body.admin).toMatchObject({ email: 'gouro@uba.test' });
       expect(res.body.accessSentTo).toBe('gouro@uba.test');
 
@@ -98,17 +95,14 @@ describe('Accès envoyés par e-mail (aucun mot de passe affiché ni saisi)', ()
 
     it('un mot de passe saisi est refusé (400) : seul le serveur le génère', async () => {
       await start();
-      await http
-        .post('/api/organizations')
-        .set('Cookie', superAdmin)
-        .send(newClient({ password: 'Choisi#2026' }))
+      await postClient(http, superAdmin, newClient({ password: 'Choisi#2026' }))
         .expect(400);
       expect(mailbox(app).sent).toHaveLength(0);
     });
 
     it('e-mail impossible à envoyer : 502 et rien n’est créé', async () => {
       await start({}, new BrokenMailer());
-      const res = await http.post('/api/organizations').set('Cookie', superAdmin).send(newClient()).expect(502);
+      const res = await postClient(http, superAdmin, newClient()).expect(502);
       expect(res.body.message).toMatch(/e-mail.*gouro@uba\.test/i);
       expect(res.body.message).toMatch(/rien n’a été créé/i);
       const db = getDb(app);
@@ -118,7 +112,7 @@ describe('Accès envoyés par e-mail (aucun mot de passe affiché ni saisi)', ()
 
     it('PUBLIC_URL : le lien pointe vers l’adresse publique de la plateforme', async () => {
       await start({ PUBLIC_URL: 'https://qms.exemple.gn' });
-      await http.post('/api/organizations').set('Cookie', superAdmin).send(newClient()).expect(201);
+      await postClient(http, superAdmin, newClient()).expect(201);
       expect(mailbox(app).sent[0]!.text).toContain('https://qms.exemple.gn/connexion');
     });
   });
