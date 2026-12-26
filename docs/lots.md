@@ -24,7 +24,7 @@ Branche : `lot1/backend`
 | 1.14 | Code de connexion par e-mail (Brevo) : 5 essais, renvoi limité, postes de confiance (connexion sans Internet), limite par adresse IP | 14 | ✅ 17 + 10 tests |
 | 1.15 | Installation du serveur d'agence : conteneurs à démarrage automatique, migrations au démarrage, sauvegardes quotidiennes vérifiées, scripts de restauration et de mise à jour | 13, 14 | ✅ essai mesuré |
 | 1.16 | Test de charge d'une journée (3000 tickets, 50 guichets) et optimisation de la répartition | 16 | ✅ 2 scénarios |
-| 1.18 | Clients et accès : l'éditeur crée le client et son administrateur, le client crée ses agences ; mots de passe générés et envoyés par e-mail (création, réinitialisation), jamais affichés | 2 | ✅ 15 tests |
+| 1.18 | Clients et accès : l'éditeur crée le client et son administrateur, le client crée ses agences ; mots de passe générés et envoyés par e-mail (création, réinitialisation), jamais affichés ; premier super-administrateur défini au déploiement (Dokploy) | 2 | ✅ 15 + 5 tests |
 | 1.17 | Hébergement sur Internet (VPS) : HTTPS automatique (Caddy), bornes et écrans appairés d'office, prise de ticket limitée par borne, adresse réelle derrière le proxy, sauvegardes | 14 | ✅ 11 + 1 tests, essai mesuré |
 | 1.12 | Écran super-administrateur : créer un client prêt à l'emploi (avec son administrateur), ajouter ses agences, relier une agence au cloud | 2 | ✅ 9 + 9 tests |
 

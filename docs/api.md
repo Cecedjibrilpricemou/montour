@@ -221,8 +221,9 @@ Aucun mot de passe n'est saisi par un administrateur ni affiché à l'écran.
   d'audit ni dans les réponses de l'API. La personne le change ensuite dans « Mon profil ».
 - L'administrateur du client voit l'option « Toutes les agences du client » ; un administrateur
   d'agence ne crée que des comptes de son agence.
-- Le premier super-administrateur (`creer-super-admin.sh`) reçoit son mot de passe sur la console
-  du serveur, une seule fois : il n'existe encore personne pour envoyer d'e-mail.
+- Le premier super-administrateur est défini au déploiement (`SUPER_ADMIN_EMAIL`,
+  `SUPER_ADMIN_NAME`, `SUPER_ADMIN_PASSWORD`, par exemple dans Dokploy) et créé au démarrage s'il
+  n'existe pas. Rien n'est affiché ; un compte existant n'est jamais modifié.
 
 ## Synchronisation avec le serveur central
 

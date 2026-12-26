@@ -6,7 +6,42 @@ Une seule plateforme en ligne sert tous les clients et toutes leurs agences : la
 agences ; le serveur d'agence ([installation-agence.md](installation-agence.md)) reste la
 solution pour fonctionner sans Internet.
 
-Fichiers : [`deploy/web/`](../deploy/web).
+Deux façons de déployer, même application et mêmes protections :
+
+- **Dokploy** (choix retenu) : [`deploy/dokploy/`](../deploy/dokploy), voir
+  [Déployer avec Dokploy](#déployer-avec-dokploy) ; Dokploy fournit le HTTPS.
+- **VPS seul**, sans outil de déploiement : [`deploy/web/`](../deploy/web), avec Caddy pour le HTTPS.
+
+## Premier compte : défini au déploiement
+
+Le super-administrateur de l'éditeur est **défini par trois variables** : `SUPER_ADMIN_EMAIL`,
+`SUPER_ADMIN_NAME`, `SUPER_ADMIN_PASSWORD` (12 caractères au moins). Au démarrage, l'API crée ce
+compte s'il n'existe pas. Rien n'est affiché, ni dans la console, ni dans le journal (seule
+l'adresse y figure). Un compte existant n'est **jamais modifié** : le mot de passe changé
+ensuite dans « Mon profil » reste le bon, et `SUPER_ADMIN_PASSWORD` peut être retiré après la
+première connexion. Une variable sans l'autre (adresse sans mot de passe) : l'API refuse de démarrer.
+
+Tous les autres comptes reçoivent leur accès par e-mail (lien `https://QMS_DOMAIN/connexion`,
+`PUBLIC_URL`) : Brevo doit être configuré **avant** de créer le premier client.
+
+## Déployer avec Dokploy
+
+1. **Domaine** : enregistrement DNS **A** (par exemple `qms.mondomaine.com`) vers l'adresse IP du
+   serveur Dokploy.
+2. Dans Dokploy, créer un service **Compose** : source le dépôt Git, branche, chemin
+   `deploy/dokploy/docker-compose.yml`.
+3. Onglet **Environment** : recopier [`deploy/dokploy/.env.example`](../deploy/dokploy/.env.example)
+   et le remplir : `QMS_DOMAIN`, `QMS_DB_PASSWORD` (long et aléatoire), `SUPER_ADMIN_*`, Brevo.
+   Les valeurs restent dans Dokploy, jamais dans le dépôt.
+4. Onglet **Domains** : le domaine, service `api`, port `3004`, HTTPS avec Let's Encrypt.
+5. **Deploy**. Les migrations de la base s'appliquent au démarrage, puis le premier compte est créé.
+6. Ouvrir `https://qms.mondomaine.com/connexion` avec `SUPER_ADMIN_EMAIL` et le mot de passe choisi.
+
+Sauvegardes : conteneur `sauvegarde`, volume `qms-sauvegardes` (même rythme que ci-dessous) ;
+garder une copie hors du serveur (sauvegardes de volumes de Dokploy vers un stockage externe, par exemple).
+Mise à jour : **Redeploy** dans Dokploy.
+
+Les sections suivantes décrivent l'installation **sans Dokploy** (`deploy/web`).
 
 ## Quel hébergement choisir
 
@@ -52,22 +87,15 @@ Le fichier `docker-compose.yml` impose ces réglages ; ils ne se changent pas da
    Le script installe Docker (démarrage avec la machine), crée `.env` avec un mot de passe de base
    aléatoire, vérifie que le domaine pointe vers le serveur, construit et démarre. Caddy obtient
    le certificat HTTPS au premier accès.
-5. **Premier compte** (super-administrateur de l'éditeur) :
-
-   ```bash
-   sudo ./creer-super-admin.sh vous@mondomaine.com "Votre nom"
-   ```
-
-   Le mot de passe est affiché une seule fois ; le changer dans « Mon profil ».
-   Ensuite, plus aucun mot de passe n'est affiché : chaque compte créé reçoit le sien par e-mail,
-   avec le lien `https://QMS_DOMAIN/connexion` (`PUBLIC_URL`, fixé par `docker-compose.yml`).
-   Brevo doit donc être configuré **avant** de créer le premier client.
-6. **Code par e-mail** : renseigner Brevo dans `.env` (`OTP_MODE=email`, `MAIL_TRANSPORT=brevo`,
-   `BREVO_API_KEY`, `MAIL_FROM`), puis `sudo docker compose up -d`. L'adresse d'envoi doit
+5. **Premier compte** : renseigner `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_NAME` et
+   `SUPER_ADMIN_PASSWORD` dans `.env` (voir [Premier compte](#premier-compte--défini-au-déploiement)).
+6. **Code et accès par e-mail** : renseigner Brevo dans `.env` (`OTP_MODE=email`, `MAIL_TRANSPORT=brevo`,
+   `BREVO_API_KEY`, `MAIL_FROM`), puis `sudo docker compose up -d` : le premier compte est créé. L'adresse d'envoi doit
    appartenir à un **domaine authentifié dans Brevo** (sinon les codes partent en courrier
    indésirable) : voir [otp-brevo.md](otp-brevo.md).
-7. Ouvrir `https://qms.mondomaine.com/connexion`, créer les clients et leurs agences (écran
-   **Clients**), puis le personnel (**Administration → Utilisateurs**).
+7. Ouvrir `https://qms.mondomaine.com/connexion` et créer les clients (écran **Clients**) : chaque
+   administrateur de client reçoit son accès par e-mail, puis crée lui-même ses agences et son
+   personnel.
 
 ## Installer les bornes et les écrans d'une agence
 
@@ -114,6 +142,7 @@ s'appliquent au démarrage de l'API.
 | Le site ne répond pas en HTTPS | `sudo docker compose logs caddy` : le domaine pointe-t-il vers le VPS ? Ports 80 et 443 ouverts ? |
 | « Plateforme hébergée sur Internet… jeton requis » sur une borne | L'équipement n'est pas appairé : enregistrer l'équipement et ouvrir son adresse d'appairage |
 | « Trop de tickets demandés » | Plus de `TICKET_RATE_LIMIT` tickets par minute sur une même borne : relever la valeur dans `.env` si l'affluence le justifie |
+| L'API refuse de démarrer : « SUPER_ADMIN_… est requis » | Les trois variables vont ensemble ; mot de passe de 12 caractères au moins |
 | Pas de code reçu | `sudo docker compose logs api` ; réglages Brevo dans `.env` ; dossier courrier indésirable |
 | État des services | `sudo docker compose ps` |
 

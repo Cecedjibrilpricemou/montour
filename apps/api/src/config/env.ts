@@ -58,6 +58,13 @@ export const envSchema = z.object({
    * e-mail. Sans elle : l'adresse par laquelle l'administrateur utilise la plateforme.
    */
   PUBLIC_URL: z.string().url().optional(),
+  /**
+   * Premier compte d'un serveur neuf (l'éditeur), défini au déploiement (Dokploy) : créé au
+   * démarrage s'il n'existe pas, jamais modifié ensuite. Le mot de passe n'est affiché nulle part.
+   */
+  SUPER_ADMIN_EMAIL: z.string().email('adresse e-mail invalide').optional(),
+  SUPER_ADMIN_NAME: z.string().min(1).default('Super-administrateur'),
+  SUPER_ADMIN_PASSWORD: z.string().min(12, 'au moins 12 caractères').optional(),
   /** Serveur d'agence : adresse du serveur central. Sans elle, l'agence fonctionne seule. */
   CLOUD_URL: z.string().url().optional(),
   /** Serveur d'agence : jeton délivré par le super-administrateur du cloud (`POST /api/sync/credentials`). */
@@ -82,6 +89,10 @@ export const envSchema = z.object({
     for (const key of ['BREVO_API_KEY', 'MAIL_FROM'] as const) {
       if (!env[key]) ctx.addIssue({ code: 'custom', path: [key], message: `${key} est requis avec MAIL_TRANSPORT=brevo` });
     }
+  }
+  if (!!env.SUPER_ADMIN_EMAIL !== !!env.SUPER_ADMIN_PASSWORD) {
+    const missing = env.SUPER_ADMIN_EMAIL ? 'SUPER_ADMIN_PASSWORD' : 'SUPER_ADMIN_EMAIL';
+    ctx.addIssue({ code: 'custom', path: [missing], message: `${missing} est requis avec ${missing === 'SUPER_ADMIN_EMAIL' ? 'SUPER_ADMIN_PASSWORD' : 'SUPER_ADMIN_EMAIL'}` });
   }
   if (env.MAIL_TRANSPORT === 'log' && env.NODE_ENV === 'production') {
     ctx.addIssue({ code: 'custom', path: ['MAIL_TRANSPORT'], message: 'MAIL_TRANSPORT=log écrit les codes dans le journal : interdit en production' });

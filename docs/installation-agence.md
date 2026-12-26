@@ -40,14 +40,10 @@ le serveur central est facultatif.
    - crée l'autorité et le certificat HTTPS de l'agence dans `tls/` (voir [https.md](https.md)) ;
    - construit l'image, démarre les conteneurs et attend que le serveur réponde.
 
-4. Créer le premier compte (super-administrateur de l'éditeur) :
-
-   ```bash
-   sudo ./creer-super-admin.sh vous@editeur.gn "Votre nom"
-   ```
-
-   Le mot de passe est généré et **affiché une seule fois**. Il faut le changer à la première
-   connexion.
+4. Premier compte (super-administrateur de l'éditeur) : renseigner `SUPER_ADMIN_EMAIL`,
+   `SUPER_ADMIN_NAME` et `SUPER_ADMIN_PASSWORD` (12 caractères au moins) dans `.env`, puis
+   `sudo docker compose up -d`. Le compte est créé au démarrage ; rien n'est affiché. Détails :
+   [hebergement-web.md](hebergement-web.md#premier-compte--défini-au-déploiement).
 5. Installer `tls/ca.crt` sur les postes, les bornes et les écrans (voir [https.md](https.md)),
    puis ouvrir `https://192.168.1.10/connexion`.
 6. Créer le client et sa première agence (écran **Clients**), puis les comptes du personnel et
@@ -127,7 +123,6 @@ port, en HTTP :
 | Plantage de l'API (processus tué de l'extérieur) | relancée par Docker, en service en **19 s** | < 3 min |
 | Sauvegarde automatique au démarrage, plus sa copie | fichier vérifié et copié | — |
 | `sauvegarder.sh`, modification, puis `restaurer.sh --oui` | état de la sauvegarde retrouvé, API de nouveau prête en 13 s | — |
-| `creer-super-admin.sh` | compte créé, mot de passe affiché une fois | — |
 
 Sous Git Bash (Windows), il faut lancer les scripts avec `MSYS_NO_PATHCONV=1`, sinon les chemins
 `/scripts/…` passés aux conteneurs sont réécrits. Sur le serveur Ubuntu, ce réglage n'est pas

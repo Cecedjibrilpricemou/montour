@@ -3,7 +3,7 @@
 # Usage (dans deploy/web) : sudo ./installer.sh qms.mondomaine.com contact@mondomaine.com
 # Avant : l'enregistrement DNS A du domaine pointe vers l'adresse IP du VPS, ports 80 et 443 ouverts.
 # Fait : Docker (démarrage au boot), .env avec mot de passe aléatoire, construction et démarrage ;
-# Caddy obtient le certificat HTTPS. Ensuite : compléter Brevo dans .env, puis ./creer-super-admin.sh
+# Caddy obtient le certificat HTTPS. Ensuite : compléter Brevo dans .env, puis le premier compte (SUPER_ADMIN_* dans .env)
 set -euo pipefail
 cd "$(dirname "$0")"
 domain="${1:-}"
@@ -48,8 +48,9 @@ for _ in $(seq 1 60); do
   if [[ "$(docker inspect -f '{{.State.Health.Status}}' qms-web-api-1 2>/dev/null)" == "healthy" ]]; then
     echo "✔ Serveur prêt : https://${domain}/"
     echo "  Étapes suivantes :"
-    echo "   1. ./creer-super-admin.sh vous@mondomaine.com \"Votre nom\""
-    echo "   2. Renseigner Brevo dans .env (OTP_MODE=email, MAIL_TRANSPORT=brevo…), puis : docker compose up -d"
+    echo "   1. Renseigner Brevo dans .env (OTP_MODE=email, MAIL_TRANSPORT=brevo…)"
+    echo "   2. Renseigner SUPER_ADMIN_EMAIL, SUPER_ADMIN_NAME et SUPER_ADMIN_PASSWORD dans .env, puis : docker compose up -d"
+    echo "      (compte créé au démarrage ; rien n'est affiché)"
     exit 0
   fi
   sleep 5

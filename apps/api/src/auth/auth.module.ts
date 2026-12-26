@@ -10,6 +10,7 @@ import { AuthService } from './auth.service.js';
 import { SessionsService } from './sessions.service.js';
 import { AccountAccessService } from './account-access.service.js';
 import { UsersService } from './users.service.js';
+import { SuperAdminBootstrap } from './super-admin-bootstrap.js';
 
 @Global()
 @Module({
@@ -35,6 +36,7 @@ import { UsersService } from './users.service.js';
     OtpService,
     AccessService,
     AccountAccessService,
+    SuperAdminBootstrap,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
   exports: [UsersService, AccessService, SessionsService, AuthService, AccountAccessService],

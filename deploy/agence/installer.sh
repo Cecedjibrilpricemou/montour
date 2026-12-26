@@ -2,7 +2,7 @@
 # Installation du serveur d'agence sur Ubuntu Server 24.04 (mini-PC de l'agence).
 # Usage (dans deploy/agence) : sudo ./installer.sh <adresse IP du serveur> [nom DNS]
 # Fait : Docker (démarrage au boot), .env avec mot de passe aléatoire, certificats HTTPS de
-# l'agence, construction et démarrage. Ensuite : ./creer-super-admin.sh
+# l'agence, construction et démarrage. Ensuite : premier compte (SUPER_ADMIN_* dans .env)
 set -euo pipefail
 cd "$(dirname "$0")"
 ip="${1:-}"
@@ -43,7 +43,7 @@ echo "▶ Attente du serveur…"
 for _ in $(seq 1 60); do
   if [[ "$(docker inspect -f '{{.State.Health.Status}}' qms-api-1 2>/dev/null)" == "healthy" ]]; then
     echo "✔ Serveur prêt : https://${ip}/  (installer tls/ca.crt sur les postes, bornes et écrans)"
-    echo "  Étape suivante : ./creer-super-admin.sh vous@editeur.gn \"Votre nom\""
+    echo "  Étape suivante : Renseigner SUPER_ADMIN_EMAIL, SUPER_ADMIN_NAME et SUPER_ADMIN_PASSWORD dans .env, puis : docker compose up -d"
     exit 0
   fi
   sleep 5

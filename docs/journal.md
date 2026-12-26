@@ -442,10 +442,21 @@ la banque qui crée ses agences et son personnel ; aucun mot de passe écrit ni 
   nouveaux (`acces-par-email.e2e-spec.ts`) et suites adaptées ; web 4 + 6.
 - Résultats : API 199/199, web 138/138, build de production OK.
 
+### Premier compte défini au déploiement (26/12/2026)
+Demande : le super-administrateur se définit dans Dokploy, rien ne s'affiche dans une console.
+- Variables `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_NAME`, `SUPER_ADMIN_PASSWORD` (12 caractères au
+  moins, adresse et mot de passe ensemble) ; compte créé au démarrage s'il n'existe pas, jamais
+  modifié ensuite ; seule l'adresse apparaît dans le journal.
+- Supprimés : `create-super-admin.ts` et les scripts `creer-super-admin.sh` (ils affichaient le
+  mot de passe).
+- Nouveau : `deploy/dokploy/` (Compose pour Dokploy, HTTPS par Traefik, domaine réglé dans Dokploy).
+- Tests : 5 (`super-admin-deploiement.e2e-spec.ts`), dont l'absence du mot de passe dans tout ce
+  qui est écrit au démarrage.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
-- Louer le VPS et le nom de domaine, puis suivre [hebergement-web.md](hebergement-web.md).
+- Déployer avec Dokploy ([hebergement-web.md](hebergement-web.md#déployer-avec-dokploy)) une fois le domaine prêt.
 - Faire parler la borne (français d'abord, puis voix natives en soussou, maninka et poular).
 - Fusionner `lot2/frontend` après relecture ; essais sur le matériel dès sa réception.
