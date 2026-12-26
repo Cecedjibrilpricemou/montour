@@ -25,11 +25,11 @@
               <input id="c-org" name="orgName" autocomplete="off" placeholder="Ex. : Banque de l’Ouest" [value]="orgName()" (input)="orgName.set(val($event))" />
             </div>
             <div class="sectors" role="radiogroup" aria-label="Secteur">
-              @for (s of sectors; track s) {
-                <label class="sector" [class.on]="sector() === s">
-                  <input type="radio" name="sector" [value]="s" [checked]="sector() === s" (change)="sector.set(s)" />
-                  <app-icon [name]="sectorIcons[s]" [size]="20" />
-                  {{ sectorLabels[s] }}
+              @for (s of sectors(); track s.code) {
+                <label class="sector" [class.on]="sector() === s.code" [style.--tone]="s.color">
+                  <input type="radio" name="sector" [value]="s.code" [checked]="sector() === s.code" (change)="sector.set(s.code)" />
+                  <app-icon [name]="s.icon" [size]="20" />
+                  {{ s.label }}
                 </label>
               }
             </div>
@@ -45,8 +45,15 @@
             }
           </fieldset>
 
+          <fieldset class="panel colors" data-testid="colors">
+            <legend><span class="step">2</span> Couleurs de sa charte <span class="opt">(facultatif)</span></legend>
+            <p class="hint">Ses interfaces prennent ses couleurs : espace de son personnel, bornes et écrans de ses agences.
+              Sans couleur, elles gardent celles de la plateforme.</p>
+            <app-brand-picker uid="c-brand" [name]="orgName()" [(brand)]="brand" [(accent)]="accent" />
+          </fieldset>
+
           <fieldset class="panel">
-            <legend><span class="step">2</span> Administrateur du client</legend>
+            <legend><span class="step">3</span> Administrateur du client</legend>
             <div class="field">
               <label for="c-admin-name">Nom complet</label>
               <input id="c-admin-name" name="adminName" autocomplete="off" [value]="adminName()" (input)="adminName.set(val($event))" />
@@ -61,7 +68,7 @@
         </div>
 
         <fieldset class="panel dossier" [attr.data-testid]="documents().length ? 'documents' : null">
-          <legend><span class="step">3</span> Dossier du client</legend>
+          <legend><span class="step">4</span> Dossier du client</legend>
           @if (documents().length) {
             <p class="hint">Joignez le fichier de chaque pièce : PDF, JPEG ou PNG, {{ maxSize }} au plus par fichier.
               Le client ne peut être créé qu’une fois toutes les pièces obligatoires jointes.</p>
@@ -106,7 +113,9 @@
       </div>
 
       <div class="submit-bar">
-        @if (sector() && missing().length) {
+        @if (colorsBad()) {
+          <p class="blocked" role="status"><app-icon name="alert" [size]="16" /> Corrigez le code de couleur ou retirez-le pour créer le client.</p>
+        } @else if (sector() && missing().length) {
           <p class="blocked" data-testid="missing" role="status">
             <app-icon name="lock" [size]="16" /> {{ missingText(missing()) }}
           </p>

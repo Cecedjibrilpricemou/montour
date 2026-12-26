@@ -43,14 +43,14 @@ describe('Paramètres de la plateforme', () => {
     expect(text(el)).toContain('équipe technique');
   });
 
-  it('dossier des clients : taille, formats et pièces de chaque secteur', async () => {
+  it('dossier des clients : taille et formats ; les pièces se règlent par secteur dans l’onglet Secteurs', async () => {
     const { el } = await setup();
     const d = text(section(el, 'documents'));
     expect(d).toContain('5 Mo');
     expect(d).toContain('PDF, JPEG ou PNG');
-    expect(d).toContain('Agrément de la Banque centrale (BCRG)');
-    expect(d).toContain('Acte de création de l’établissement');
-    expect(d).toContain('Autorisation d’ouverture et d’exploitation');
+    expect(section(el, 'documents')!.querySelector('a[href="/parametres/secteurs"]')).not.toBeNull();
+    const tabs = [...el.querySelectorAll('nav.tabs a')].map((a) => [a.textContent!.trim(), a.getAttribute('href')]);
+    expect(tabs).toEqual([['Général', '/parametres'], ['Secteurs d’activité', '/parametres/secteurs']]);
   });
 
   it('e-mail de test : envoyé à l’éditeur, confirmation claire', async () => {

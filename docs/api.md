@@ -32,7 +32,8 @@ envoyé avec les essais suivants. Avec curl : `curl -c cookies.txt …/api/auth/
 Chacun gère son propre compte ; l'e-mail et les rôles restent l'affaire de l'administrateur.
 
 - `GET /api/me` → nom, e-mail, rôles, client et agence (noms), photo présente ou non, date de
-  création. Jamais l'empreinte du mot de passe.
+  création, `brand` (`{ color, accent }` : couleurs du client, `null` pour l'éditeur ou un client
+  sans couleur). Jamais l'empreinte du mot de passe.
 - `PATCH /api/me` `{ fullName }` → nom modifié (espaces retirés, 2 à 120 caractères). Tout autre
   champ (`email`, `roles`…) est refusé (`400`). Journal : `profile.update`.
 - `GET /api/me/photo` → la photo (`Cache-Control: private`), `404` sans photo. Envoi et retrait :
@@ -168,12 +169,13 @@ du compte, déconnexion confirmée.
 | `/admin?section=…` | Utilisateurs (`users`, par défaut), services, guichets (`counters`), motifs de rejet (`reasons`), équipements (`devices`) | Administrateur |
 | `/profil` | Mon profil : photo, nom, mot de passe, appareils connectés (`#securite`) | Toute personne connectée |
 | `/editeur` | Tableau de bord de l'éditeur : clients par secteur (agences, guichets), totaux, dossiers à compléter, derniers clients | Super-administrateur (page d'accueil après connexion) |
-| `/clients?secteur=BANK\|HOSPITAL\|CLINIC&client={id}` | Liste des clients : filtre par secteur, recherche, fiche et dossier ; `client` ouvre directement le dossier d'un client ; dans le cloud, relier une agence (jeton) | Super-administrateur |
-| `/clients/nouveau` | Créer un client : client, administrateur, dossier (création bloquée tant qu'une pièce obligatoire manque) | Super-administrateur |
+| `/clients?secteur={code}&client={id}` | Liste des clients : filtre par secteur, recherche, fiche et dossier ; `client` ouvre directement le dossier d'un client ; dans le cloud, relier une agence (jeton) | Super-administrateur |
+| `/clients/nouveau` | Créer un client : client et secteur, couleurs de sa charte (facultatif), administrateur, dossier (création bloquée tant qu'une pièce obligatoire manque) | Super-administrateur |
 | `/parametres` | Paramètres de la plateforme (lecture seule) : serveur, e-mails, connexion et sécurité, règles du dossier ; e-mail de test | Super-administrateur |
+| `/parametres/secteurs` | Secteurs d'activité : ajouter, modifier, désactiver, supprimer (voir plus bas) | Super-administrateur |
 
-Menu du super-administrateur : Tableau de bord, **Clients** (dépliant : tous, banques, hôpitaux,
-cliniques avec leur nombre, nouveau client), Paramètres. Le menu se **réduit en barre d'icônes**
+Menu du super-administrateur : Tableau de bord, **Clients** (dépliant : tous, puis un secteur par
+ligne avec son nombre de clients, nouveau client), Paramètres. Le menu se **réduit en barre d'icônes**
 (choix gardé dans le navigateur, nom de chaque entrée en infobulle).
 
 En production, **l'API sert aussi l'application web** (build Angular `apps/web/dist/web/browser`,
@@ -201,11 +203,12 @@ administrateur**, rien de plus. C'est ensuite le client qui crée ses agences et
 
 | Route | Rôle |
 |-------|------|
-| `GET /api/organizations` | Clients, du plus récent au plus ancien : secteur, agences (code, nom, nombre de guichets), nombre d'administrateurs actifs, pièces du dossier déposées (`code`, `filename`, `mime`, `size`, `uploadedAt`, jamais le contenu) |
-| `POST /api/organizations` — formulaire **multipart** : `organizationName`, `sector`, `admin[email]`, `admin[fullName]`, et un fichier par pièce, nommé par son code (`RCCM`, `CONTRAT`…) | Crée le client (règles du modèle de son secteur, motifs de rejet), son dossier et son administrateur, rattaché au client et non à une agence. Le mot de passe est **généré par le serveur** et envoyé par e-mail avec le lien de connexion ; la réponse ne contient que `accessSentTo`. Champ `password` ou champs d'agence → `400`. **Pièce obligatoire manquante → `400`** qui les nomme (« Dossier incomplet : 2 pièces obligatoires manquent : … Le client n'est pas créé. »). Fichier de plus de 5 Mo → `413` qui nomme la pièce ; fichier vide, d'un autre format, pièce inconnue pour le secteur ou jointe deux fois → `400`. E-mail déjà pris → `409`. E-mail non envoyé → `502` et **rien n'est créé**, fichiers compris |
+| `GET /api/organizations` | Clients, du plus récent au plus ancien : secteur (code), couleurs (`brandColor`, `accentColor`, `null` sans couleur), agences (code, nom, nombre de guichets), nombre d'administrateurs actifs, pièces du dossier déposées (`code`, `filename`, `mime`, `size`, `uploadedAt`, jamais le contenu) |
+| `POST /api/organizations` — formulaire **multipart** : `organizationName`, `sector` (code d'un secteur actif), `brandColor` et `accentColor` facultatifs (`#RRGGBB`), `admin[email]`, `admin[fullName]`, et un fichier par pièce, nommé par son code (`RCCM`, `CONTRAT`…) | Crée le client (règles du modèle de son secteur, motifs de rejet), son dossier et son administrateur, rattaché au client et non à une agence. Le mot de passe est **généré par le serveur** et envoyé par e-mail avec le lien de connexion ; la réponse ne contient que `accessSentTo`. Champ `password` ou champs d'agence → `400`. **Pièce obligatoire manquante → `400`** qui les nomme (« Dossier incomplet : 2 pièces obligatoires manquent : … Le client n'est pas créé. »). Fichier de plus de 5 Mo → `413` qui nomme la pièce ; fichier vide, d'un autre format, pièce inconnue pour le secteur ou jointe deux fois → `400`. E-mail déjà pris → `409`. E-mail non envoyé → `502` et **rien n'est créé**, fichiers compris |
 | `POST /api/organizations/{id}/agencies` `{agencyCode, agencyName, counterCount}` | Crée une agence du client, avec les services du modèle de son secteur et ses guichets. Réservé à l'**administrateur de ce client** (`ADMIN` sans agence) et au super-administrateur ; un autre client ou un administrateur d'agence → `403`. Code déjà utilisé chez ce client → `409` |
 | `PUT /api/organizations/{id}/documents/{code}` — multipart, champ `file` | Dépose ou remplace le fichier d'une pièce (mêmes règles : 5 Mo, PDF, JPEG ou PNG). Renvoie ses informations. Sans fichier, fichier refusé ou code inconnu → `400`/`413` ; client introuvable → `404` |
 | `GET /api/organizations/{id}/documents/{code}` | Télécharge le fichier (ouvert dans le navigateur, nom d'origine). En-têtes `X-Content-Type-Options: nosniff` et `Content-Security-Policy: sandbox` : le fichier ne peut rien exécuter. Pièce pas encore déposée → `404` |
+| `PATCH /api/organizations/{id}/brand` `{brandColor, accentColor}` | Change les couleurs du client (`null` pour revenir aux couleurs de la plateforme ; la secondaire est ignorée sans principale). Code mal formé → `400` « La couleur principale doit être au format #RRGGBB (exemple : #C8102E) ». Journal : `organization.brand` |
 | `DELETE /api/organizations/{id}/documents/{code}` | Retire une pièce **conseillée** (`204`). Une pièce obligatoire se remplace, elle ne se retire pas → `400` |
 
 Les routes du dossier sont réservées au super-administrateur : l'administrateur du client → `403`.
@@ -220,6 +223,30 @@ Les routes du dossier sont réservées au super-administrateur : l'administrateu
 Réservées au super-administrateur (autre rôle → `403`). Les réglages se changent au déploiement
 (variables d'environnement), pas depuis l'écran.
 
+### Secteurs d'activité
+
+| Route | Rôle |
+|-------|------|
+| `GET /api/sectors` | Secteurs, dans l'ordre d'affichage : `code`, `label`, `plural`, `icon`, `color`, `services` (lettre, nom, pictogramme, couleur, durée moyenne), `documents` (code, nom, aide, obligatoire), `priorities`, `multiStepJourney`, `active`, `builtIn`, `clients` (nombre) |
+| `POST /api/sectors` | Ajoute un secteur. Le code se déduit du nom (`École` → `ECOLE`), comme celui de chaque pièce. Nom déjà pris → `409` ; deux services avec la même lettre ou une pièce en double → `400` |
+| `PATCH /api/sectors/{code}` | Modifie un secteur ; `active: false` le retire des choix sans toucher à ses clients. Les codes des pièces existantes sont gardés |
+| `DELETE /api/sectors/{code}` | Supprime un secteur **ajouté** sans client (`204`). Secteur fourni avec la plateforme → `400` (le désactiver) ; secteur qui a des clients → `409` |
+
+Réservées au super-administrateur ; journal `sector.create`, `sector.update`, `sector.remove`.
+Banque, hôpital et clinique sont créés au démarrage s'ils manquent. Les services d'un secteur
+servent à la création **des prochaines agences** : les agences existantes gardent les leurs. La liste
+des pièces vaut pour tous les clients du secteur (dossiers à compléter recalculés).
+
+### Couleurs du client
+
+Les couleurs choisies sont appliquées automatiquement à **l'espace du personnel** du client (menu,
+boutons principaux), à **sa borne** et à **ses écrans d'appel**. Le texte posé sur la couleur
+principale est blanc ou bleu nuit selon celui qui se lit le mieux ; la secondaire sert d'accent
+(numéro appelé, entrée active) seulement si elle se distingue assez de la principale (contraste ≥ 3),
+sinon un jaune de repli est pris. Sans couleur, la plateforme garde les siennes.
+
+- `GET /api/agencies/{agencyId}/brand` (public, comme la borne) → `{ color, accent }`, `null` sans couleur.
+
 ### Dossier du client : pièces à fournir
 
 L'éditeur **dépose le fichier** de chaque pièce. Le client n'est créé que lorsque **toutes les pièces
@@ -232,7 +259,8 @@ client. Règles, identiques dans le navigateur (refus immédiat, sans envoi) et 
   `.docx` renommé en `.pdf` est refusé ;
 - 12 fichiers au plus par demande, fichier vide refusé.
 
-Liste validée, dans `packages/shared/src/client-documents.ts` :
+Liste proposée à l'origine (`packages/shared/src/client-documents.ts`), modifiable par secteur
+depuis Paramètres → Secteurs :
 
 | Pièce (code) | Banque | Clinique | Hôpital |
 |--------------|--------|----------|---------|

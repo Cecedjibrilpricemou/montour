@@ -1,6 +1,6 @@
 <header class="context">
   <div class="where">
-    <h1>{{ filter() ? plural[filter()!] : 'Clients' }}</h1>
+    <h1>{{ filter() ? sectorStore.plural(filter()!) : 'Clients' }}</h1>
     @if (mode() === 'cloud') { <span class="badge is-info"><app-icon name="cloud" [size]="14" /> Serveur central</span> }
     @else if (mode() === 'agency') { <span class="badge"><app-icon name="building" [size]="14" /> Serveur de l’agence</span> }
   </div>
@@ -65,9 +65,9 @@ SYNC_TOKEN={{ t }}</pre>
       <div class="toolbar">
         <nav class="filters" data-testid="filters" aria-label="Secteur">
           <a routerLink="/clients" [class.on]="!filter()" [attr.aria-current]="!filter() ? 'page' : null">Tous <span class="count">{{ counts().all }}</span></a>
-          @for (s of sectors; track s) {
-            <a routerLink="/clients" [queryParams]="{ secteur: s }" [class.on]="filter() === s" [attr.aria-current]="filter() === s ? 'page' : null">
-              {{ plural[s] }} <span class="count">{{ counts()[s] }}</span>
+          @for (s of sectors(); track s.code) {
+            <a routerLink="/clients" [queryParams]="{ secteur: s.code }" [class.on]="filter() === s.code" [attr.aria-current]="filter() === s.code ? 'page' : null">
+              {{ s.plural }} <span class="count">{{ counts()[s.code] ?? 0 }}</span>
             </a>
           }
         </nav>
@@ -80,11 +80,11 @@ SYNC_TOKEN={{ t }}</pre>
       @for (c of shown(); track c.id) {
         <article class="panel client" [attr.data-client]="c.id">
           <div class="client-head">
-            <app-client-mark [name]="c.name" [sector]="c.sector" [size]="44" />
+            <app-client-mark [name]="c.name" [sector]="c.sector" [color]="c.brandColor" [size]="44" />
             <div class="who">
               <div class="title">
                 <h3>{{ c.name }}</h3>
-                <span class="tag">{{ sectorLabels[c.sector] ?? c.sector }}</span>
+                <span class="tag">{{ sectorStore.label(c.sector) }}</span>
               </div>
               <div class="meta">
                 @if (c.admins) {
@@ -97,7 +97,27 @@ SYNC_TOKEN={{ t }}</pre>
                 <span class="quiet since">client depuis le {{ c.createdAt | date: 'dd/MM/yyyy' }}</span>
               </div>
             </div>
+            @if (mode() === 'agency') {
+              <button class="btn small colors-btn" type="button" (click)="openColors(c)" [attr.aria-expanded]="coloring() === c.id"
+                [attr.aria-label]="'Couleurs de ' + c.name">
+                @if (c.brandColor) {
+                  <span class="dots" aria-hidden="true"><i [style.background]="c.brandColor"></i>@if (c.accentColor) {<i [style.background]="c.accentColor"></i>}</span>
+                } @else {
+                  <app-icon name="palette" [size]="15" />
+                }
+                Couleurs
+              </button>
+            }
           </div>
+          @if (coloring() === c.id) {
+            <div class="colors-edit" data-testid="colors-edit">
+              <app-brand-picker [uid]="'b-' + c.id" [name]="c.name" [(brand)]="cBrand" [(accent)]="cAccent" />
+              <div class="actions">
+                <button class="btn btn-primary small" type="button" [disabled]="!colorsOk() || busy()" (click)="saveColors(c)">Enregistrer les couleurs</button>
+                <button class="btn small btn-ghost" type="button" (click)="coloring.set(null)">Annuler</button>
+              </div>
+            </div>
+          }
           @if (mode() === 'agency' && docsOf(c.sector).length) {
             @let pr = progress(c.sector, codes(c));
             <div class="dossier-line">

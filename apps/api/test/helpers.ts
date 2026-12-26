@@ -9,6 +9,7 @@ import { configureApp } from '../src/bootstrap.js';
 import { validateEnv } from '../src/config/env.js';
 import { DB, type Db } from '../src/db/db.module.js';
 import { Mailer, type MailMessage } from '../src/mail/mailer.js';
+import { seedDefaultSectors } from '../src/sectors/sectors.defaults.js';
 
 /**
  * Boîte d'envoi des tests : garde les e-mails au lieu de les envoyer. Chaque application de test
@@ -64,8 +65,9 @@ export function getDb(app: INestApplication): Db {
 export async function resetDb(db: Db): Promise<void> {
   await db.execute(sql`
     TRUNCATE sessions, login_challenges, trusted_devices, sync_credentials, outbox, audit_logs, devices, ticket_events, ticket_steps, tickets, daily_sequences,
-      reject_reasons, counter_services, counters, users, services, agencies, organizations
+      reject_reasons, counter_services, counters, users, services, agencies, organizations, sectors
     RESTART IDENTITY CASCADE`);
+  await seedDefaultSectors(db);
 }
 
 /** Cookie de session posé par `POST /api/auth/login`, à renvoyer tel quel : `.set('Cookie', …)`. */

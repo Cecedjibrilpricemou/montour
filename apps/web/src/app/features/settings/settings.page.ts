@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { clientDocuments, formatSize } from '@qms/shared';
+import { formatSize } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
-import { SECTOR_ICONS, SECTOR_PLURAL, SECTORS } from '../../core/labels';
 import type { PlatformSettings } from '../../core/models';
 import { Toaster } from '../../core/toast';
 import { Icon } from '../../ui/icon';
+import { SettingsTabs } from '../../ui/settings-tabs';
 
 /**
  * Paramètres de la plateforme, pour l'éditeur. Ils sont fixés au déploiement : la page les dit en
@@ -15,7 +15,7 @@ import { Icon } from '../../ui/icon';
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink],
+  imports: [Icon, RouterLink, SettingsTabs],
   templateUrl: './settings.page.html',
   styleUrl: './settings.page.scss',
 })
@@ -26,10 +26,6 @@ export class SettingsPage implements OnInit {
   protected readonly settings = signal<PlatformSettings | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly sending = signal(false);
-  protected readonly sectors = SECTORS;
-  protected readonly plural = SECTOR_PLURAL;
-  protected readonly icons = SECTOR_ICONS;
-  protected readonly docsOf = clientDocuments;
   protected readonly size = formatSize;
 
   async ngOnInit(): Promise<void> {

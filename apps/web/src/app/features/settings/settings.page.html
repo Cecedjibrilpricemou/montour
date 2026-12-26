@@ -4,6 +4,7 @@
     <p>Réglages de la plateforme, fixés lors de son installation. Pour en changer un, adressez-vous à l’équipe technique.
       Vos informations personnelles se règlent dans <a routerLink="/profil">Mon profil</a>.</p>
   </div>
+  <app-settings-tabs />
 </header>
 
 <div class="content">
@@ -61,18 +62,8 @@
         <h2 id="d-title"><app-icon name="file" [size]="20" /> Dossier des clients</h2>
         <p class="hint">Chaque pièce se dépose en fichier {{ formats(s.documents.types) }}, {{ size(s.documents.maxBytes) }} au plus.
           Un client n’est créé qu’avec toutes ses pièces obligatoires.</p>
-        <div class="lists">
-          @for (sec of sectors; track sec) {
-            <div class="list">
-              <h3><app-icon [name]="icons[sec]" [size]="18" /> {{ plural[sec] }}</h3>
-              <ul>
-                @for (d of docsOf(sec); track d.code) {
-                  <li [class.req]="d.required"><span>{{ d.label }}</span><small>{{ d.required ? 'Obligatoire' : 'Conseillé' }}</small></li>
-                }
-              </ul>
-            </div>
-          }
-        </div>
+        <p class="hint">Les pièces demandées se choisissent pour chaque secteur, dans l’onglet
+          <a routerLink="/parametres/secteurs">Secteurs d’activité</a>.</p>
       </section>
     </div>
   }

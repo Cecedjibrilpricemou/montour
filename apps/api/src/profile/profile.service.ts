@@ -23,6 +23,8 @@ export class ProfileService {
         roles: users.roles,
         organizationId: users.organizationId,
         organizationName: organizations.name,
+        brandColor: organizations.brandColor,
+        accentColor: organizations.accentColor,
         agencyId: users.agencyId,
         agencyName: agencies.name,
         photoUpdatedAt: userPhotos.updatedAt,
@@ -34,7 +36,12 @@ export class ProfileService {
       .leftJoin(userPhotos, eq(userPhotos.userId, users.id))
       .where(eq(users.id, userId));
     if (!row) throw new NotFoundException('Compte introuvable');
-    return { ...row, hasPhoto: row.photoUpdatedAt !== null };
+    const { brandColor, accentColor, ...rest } = row;
+    return {
+      ...rest,
+      hasPhoto: row.photoUpdatedAt !== null,
+      brand: brandColor ? { color: brandColor, accent: accentColor } : null,
+    };
   }
 
   async rename(userId: string, fullName: string): Promise<ProfileDto> {

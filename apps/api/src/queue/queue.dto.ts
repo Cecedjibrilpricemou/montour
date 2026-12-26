@@ -204,3 +204,9 @@ export class CounterDisplayDto {
   })
   agent: { name: string; photoUrl: string | null } | null;
 }
+
+/** Couleurs du client d'une agence, pour la borne et les écrans. */
+export class BrandDto {
+  @ApiProperty({ nullable: true, type: String, example: '#c8102e' }) color: string | null;
+  @ApiProperty({ nullable: true, type: String, example: '#ffffff' }) accent: string | null;
+}

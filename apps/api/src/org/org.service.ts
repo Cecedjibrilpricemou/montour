@@ -4,19 +4,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  clientDocuments as sectorDocuments,
-  documentType,
-  missingDocuments,
-  SECTOR_TEMPLATES,
-  unknownDocuments,
-  type Sector,
-} from '@qms/shared';
+import { documentType, type ClientDocument, type ServiceTemplate } from '@qms/shared';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { UsersService, type PublicUser } from '../auth/users.service.js';
 import { InjectDb, type Db, type DbOrTx } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
-import { cleanFilename, documentLabel, type UploadedDocument } from './document-upload.js';
+import { cleanFilename, type UploadedDocument } from './document-upload.js';
+import { SectorsService } from '../sectors/sectors.service.js';
 import {
   agencies,
   clientDocuments,
@@ -36,7 +30,8 @@ export interface AgencyInput {
 
 export interface ProvisionInput extends AgencyInput {
   organizationName: string;
-  sector: Sector;
+  /** Code du secteur (table `sectors`). */
+  sector: string;
   /** Premier administrateur du client (toutes ses agences). */
   admin?: { email: string; fullName: string; password: string };
 }
@@ -67,18 +62,29 @@ function isUniqueViolation(e: unknown): boolean {
   return err?.code === '23505' || err?.cause?.code === '23505';
 }
 
+/** Libellé d'une pièce dans une liste ; son code si elle n'y figure pas. */
+const labelIn = (documents: readonly ClientDocument[], code: string) =>
+  documents.find((d) => d.code === code)?.label ?? code;
+
+/** Couleurs du client : charte principale et accent, facultatives. */
+export interface BrandColors {
+  brandColor: string | null;
+  accentColor: string | null;
+}
+
 @Injectable()
 export class OrgService {
   constructor(
     @InjectDb() private readonly db: Db,
     private readonly users: UsersService,
+    private readonly sectors: SectorsService,
   ) {}
 
-  private template(sector: Sector) {
-    const template = SECTOR_TEMPLATES[sector];
-    if (!template)
-      throw new BadRequestException('Ce secteur d’activité n’est pas proposé.');
-    return template;
+  /** Secteur d'un client existant (même désactivé depuis). */
+  private async sectorOf(organization: Organization) {
+    const sector = await this.sectors.find(organization.sector);
+    if (!sector) throw new BadRequestException('Le secteur d’activité de ce client n’existe plus.');
+    return sector;
   }
 
   /**
@@ -87,7 +93,7 @@ export class OrgService {
    * son premier administrateur. Tout ou rien : en cas d'erreur, rien n'est créé.
    */
   async provisionFromTemplate(input: ProvisionInput) {
-    const template = this.template(input.sector);
+    const template = await this.sectors.offered(input.sector);
     try {
       return await this.db.transaction(async (tx) => {
         const [organization] = await tx
@@ -100,7 +106,7 @@ export class OrgService {
           })
           .returning();
 
-        const created = await this.createAgency(tx, organization, input);
+        const created = await this.createAgency(tx, organization!, input, template.services);
 
         const reasons = await tx
           .insert(rejectReasons)
@@ -144,15 +150,15 @@ export class OrgService {
   async createClient(
     input: {
       organizationName: string;
-      sector: Sector;
+      sector: string;
       admin: { email: string; fullName: string; password: string };
-    },
+    } & Partial<BrandColors>,
     files: UploadedDocument[],
     uploadedBy: string,
     afterAdmin: (admin: PublicUser) => Promise<void>,
   ) {
-    const template = this.template(input.sector);
-    const pieces = this.checkDossier(input.sector, files);
+    const template = await this.sectors.offered(input.sector);
+    const pieces = await this.checkDossier(template.documents, files);
     try {
       return await this.db.transaction(async (tx) => {
         const [organization] = await tx
@@ -162,6 +168,8 @@ export class OrgService {
             name: input.organizationName.trim(),
             sector: input.sector,
             rules: structuredClone(template.rules),
+            brandColor: input.brandColor ?? null,
+            accentColor: input.accentColor ?? null,
           })
           .returning();
         await tx.insert(rejectReasons).values(
@@ -188,14 +196,15 @@ export class OrgService {
    * Pièces jointes à la création : codes de la liste du secteur, une fois chacun, fichiers valides,
    * et toutes les pièces obligatoires présentes. Rendues dans l'ordre de la liste.
    */
-  private checkDossier(sector: Sector, files: UploadedDocument[]) {
+  private async checkDossier(documents: readonly ClientDocument[], files: UploadedDocument[]) {
     const codes = files.map((f) => f.fieldname);
-    const unknown = unknownDocuments(sector, codes);
-    if (unknown.length) throw this.notInDossier(unknown);
+    const known = new Set(documents.map((d) => d.code));
+    const unknown = codes.filter((c) => !known.has(c));
+    if (unknown.length) throw await this.notInDossier(unknown);
     const twice = codes.find((c, i) => codes.indexOf(c) !== i);
-    if (twice) throw new BadRequestException(`« ${documentLabel(twice)} » est jointe deux fois : gardez un seul fichier.`);
-    const pieces = files.map((f) => this.piece(f.fieldname, f));
-    const missing = missingDocuments(sector, codes);
+    if (twice) throw new BadRequestException(`« ${labelIn(documents, twice)} » est jointe deux fois : gardez un seul fichier.`);
+    const pieces = files.map((f) => this.piece(labelIn(documents, f.fieldname), f.fieldname, f));
+    const missing = documents.filter((d) => d.required && !codes.includes(d.code));
     if (missing.length) {
       const n = missing.length;
       throw new BadRequestException(
@@ -203,20 +212,21 @@ export class OrgService {
           `${missing.map((d) => d.label).join(', ')}. Le client n’est pas créé.`,
       );
     }
-    const order = sectorDocuments(sector).map((d) => d.code);
+    const order = documents.map((d) => d.code);
     return pieces.sort((a, b) => order.indexOf(a.code) - order.indexOf(b.code));
   }
 
-  private notInDossier(codes: string[]) {
-    const names = codes.map((c) => `« ${documentLabel(c)} »`).join(', ');
+  /** Pièce hors de la liste du secteur, nommée par son libellé si un autre secteur la demande. */
+  private async notInDossier(codes: string[]) {
+    const labels = await Promise.all(codes.map((c) => this.sectors.documentLabel(c)));
+    const names = labels.map((l) => `« ${l} »`).join(', ');
     return new BadRequestException(
       `${names} ne fait pas partie du dossier d’un client de ce secteur. Rechargez la page puis réessayez.`,
     );
   }
 
   /** Fichier d'une pièce, vérifié : non vide, PDF, JPEG ou PNG d'après son contenu. */
-  private piece(code: string, file: UploadedDocument | undefined) {
-    const label = documentLabel(code);
+  private piece(label: string, code: string, file: UploadedDocument | undefined) {
     if (!file) throw new BadRequestException(`Aucun fichier reçu pour « ${label} ».`);
     const filename = cleanFilename(file.originalname);
     if (!file.size) throw new BadRequestException(`« ${label} » : le fichier ${filename} est vide.`);
@@ -239,10 +249,9 @@ export class OrgService {
   /** Dépose ou remplace le fichier d'une pièce du dossier d'un client. */
   async putDocument(organizationId: string, code: string, file: UploadedDocument | undefined, uploadedBy: string) {
     const organization = await this.organization(organizationId);
-    if (unknownDocuments(organization.sector, [code]).length) {
-      throw this.notInDossier([code]);
-    }
-    const piece = this.piece(code, file);
+    const { documents } = await this.sectorOf(organization);
+    if (!documents.some((d) => d.code === code)) throw await this.notInDossier([code]);
+    const piece = this.piece(labelIn(documents, code), code, file);
     const [before] = await this.db
       .select({ code: clientDocuments.code })
       .from(clientDocuments)
@@ -258,28 +267,29 @@ export class OrgService {
 
   /** Fichier d'une pièce, pour le téléchargement. */
   async getDocument(organizationId: string, code: string) {
-    await this.organization(organizationId);
+    const { documents } = await this.sectorOf(await this.organization(organizationId));
     const [document] = await this.db
       .select()
       .from(clientDocuments)
       .where(and(eq(clientDocuments.organizationId, organizationId), eq(clientDocuments.code, code)));
-    if (!document) throw new NotFoundException(`« ${documentLabel(code)} » n’a pas encore été déposée.`);
+    if (!document) throw new NotFoundException(`« ${labelIn(documents, code)} » n’a pas encore été déposée.`);
     return document;
   }
 
   /** Retire une pièce conseillée ; une pièce obligatoire se remplace, elle ne se retire pas. */
   async removeDocument(organizationId: string, code: string) {
     const organization = await this.organization(organizationId);
-    if (sectorDocuments(organization.sector).some((d) => d.code === code && d.required)) {
+    const { documents } = await this.sectorOf(organization);
+    if (documents.some((d) => d.code === code && d.required)) {
       throw new BadRequestException(
-        `« ${documentLabel(code)} » est une pièce obligatoire : remplacez son fichier plutôt que de la retirer.`,
+        `« ${labelIn(documents, code)} » est une pièce obligatoire : remplacez son fichier plutôt que de la retirer.`,
       );
     }
     const removed = await this.db
       .delete(clientDocuments)
       .where(and(eq(clientDocuments.organizationId, organizationId), eq(clientDocuments.code, code)))
       .returning({ filename: clientDocuments.filename });
-    if (!removed.length) throw new NotFoundException(`« ${documentLabel(code)} » n’a pas encore été déposée.`);
+    if (!removed.length) throw new NotFoundException(`« ${labelIn(documents, code)} » n’a pas encore été déposée.`);
     return removed[0]!;
   }
 
@@ -299,9 +309,10 @@ export class OrgService {
       new ConflictException(`Le code d’agence ${code} est déjà utilisé chez ce client`);
     if (taken) throw conflict();
     try {
+      const { services: template } = await this.sectorOf(organization);
       return await this.db.transaction(async (tx) => ({
         organization,
-        ...(await this.createAgency(tx, organization, input)),
+        ...(await this.createAgency(tx, organization, input, template)),
       }));
     } catch (e) {
       if (isUniqueViolation(e)) throw conflict();
@@ -338,11 +349,14 @@ export class OrgService {
     const documentRows = await this.db
       .select({ organizationId: clientDocuments.organizationId, ...DOCUMENT_META })
       .from(clientDocuments);
-    const order = (sector: Sector, code: string) => sectorDocuments(sector).findIndex((d) => d.code === code);
+    const lists = new Map((await this.sectors.list()).map((s) => [s.code, s.documents.map((d) => d.code)]));
+    const order = (sector: string, code: string) => lists.get(sector)?.indexOf(code) ?? -1;
     return orgs.map((o) => ({
       id: o.id,
       name: o.name,
       sector: o.sector,
+      brandColor: o.brandColor,
+      accentColor: o.accentColor,
       createdAt: o.createdAt,
       agencies: agencyRows
         .filter((a) => a.organizationId === o.id)
@@ -355,8 +369,18 @@ export class OrgService {
     }));
   }
 
-  private async createAgency(tx: DbOrTx, organization: Organization, input: AgencyInput) {
-    const template = this.template(organization.sector);
+  /** Couleurs du client : remplacent les précédentes (`null` : celles de la plateforme). */
+  async updateBrand(organizationId: string, colors: BrandColors): Promise<BrandColors> {
+    await this.organization(organizationId);
+    const [row] = await this.db
+      .update(organizations)
+      .set(colors)
+      .where(eq(organizations.id, organizationId))
+      .returning({ brandColor: organizations.brandColor, accentColor: organizations.accentColor });
+    return row!;
+  }
+
+  private async createAgency(tx: DbOrTx, organization: Organization, input: AgencyInput, template: ServiceTemplate[]) {
     const [agency] = await tx
       .insert(agencies)
       .values({
@@ -370,7 +394,7 @@ export class OrgService {
     const createdServices = await tx
       .insert(services)
       .values(
-        template.services.map((s, i) => ({
+        template.map((s, i) => ({
           id: newId(),
           agencyId: agency.id,
           prefix: s.prefix,

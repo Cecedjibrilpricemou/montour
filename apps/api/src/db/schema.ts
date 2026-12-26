@@ -21,6 +21,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import type {
   Channel,
+  ClientDocument,
+  ServiceTemplate,
   CounterStatus,
   DeviceType,
   I18nText,
@@ -40,11 +42,35 @@ const createdAt = () => ts('created_at').notNull().defaultNow();
 export const organizations = pgTable('organizations', {
   id: uuid('id').primaryKey(),
   name: text('name').notNull(),
-  sector: text('sector').$type<Sector>().notNull(),
+  /** Code du secteur (table `sectors`). */
+  sector: text('sector').notNull(),
   /** Règles du métier, copiées depuis le modèle de secteur puis ajustables. */
   rules: jsonb('rules').$type<SectorRules>().notNull(),
-  /** Dossier du client : pièces reçues par l'éditeur (codes de CLIENT_DOCUMENTS) et leur date. */
+  /** Couleur principale de sa charte (#rrggbb) : habille ses interfaces. Absente : celles de la plateforme. */
+  brandColor: text('brand_color'),
+  /** Couleur secondaire (accent), facultative. */
+  accentColor: text('accent_color'),
   createdAt: createdAt(),
+});
+
+/**
+ * Secteurs d'activité proposés aux clients (banque, hôpital, école…), gérés par l'éditeur.
+ * Banque, hôpital et clinique sont créés au démarrage s'ils manquent (`builtIn`).
+ */
+export const sectors = pgTable('sectors', {
+  code: text('code').primaryKey(),
+  label: text('label').notNull(),
+  plural: text('plural').notNull(),
+  icon: text('icon').notNull(),
+  color: text('color').notNull(),
+  services: jsonb('services').$type<ServiceTemplate[]>().notNull(),
+  rules: jsonb('rules').$type<SectorRules>().notNull(),
+  documents: jsonb('documents').$type<ClientDocument[]>().notNull(),
+  active: boolean('active').notNull().default(true),
+  builtIn: boolean('built_in').notNull().default(false),
+  position: integer('position').notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
 });
 
 /** Agence, site ou établissement : possède son serveur local. */

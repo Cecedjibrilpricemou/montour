@@ -1,33 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import {
-  clientDocuments,
-  DOCUMENT_ACCEPT,
-  formatSize,
-  MAX_DOCUMENT_BYTES,
-  missingDocuments,
-  SECTOR_TEMPLATES,
-  type ClientDocument,
-} from '@qms/shared';
+import { DOCUMENT_ACCEPT, formatSize, isHexColor, MAX_DOCUMENT_BYTES, type ClientDocument } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { ClientsStore } from '../../core/clients.store';
 import { documentFileProblem } from '../../core/document-file';
-import { SECTOR_ICONS, SECTOR_LABELS, SECTORS, type ClientSector } from '../../core/labels';
+import { SectorsStore } from '../../core/sectors.store';
 import { Toaster } from '../../core/toast';
 import { Icon } from '../../ui/icon';
+import { BrandPicker } from '../../ui/brand-picker';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Création d'un client par l'éditeur : son compte (banque, hôpital, clinique), son dossier (un
- * fichier par pièce, toutes les pièces obligatoires avant de pouvoir créer) et son administrateur,
- * qui reçoit ses accès par e-mail et crée ensuite ses agences.
+ * Création d'un client par l'éditeur : son compte et son secteur (banque, hôpital, école…), les
+ * couleurs de sa charte (facultatives, elles habillent ses interfaces), son administrateur, qui
+ * reçoit ses accès par e-mail, et son dossier (un fichier par pièce, toutes les pièces obligatoires
+ * avant de pouvoir créer).
  */
 @Component({
   selector: 'app-new-client',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, RouterLink],
+  imports: [Icon, RouterLink, BrandPicker],
   templateUrl: './new-client.page.html',
   styleUrls: ['../admin/admin-section.scss', './clients.page.scss', './new-client.page.scss'],
 })
@@ -37,44 +31,50 @@ export class NewClientPage implements OnInit {
   private readonly store = inject(ClientsStore);
   private readonly router = inject(Router);
 
-  protected readonly sectorLabels = SECTOR_LABELS;
-  protected readonly sectorIcons = SECTOR_ICONS;
-  protected readonly sectors = SECTORS;
+  private readonly sectorStore = inject(SectorsStore);
+  /** Secteurs proposés : les actifs (Paramètres → Secteurs). */
+  protected readonly sectors = this.sectorStore.active;
   protected readonly mode = signal<'agency' | 'cloud' | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
 
   protected readonly orgName = signal('');
-  protected readonly sector = signal<ClientSector | ''>('');
+  protected readonly sector = signal('');
+  /** Couleurs de la charte (#rrggbb), facultatives. */
+  protected readonly brand = signal('');
+  protected readonly accent = signal('');
+  /** Couleur saisie mais pas encore au bon format : la création attend. */
+  protected readonly colorsBad = computed(
+    () => (!!this.brand() && !isHexColor(this.brand())) || (!!this.brand() && !!this.accent() && !isHexColor(this.accent())),
+  );
   protected readonly adminName = signal('');
   protected readonly adminEmail = signal('');
   /** Fichier choisi pour chaque pièce du dossier, par code. */
   protected readonly picked = signal<Record<string, File>>({});
   /** Fichier refusé sur place, par code : la raison, affichée sous la pièce. */
   protected readonly refused = signal<Record<string, string>>({});
-  protected readonly documents = computed(() => clientDocuments(this.sector()));
+  protected readonly documents = computed<readonly ClientDocument[]>(() => this.sectorStore.documents(this.sector()));
   /** Pièces jointes qui comptent pour le secteur choisi. */
   protected readonly attached = computed(() => this.documents().map((d) => d.code).filter((c) => !!this.picked()[c]));
   /** Pièces obligatoires encore à joindre : la création reste bloquée tant qu'il en manque. */
-  protected readonly missing = computed(() => (this.sector() ? missingDocuments(this.sector(), this.attached()) : []));
+  protected readonly missing = computed(() => this.documents().filter((d) => d.required && !this.attached().includes(d.code)));
   protected readonly accept = DOCUMENT_ACCEPT;
   protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
-  protected readonly template = computed(() => {
-    const s = this.sector();
-    return s ? (SECTOR_TEMPLATES[s]?.services ?? []) : [];
-  });
+  protected readonly template = computed(() => this.sectorStore.get(this.sector())?.services ?? []);
   protected readonly canCreate = computed(
     () =>
       this.orgName().trim().length >= 2 &&
       !!this.sector() &&
       this.adminName().trim().length >= 2 &&
       EMAIL.test(this.adminEmail().trim()) &&
+      !this.colorsBad() &&
       this.missing().length === 0,
   );
 
   async ngOnInit(): Promise<void> {
     try {
       this.mode.set((await this.api.health()).mode);
+      await this.sectorStore.refresh();
     } catch (e) {
       this.error.set(apiMessage(e));
     }
@@ -95,6 +95,8 @@ export class NewClientPage implements OnInit {
         organizationName: this.orgName().trim(),
         sector,
         admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim() },
+        brandColor: isHexColor(this.brand()) ? this.brand() : null,
+        accentColor: isHexColor(this.brand()) && isHexColor(this.accent()) ? this.accent() : null,
         files,
       });
       createdId = r.organization.id;

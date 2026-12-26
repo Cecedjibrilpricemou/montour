@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, signal, untracked, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -8,7 +8,8 @@ import { ProfileStore } from '../core/profile.store';
 import { Toaster } from '../core/toast';
 import { ShellState } from '../core/shell-state';
 import { ClientsStore } from '../core/clients.store';
-import { SECTOR_ICONS, SECTOR_PLURAL, SECTORS } from '../core/labels';
+import { SectorsStore } from '../core/sectors.store';
+import { BrandTheme } from '../core/brand-theme';
 import { Icon } from './icon';
 
 interface NavItem {
@@ -89,9 +90,9 @@ const RAIL_KEY = 'qms.menu.reduit';
                 <a class="sub-item" routerLink="/clients" [class.active]="path() === '/clients' && !secteur()" [attr.aria-current]="path() === '/clients' && !secteur() ? 'page' : null" (click)="drawer.set(false)">
                   <app-icon name="list" [size]="16" /><span>Tous les clients</span>&ngsp;<span class="n">{{ counts().all }}</span>
                 </a>
-                @for (s of sectors; track s) {
-                  <a class="sub-item" routerLink="/clients" [queryParams]="{ secteur: s }" [class.active]="path() === '/clients' && secteur() === s" [attr.aria-current]="path() === '/clients' && secteur() === s ? 'page' : null" (click)="drawer.set(false)">
-                    <app-icon [name]="sectorIcons[s]" [size]="16" /><span>{{ plural[s] }}</span>&ngsp;<span class="n">{{ counts()[s] }}</span>
+                @for (s of sectorList(); track s.code) {
+                  <a class="sub-item" routerLink="/clients" [queryParams]="{ secteur: s.code }" [class.active]="path() === '/clients' && secteur() === s.code" [attr.aria-current]="path() === '/clients' && secteur() === s.code ? 'page' : null" (click)="drawer.set(false)">
+                    <app-icon [name]="s.icon" [size]="16" /><span>{{ s.plural }}</span>&ngsp;<span class="n">{{ counts()[s.code] ?? 0 }}</span>
                   </a>
                 }
                 <a class="sub-item add" routerLink="/clients/nouveau" [class.active]="path() === '/clients/nouveau'" [attr.aria-current]="path() === '/clients/nouveau' ? 'page' : null" (click)="drawer.set(false)">
@@ -225,48 +226,48 @@ const RAIL_KEY = 'qms.menu.reduit';
     /* Menu : bleu nuit, comme les panneaux d'appel ; l'espace courant porte le signal jaune. */
     .side {
       position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 1rem;
-      padding: 1rem 0.75rem; background: var(--ink); color: #fff; overflow-y: auto;
+      padding: 1rem 0.75rem; background: var(--brand); color: var(--brand-ink); overflow-y: auto;
     }
-    .brand { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.6rem 0.9rem; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+    .brand { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.6rem 0.9rem; border-bottom: 1px solid color-mix(in srgb, var(--brand-ink) 10%, transparent); }
     .mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 8px; background: var(--signal); color: var(--signal-ink); font-weight: 900; font-size: 1.1rem; }
     .brand-text { display: grid; line-height: 1.15; }
     .brand-text strong { letter-spacing: 0.04em; }
-    .brand-text small { color: rgba(255, 255, 255, 0.6); font-size: var(--t-2); }
+    .brand-text small { color: color-mix(in srgb, var(--brand-ink) 60%, transparent); font-size: var(--t-2); }
 
     .nav { display: grid; gap: 0.15rem; align-content: start; flex: 1; }
     .item {
       position: relative; display: flex; align-items: center; gap: 0.75rem; width: 100%;
       min-height: 44px; padding: 0 0.75rem; border: 0; border-radius: var(--r-s);
-      background: transparent; color: rgba(255, 255, 255, 0.74); font-weight: 600; text-align: left; text-decoration: none;
+      background: transparent; color: color-mix(in srgb, var(--brand-ink) 74%, transparent); font-weight: 600; text-align: left; text-decoration: none;
       transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
     }
-    .item:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
-    .item.active { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .item:hover { background: color-mix(in srgb, var(--brand-ink) 7%, transparent); color: var(--brand-ink); }
+    .item.active { background: color-mix(in srgb, var(--brand-ink) 10%, transparent); color: var(--brand-ink); }
     .item.active::before { content: ''; position: absolute; left: -0.75rem; top: 8px; bottom: 8px; width: 4px; border-radius: 0 3px 3px 0; background: var(--signal); }
-    .sub { display: grid; gap: 0.1rem; margin: 0.15rem 0 0.4rem 1.35rem; padding-left: 0.75rem; border-left: 1px solid rgba(255, 255, 255, 0.14); }
+    .sub { display: grid; gap: 0.1rem; margin: 0.15rem 0 0.4rem 1.35rem; padding-left: 0.75rem; border-left: 1px solid color-mix(in srgb, var(--brand-ink) 14%, transparent); }
     .sub-item {
       display: flex; align-items: center; gap: 0.6rem; min-height: 38px; padding: 0 0.6rem; border-radius: var(--r-s);
-      color: rgba(255, 255, 255, 0.66); font-size: var(--t-1); font-weight: 600; text-decoration: none;
+      color: color-mix(in srgb, var(--brand-ink) 66%, transparent); font-size: var(--t-1); font-weight: 600; text-decoration: none;
     }
-    .sub-item:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .sub-item:hover { color: var(--brand-ink); background: color-mix(in srgb, var(--brand-ink) 6%, transparent); }
     .sub-item.active { color: var(--signal); }
-    .side-foot { display: grid; gap: 0.15rem; padding-top: 0.75rem; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+    .side-foot { display: grid; gap: 0.15rem; padding-top: 0.75rem; border-top: 1px solid color-mix(in srgb, var(--brand-ink) 10%, transparent); }
     .group { position: relative; }
     .group .item { padding-right: 2.75rem; }
     .toggle {
       position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
-      width: 36px; height: 36px; border: 0; border-radius: var(--r-s); background: transparent; color: rgba(255, 255, 255, 0.7);
+      width: 36px; height: 36px; border: 0; border-radius: var(--r-s); background: transparent; color: color-mix(in srgb, var(--brand-ink) 70%, transparent);
     }
-    .toggle:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .toggle:hover { background: color-mix(in srgb, var(--brand-ink) 10%, transparent); color: var(--brand-ink); }
     .toggle app-icon { transition: transform 0.18s var(--ease); }
     .toggle[aria-expanded='false'] app-icon { transform: rotate(-90deg); }
     .sub-item .n {
       margin-left: auto; min-width: 1.6rem; padding: 0 0.4rem; border-radius: 999px; text-align: center;
-      background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.85); font-size: var(--t-2); font-variant-numeric: tabular-nums;
+      background: color-mix(in srgb, var(--brand-ink) 10%, transparent); color: color-mix(in srgb, var(--brand-ink) 85%, transparent); font-size: var(--t-2); font-variant-numeric: tabular-nums;
     }
     .sub-item.active .n { background: var(--signal); color: var(--signal-ink); }
     .sub-item.add { color: var(--signal); }
-    .collapse { color: rgba(255, 255, 255, 0.55); }
+    .collapse { color: color-mix(in srgb, var(--brand-ink) 55%, transparent); }
 
     /* Menu réduit : icônes seules, nom en infobulle. */
     :host(.rail) { grid-template-columns: 76px minmax(0, 1fr); }
@@ -364,10 +365,10 @@ export class Shell {
   private readonly toast = inject(Toaster);
 
   private readonly clients = inject(ClientsStore);
+  private readonly sectors = inject(SectorsStore);
+  private readonly theme = inject(BrandTheme);
   protected readonly counts = this.clients.counts;
-  protected readonly sectors = SECTORS;
-  protected readonly plural = SECTOR_PLURAL;
-  protected readonly sectorIcons = SECTOR_ICONS;
+  protected readonly sectorList = this.sectors.shown;
   /** Menu des clients déplié. */
   protected readonly clientsOpen = signal(true);
   /** Menu réduit à ses icônes (grand écran), retenu sur ce poste. */
@@ -394,8 +395,18 @@ export class Shell {
   constructor() {
     // L'éditeur : le menu compte ses clients par secteur (liste partagée avec ses pages).
     effect(() => {
-      if (this.auth.user()?.roles.includes('SUPER_ADMIN')) untracked(() => void this.clients.load().catch(() => undefined));
+      if (this.auth.user()?.roles.includes('SUPER_ADMIN'))
+        untracked(() => {
+          void this.sectors.load().catch(() => undefined);
+          void this.clients.load().catch(() => undefined);
+        });
     });
+    // Le personnel d'un client travaille aux couleurs de son client ; l'éditeur, à celles de la plateforme.
+    effect(() => {
+      const brand = this.profile.profile()?.brand;
+      untracked(() => this.theme.apply(brand?.color, brand?.accent));
+    });
+    inject(DestroyRef).onDestroy(() => this.theme.reset());
   }
 
   protected toggleRail(): void {

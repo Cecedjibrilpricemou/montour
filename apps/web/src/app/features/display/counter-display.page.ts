@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { RealtimeEvent } from '@qms/shared';
 import { Api } from '../../core/api';
+import { BrandTheme } from '../../core/brand-theme';
 import { DeviceStore } from '../../core/device.store';
 import type { CounterDisplayState } from '../../core/models';
 import { Realtime } from '../../core/realtime';
@@ -48,10 +49,10 @@ import { displayAuth } from '../../core/realtime-auth';
     }
   `,
   styles: `
-    :host { display: block; height: 100dvh; background: var(--ink); color: #fff; overflow: hidden; }
+    :host { display: block; height: 100dvh; background: var(--brand); color: var(--brand-ink); overflow: hidden; }
     .counter {
       height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 3.5vh 4vw;
-      background: radial-gradient(120% 80% at 50% 45%, #1a2f55 0%, var(--ink) 70%);
+      background: radial-gradient(120% 80% at 50% 45%, color-mix(in srgb, var(--brand) 86%, #fff) 0%, var(--brand) 70%);
     }
     .counter p { margin: 0; }
     .top { display: flex; justify-content: space-between; align-items: center; gap: 2vw; }
@@ -64,20 +65,20 @@ import { displayAuth } from '../../core/realtime-auth';
     .paused .state { background: rgba(255, 199, 44, 0.16); color: var(--signal); }
     .closed .state { background: rgba(255, 120, 120, 0.16); color: #ffb4b4; }
     .center { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 1.2vh; }
-    .caption { font-size: clamp(1rem, 3vw, 2.4rem); font-weight: 600; color: rgba(255, 255, 255, 0.65); }
+    .caption { font-size: clamp(1rem, 3vw, 2.4rem); font-weight: 600; color: color-mix(in srgb, var(--brand-ink) 65%, transparent); }
     .number {
       font-size: clamp(4rem, 26vw, 22rem); font-weight: 800; line-height: 0.95; color: var(--signal);
       letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
     }
-    .service { font-size: clamp(1.25rem, 4.5vw, 3.5rem); color: rgba(255, 255, 255, 0.82); }
+    .service { font-size: clamp(1.25rem, 4.5vw, 3.5rem); color: color-mix(in srgb, var(--brand-ink) 82%, transparent); }
     .free { font-size: clamp(2.5rem, 14vw, 11rem); font-weight: 800; line-height: 1; }
     .closed { background: radial-gradient(120% 80% at 50% 45%, #4a2638 0%, #2e1622 75%); }
     .closed .free { color: #ffc2c2; }
     .paused .free { color: var(--signal); }
     .agent {
       justify-self: center; display: inline-flex; align-items: center; gap: 1.2vw;
-      padding: 0.8vh 2.2vw 0.8vh 0.8vh; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 0.8vh 2.2vw 0.8vh 0.8vh; border-radius: 999px; background: color-mix(in srgb, var(--brand-ink) 8%, transparent);
+      border: 1px solid color-mix(in srgb, var(--brand-ink) 14%, transparent);
     }
     .agent img, .agent .initial {
       width: clamp(3rem, 9vh, 7rem); height: clamp(3rem, 9vh, 7rem); border-radius: 50%; object-fit: cover; flex: none;
@@ -94,6 +95,7 @@ export class CounterDisplayPage implements OnInit, OnDestroy {
   readonly counterId = input.required<string>();
 
   private readonly api = inject(Api);
+  private readonly theme = inject(BrandTheme);
   private readonly realtime = inject(Realtime);
   private readonly device = inject(DeviceStore);
   private readonly destroyRef = inject(DestroyRef);
@@ -104,6 +106,7 @@ export class CounterDisplayPage implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.device.captureFromUrl();
     void this.reload();
+    void this.theme.forAgency(this.agencyId());
     const conn = this.realtime.connect(displayAuth(this.device, this.agencyId()), this.destroyRef);
     conn.onConnect(() => this.schedule());
     merge(conn.on(RealtimeEvent.QUEUE_CHANGED), conn.on(RealtimeEvent.TICKET_CALLED))
@@ -112,6 +115,7 @@ export class CounterDisplayPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.theme.reset();
     clearTimeout(this.pending);
   }
 

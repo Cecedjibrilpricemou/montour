@@ -31,7 +31,10 @@ describe('Écran de guichet (slides 6 et 12)', () => {
     el = fixture.nativeElement;
     fixture.detectChanges();
   });
-  afterEach(() => http.verify());
+  afterEach(() => {
+    for (const r of http.match('/api/agencies/a1/brand')) r.flush({ color: null, accent: null });
+    http.verify();
+  });
 
   it('guichet ouvert : libellé et numéro en cours', async () => {
     http.expectOne(url).flush({

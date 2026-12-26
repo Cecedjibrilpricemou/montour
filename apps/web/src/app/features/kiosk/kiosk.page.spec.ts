@@ -59,12 +59,21 @@ describe('Borne (slides 3, 6 et 12)', () => {
     el = fixture.nativeElement;
     fixture.detectChanges();
     http.expectOne('/api/agencies/a1/kiosk').flush(CONFIG);
+    http.expectOne('/api/agencies/a1/brand').flush({ color: '#c8102e', accent: '#ffffff' });
     await flush();
   });
 
   afterEach(() => {
     http.verify();
     vi.useRealTimers();
+  });
+
+  it('aux couleurs du client de l’agence ; rendues à la plateforme en quittant la borne', () => {
+    const root = document.documentElement;
+    expect(root.style.getPropertyValue('--brand')).toBe('#c8102e');
+    expect(root.style.getPropertyValue('--signal')).toBe('#ffffff');
+    fixture.destroy();
+    expect(root.style.getPropertyValue('--brand')).toBe('');
   });
 
   it("accueil : nom de l'agence et les 4 langues, chacune dans sa langue", () => {

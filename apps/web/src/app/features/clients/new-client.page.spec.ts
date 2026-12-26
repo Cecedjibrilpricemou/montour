@@ -5,6 +5,8 @@ import { provideRouter, Router } from '@angular/router';
 import { renderPage } from '../../../testing/render-page';
 import { choose, pdf } from '../../../testing/files';
 import { NewClientPage } from './new-client.page';
+import type { Sector } from '../../core/models';
+import { ECOLE, sectorsFixture } from '../../../testing/sectors';
 
 @Component({ template: 'liste' })
 class Blank {}
@@ -33,15 +35,59 @@ const CREATED = {
   accessSentTo: 'admin@ouest.gn',
 };
 
-async function setup(mode: 'agency' | 'cloud' = 'agency') {
+async function setup(mode: 'agency' | 'cloud' = 'agency', sectors: Sector[] = sectorsFixture()) {
   const p = await renderPage(NewClientPage, { roles: ['SUPER_ADMIN'], providers: [provideRouter([{ path: 'clients', component: Blank }])] });
   http = p.http;
   http.expectOne('/api/health').flush({ status: 'ok', database: 'up', mode, time: '2026-12-26T10:00:00Z' });
+  await p.flush();
+  http.expectOne('/api/sectors').flush(sectors);
   await p.flush();
   return p;
 }
 
 describe('Nouveau client (super-administrateur, slide 2)', () => {
+  describe('secteurs et couleurs', () => {
+    it('propose les secteurs actifs, dont ceux ajoutés par l’éditeur (école) avec leurs services et leurs pièces', async () => {
+      const p = await setup('agency', [...sectorsFixture({ CLINIC: { active: false } }), ECOLE]);
+      const choices = [...p.el.querySelectorAll<HTMLInputElement>('input[name=sector]')].map((i) => i.value);
+      expect(choices).toEqual(['BANK', 'HOSPITAL', 'ECOLE']);
+      await p.check('input[name=sector][value=ECOLE]', true);
+      expect(p.el.querySelector('[data-testid="template"]')!.textContent).toContain('Paiement des frais');
+      expect(p.el.querySelector('[data-doc="AUTORISATION_D_OUVERTURE"]')!.textContent).toContain('Obligatoire');
+    });
+
+    it('couleurs de la charte envoyées avec le client ; aperçu lisible', async () => {
+      const p = await setup();
+      await fillClient(p);
+      await p.type('#c-brand-brand', 'C8102E');
+      await p.type('#c-brand-accent', '#ffffff');
+      const preview = p.el.querySelector<HTMLElement>('[data-testid="brand-preview"]')!;
+      expect(preview.style.getPropertyValue('--b')).toBe('#c8102e');
+      expect(preview.style.getPropertyValue('--bi')).toBe('#ffffff');
+      await attach(p, BANK_REQUIRED);
+      await p.click('Créer le client');
+      const req = http.expectOne((r) => r.method === 'POST' && r.url === '/api/organizations');
+      expect((req.request.body as FormData).get('brandColor')).toBe('#c8102e');
+      expect((req.request.body as FormData).get('accentColor')).toBe('#ffffff');
+      req.flush(CREATED);
+      await p.flush();
+      http.match('/api/sectors').forEach((r) => r.flush(sectorsFixture()));
+      http.match('/api/organizations').forEach((r) => r.flush([]));
+      await p.flush();
+    });
+
+    it('code de couleur incomplet : la création attend, avec la raison', async () => {
+      const p = await setup();
+      await fillClient(p);
+      await attach(p, BANK_REQUIRED);
+      await p.type('#c-brand-brand', '#c81');
+      expect(p.button('Créer le client')!.disabled).toBe(true);
+      expect(p.el.querySelector('.submit-bar')!.textContent).toMatch(/Corrigez le code de couleur/);
+      await p.type('#c-brand-brand', '');
+      expect(p.button('Créer le client')!.disabled).toBe(false);
+    });
+  });
+
   describe('compte et administrateur', () => {
     it('le secteur choisi montre les services qui seront créés', async () => {
       const p = await setup();

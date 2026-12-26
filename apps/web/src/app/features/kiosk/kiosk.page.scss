@@ -31,8 +31,8 @@
   text-align: center;
   margin: calc(-1 * clamp(1.5rem, 4vw, 3rem)) calc(-1 * clamp(1.5rem, 4vw, 3rem)) 0;
   padding: clamp(2.5rem, 8vh, 5rem) 1.5rem clamp(2rem, 6vh, 3.5rem);
-  background: var(--ink);
-  color: #fff;
+  background: var(--brand);
+  color: var(--brand-ink);
   border-radius: 0 0 var(--r-l) var(--r-l);
 }
 .ticket-mark {
@@ -48,7 +48,7 @@
 .agency {
   margin: 0;
   font-size: var(--t1);
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, var(--brand-ink) 75%, transparent);
 }
 .welcome h1 {
   font-size: var(--t5);
@@ -82,8 +82,8 @@
   border-radius: var(--r-m);
 }
 .language:active {
-  background: var(--ink);
-  color: #fff;
+  background: var(--brand);
+  color: var(--brand-ink);
 }
 
 .bar {
@@ -173,9 +173,9 @@
 }
 .priority.none {
   grid-column: 1 / -1;
-  background: var(--ink);
-  color: #fff;
-  border-color: var(--ink);
+  background: var(--brand);
+  color: var(--brand-ink);
+  border-color: var(--brand);
 }
 .priority.urgent {
   color: var(--alert);
@@ -253,8 +253,8 @@
   padding: 0 2.5rem;
   font-size: var(--t2);
   font-weight: 800;
-  color: #fff;
-  background: var(--ink);
+  color: var(--brand-ink);
+  background: var(--brand);
   border: 0;
   border-radius: 999px;
 }

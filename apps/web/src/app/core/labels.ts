@@ -44,29 +44,6 @@ export const PROBLEM_LABELS: Record<string, string> = {
   PRINTER_OFFLINE: 'Imprimante déconnectée',
 };
 
-export const SECTOR_LABELS: Record<string, string> = {
-  BANK: 'Banque',
-  HOSPITAL: 'Hôpital',
-  CLINIC: 'Clinique',
-};
-
-/** Secteurs des clients, dans l'ordre des menus et des tableaux de bord. */
-export const SECTORS = ['BANK', 'HOSPITAL', 'CLINIC'] as const;
-export type ClientSector = (typeof SECTORS)[number];
-
-export const SECTOR_PLURAL: Record<ClientSector, string> = {
-  BANK: 'Banques',
-  HOSPITAL: 'Hôpitaux',
-  CLINIC: 'Cliniques',
-};
-
-/** Pictogramme de chaque secteur (menu, tableau de bord, monogramme des clients). */
-export const SECTOR_ICONS: Record<ClientSector, string> = {
-  BANK: 'bank',
-  HOSPITAL: 'hospital',
-  CLINIC: 'stethoscope',
-};
-
 export const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'Super-administrateur',
   ADMIN: 'Administrateur',

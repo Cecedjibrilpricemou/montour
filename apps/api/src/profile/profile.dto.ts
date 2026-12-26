@@ -4,6 +4,12 @@ import { IsString, Length, MinLength } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
+/** Couleurs du client de la personne connectée : habillent son espace. */
+export class BrandColorsDto {
+  @ApiProperty({ example: '#c8102e' }) color: string;
+  @ApiProperty({ nullable: true, type: String, example: '#ffffff' }) accent: string | null;
+}
+
 export class ProfileDto {
   @ApiProperty() id: string;
   @ApiProperty() email: string;
@@ -16,6 +22,8 @@ export class ProfileDto {
   @ApiProperty({ description: 'Une photo est enregistrée (GET /api/me/photo)' }) hasPhoto: boolean;
   @ApiProperty({ nullable: true, description: 'Date de la photo (pour rafraîchir l’image)' }) photoUpdatedAt: Date | null;
   @ApiProperty() createdAt: Date;
+  @ApiProperty({ type: BrandColorsDto, nullable: true, description: 'Couleurs de son client ; null : celles de la plateforme' })
+  brand: BrandColorsDto | null;
 }
 
 export class UpdateProfileDto {

@@ -163,7 +163,14 @@ export class SyncSender implements OnApplicationBootstrap, OnApplicationShutdown
 
     const [agency] = await this.db.select().from(agencies).where(eq(agencies.id, agencyId));
     const [organization] = await this.db
-      .select({ id: organizations.id, name: organizations.name, sector: organizations.sector, rules: organizations.rules })
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        sector: organizations.sector,
+        rules: organizations.rules,
+        brandColor: organizations.brandColor,
+        accentColor: organizations.accentColor,
+      })
       .from(organizations)
       .where(eq(organizations.id, agency.organizationId));
     const ticketRows = (await this.db.select().from(tickets).where(inArray(tickets.id, ticketIds))).map(

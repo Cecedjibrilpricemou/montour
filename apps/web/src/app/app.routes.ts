@@ -7,7 +7,7 @@ import { roleGuard } from './core/role.guard';
  *   (appairés par `?jeton=…`, voir docs/api.md) ;
  * - /connexion ; puis, dans le cadre commun : /agent, /supervision, /admin, /profil (personnel
  *   connecté, selon son rôle). Le super-administrateur (l'éditeur) a son espace : /editeur
- *   (tableau de bord), /clients (?secteur=, ?client=), /clients/nouveau, /parametres et /profil ;
+ *   (tableau de bord), /clients (?secteur=, ?client=), /clients/nouveau, /parametres, /parametres/secteurs et /profil ;
  *   la supervision et l'administration d'une agence appartiennent au client.
  */
 export const routes: Routes = [
@@ -66,6 +66,12 @@ export const routes: Routes = [
         title: 'Paramètres',
         canActivate: [roleGuard('SUPER_ADMIN')],
         loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage),
+      },
+      {
+        path: 'parametres/secteurs',
+        title: 'Secteurs d’activité',
+        canActivate: [roleGuard('SUPER_ADMIN')],
+        loadComponent: () => import('./features/settings/sectors.page').then((m) => m.SectorsPage),
       },
       {
         path: 'profil',

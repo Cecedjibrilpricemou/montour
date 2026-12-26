@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RealtimeEvent } from '@qms/shared';
 import { Announcer } from '../../core/announcer';
 import { Api } from '../../core/api';
+import { BrandTheme } from '../../core/brand-theme';
 import { DeviceStore } from '../../core/device.store';
 import type { Call } from '../../core/models';
 import { Realtime, type RealtimeConnection } from '../../core/realtime';
@@ -23,6 +24,7 @@ export class DisplayPage implements OnInit, OnDestroy {
   readonly agencyId = input.required<string>();
 
   private readonly api = inject(Api);
+  private readonly theme = inject(BrandTheme);
   private readonly realtime = inject(Realtime);
   private readonly announcer = inject(Announcer);
   private readonly device = inject(DeviceStore);
@@ -38,6 +40,7 @@ export class DisplayPage implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.device.captureFromUrl();
     void this.reload();
+    void this.theme.forAgency(this.agencyId());
     this.conn = this.realtime.connect(displayAuth(this.device, this.agencyId()), this.destroyRef);
     this.conn.onConnect(() => void this.reload());
     this.conn
@@ -48,6 +51,7 @@ export class DisplayPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.theme.reset();
     clearInterval(this.clock);
   }
 

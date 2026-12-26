@@ -1,6 +1,7 @@
 import type { HttpTestingController } from '@angular/common/http/testing';
 import { renderPage } from '../../../testing/render-page';
-import type { Client } from '../../core/models';
+import type { Client, Sector } from '../../core/models';
+import { ECOLE, sectorsFixture } from '../../../testing/sectors';
 import { DashboardPage } from './dashboard.page';
 
 const doc = (code: string) => ({ code, filename: `${code}.pdf`, mime: 'application/pdf', size: 1000, uploadedAt: '2026-12-20T09:00:00Z' });
@@ -8,17 +9,17 @@ const BANK_ALL = ['RCCM', 'NIF', 'STATUTS', 'AGREMENT_BCRG', 'ID_REPRESENTANT', 
 
 const CLIENTS: Client[] = [
   {
-    id: 'o1', name: 'Banque du Fleuve', sector: 'BANK', createdAt: '2026-12-24T09:00:00Z', admins: 1,
+    id: 'o1', name: 'Banque du Fleuve', sector: 'BANK', brandColor: null, accentColor: null, createdAt: '2026-12-24T09:00:00Z', admins: 1,
     agencies: [{ id: 'a1', code: 'KALOUM', name: 'Kaloum', counters: 4 }, { id: 'a2', code: 'MATAM', name: 'Matam', counters: 2 }],
     documents: BANK_ALL.map(doc),
   },
   {
-    id: 'o2', name: 'United Bank', sector: 'BANK', createdAt: '2026-12-25T09:00:00Z', admins: 2,
+    id: 'o2', name: 'United Bank', sector: 'BANK', brandColor: null, accentColor: null, createdAt: '2026-12-25T09:00:00Z', admins: 2,
     agencies: [{ id: 'a3', code: 'UBA', name: 'UBA', counters: 5 }],
     documents: [doc('RCCM')],
   },
   {
-    id: 'o3', name: 'Hôpital de Donka', sector: 'HOSPITAL', createdAt: '2026-12-26T09:00:00Z', admins: 1,
+    id: 'o3', name: 'Hôpital de Donka', sector: 'HOSPITAL', brandColor: null, accentColor: null, createdAt: '2026-12-26T09:00:00Z', admins: 1,
     agencies: [{ id: 'a4', code: 'DONKA', name: 'Donka', counters: 8 }],
     documents: [],
   },
@@ -27,11 +28,12 @@ const CLIENTS: Client[] = [
 let http: HttpTestingController;
 afterEach(() => http?.verify());
 
-async function setup(clients: Client[] = CLIENTS, mode: 'agency' | 'cloud' = 'agency') {
+async function setup(clients: Client[] = CLIENTS, mode: 'agency' | 'cloud' = 'agency', sectors: Sector[] = sectorsFixture()) {
   const p = await renderPage(DashboardPage, { roles: ['SUPER_ADMIN'] });
   http = p.http;
   http.expectOne('/api/health').flush({ status: 'ok', database: 'up', mode, time: '2026-12-26T10:00:00Z' });
   await p.flush();
+  http.expectOne('/api/sectors').flush(sectors);
   http.expectOne('/api/organizations').flush(clients);
   await p.flush();
   return p;
@@ -49,6 +51,15 @@ describe('Tableau de bord de l’éditeur', () => {
     expect(text(tile(el, 'HOSPITAL'))).toMatch(/Hôpitaux.*\b1\b/);
     expect(text(tile(el, 'CLINIC'))).toMatch(/Cliniques.*\b0\b/);
     expect(tile(el, 'BANK').getAttribute('href')).toBe('/clients?secteur=BANK');
+  });
+
+  it('un secteur ajouté (école) a sa tuile, à sa couleur ; un secteur désactivé sans client n’en a plus', async () => {
+    const school = { id: 'o9', name: 'Groupe scolaire Kipé', sector: 'ECOLE', brandColor: null, accentColor: null, createdAt: '2026-12-25T09:00:00Z', admins: 1, agencies: [], documents: [] };
+    const { el } = await setup([...CLIENTS, school], 'agency', [...sectorsFixture({ CLINIC: { active: false } }), ECOLE]);
+    expect(text(tile(el, 'ECOLE'))).toMatch(/^1 Écoles/);
+    expect(tile(el, 'ECOLE').style.getPropertyValue('--tone')).toBe('#1b7a4b');
+    expect(el.querySelector('[data-sector="CLINIC"]')).toBeNull();
+    expect(text(el.querySelector('[data-testid="todo"]'))).toContain('Groupe scolaire Kipé');
   });
 
   it('chiffres d’ensemble : agences, guichets, administrateurs, dossiers complets', async () => {

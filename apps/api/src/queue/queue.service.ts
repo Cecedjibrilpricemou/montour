@@ -719,6 +719,17 @@ export class QueueService {
   }
 
   /** Configuration de la borne : services actifs, priorités du secteur, langues. */
+  /** Couleurs du client de l'agence (borne, écrans) ; nulles : celles de la plateforme. */
+  async agencyBrand(agencyId: string): Promise<{ color: string | null; accent: string | null }> {
+    const [row] = await this.db
+      .select({ color: organizations.brandColor, accent: organizations.accentColor })
+      .from(agencies)
+      .innerJoin(organizations, eq(organizations.id, agencies.organizationId))
+      .where(eq(agencies.id, agencyId));
+    if (!row) throw new NotFoundException('Agence introuvable');
+    return row.color ? row : { color: null, accent: null };
+  }
+
   async kioskConfig(agencyId: string) {
     const [agency] = await this.db
       .select()

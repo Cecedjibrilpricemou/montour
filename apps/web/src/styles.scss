@@ -22,7 +22,11 @@
   --line-strong: #c2cad6;
 
   /* Signaux */
-  --signal: #ffc72c; /* numéros appelés, sur fond sombre uniquement */
+  /* Marque : couleurs du client (core/brand-theme.ts), sinon celles de la plateforme */
+  --brand: var(--ink); /* menu du personnel, bouton principal, borne et écrans */
+  --brand-ink: #ffffff; /* texte posé sur --brand */
+  --brand-hover: var(--ink-hover);
+  --signal: #ffc72c; /* numéros appelés, sur fond --brand uniquement */
   --signal-ink: #3a2c00;
   --ok: #1b7a4b;
   --ok-soft: #e2f2e9;
@@ -163,13 +167,13 @@ button {
   flex: none;
 }
 .btn-primary {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-ink);
 }
 .btn-primary:hover:not(:disabled) {
-  background: var(--ink-hover);
-  border-color: var(--ink-hover);
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
 }
 .btn-ok {
   background: var(--ok);

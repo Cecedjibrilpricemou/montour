@@ -3,16 +3,17 @@ import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { clientDocuments, DOCUMENT_ACCEPT, formatSize, MAX_DOCUMENT_BYTES, type ClientDocument } from '@qms/shared';
+import { DOCUMENT_ACCEPT, formatSize, isHexColor, MAX_DOCUMENT_BYTES, type ClientDocument } from '@qms/shared';
 import { documentFileProblem } from '../../core/document-file';
 import { Api } from '../../core/api';
 import { Toaster } from '../../core/toast';
 import { apiMessage } from '../../core/auth.store';
 import { ClientsStore } from '../../core/clients.store';
-import { SECTOR_LABELS, SECTOR_PLURAL, SECTORS, type ClientSector } from '../../core/labels';
+import { SectorsStore } from '../../core/sectors.store';
 import type { Client, ClientDocumentFile, SyncedAgency } from '../../core/models';
 import { ClientMark } from '../../ui/client-mark';
 import { Icon } from '../../ui/icon';
+import { BrandPicker } from '../../ui/brand-picker';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Comparaison sans accents ni majuscules, pour la recherche. */
@@ -27,7 +28,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 @Component({
   selector: 'app-clients',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, Icon, RouterLink, ClientMark],
+  imports: [DatePipe, Icon, RouterLink, ClientMark, BrandPicker],
   templateUrl: './clients.page.html',
   styleUrls: ['../admin/admin-section.scss', './clients.page.scss'],
 })
@@ -37,9 +38,8 @@ export class ClientsPage implements OnInit {
   private readonly store = inject(ClientsStore);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly sectorLabels = SECTOR_LABELS;
-  protected readonly plural = SECTOR_PLURAL;
-  protected readonly sectors = SECTORS;
+  protected readonly sectorStore = inject(SectorsStore);
+  protected readonly sectors = this.sectorStore.shown;
   protected readonly origin = location.origin;
   protected readonly accept = DOCUMENT_ACCEPT;
   protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
@@ -56,9 +56,9 @@ export class ClientsPage implements OnInit {
     initialValue: { sector: null, client: null },
   });
   /** Secteur filtré (adresse `?secteur=`), ou tous. */
-  protected readonly filter = computed<ClientSector | null>(() => {
+  protected readonly filter = computed<string | null>(() => {
     const s = this.params().sector;
-    return SECTORS.includes(s as ClientSector) ? (s as ClientSector) : null;
+    return s && this.sectorStore.get(s) ? s : null;
   });
   protected readonly query = signal('');
   protected readonly shown = computed(() => {
@@ -94,7 +94,8 @@ export class ClientsPage implements OnInit {
   }
 
   private async reload(): Promise<void> {
-    const [, linked] = await Promise.all([
+    const [, , linked] = await Promise.all([
+      this.sectorStore.refresh(),
       this.store.refresh(),
       this.mode() === 'cloud' ? this.api.syncAgencies() : Promise.resolve(null),
     ]);
@@ -140,18 +141,49 @@ export class ClientsPage implements OnInit {
     return formatSize(bytes);
   }
 
+  // Couleurs d'un client existant
+  /** Client dont on modifie les couleurs, et la saisie en cours. */
+  protected readonly coloring = signal<string | null>(null);
+  protected readonly cBrand = signal('');
+  protected readonly cAccent = signal('');
+  protected readonly colorsOk = computed(
+    () => (!this.cBrand() || isHexColor(this.cBrand())) && (!this.cBrand() || !this.cAccent() || isHexColor(this.cAccent())),
+  );
+
+  protected openColors(c: Client): void {
+    if (this.coloring() === c.id) return this.coloring.set(null);
+    this.cBrand.set(c.brandColor ?? '');
+    this.cAccent.set(c.accentColor ?? '');
+    this.coloring.set(c.id);
+  }
+
+  protected async saveColors(c: Client): Promise<void> {
+    if (!this.colorsOk()) return;
+    const brandColor = this.cBrand() || null;
+    const accentColor = brandColor && this.cAccent() ? this.cAccent() : null;
+    await this.run(`Couleurs de « ${c.name} » non enregistrées`, async () => {
+      const saved = await this.api.updateClientBrand(c.id, { brandColor, accentColor });
+      this.store.patch(c.id, (x) => ({ ...x, ...saved }));
+      this.coloring.set(null);
+      this.toast.success(
+        saved.brandColor ? `Couleurs de « ${c.name} » enregistrées` : `« ${c.name} » reprend les couleurs de la plateforme`,
+        'Son personnel, ses bornes et ses écrans les prennent à leur prochain chargement.',
+      );
+    });
+  }
+
   // Dossier d'un client existant
   protected readonly editing = signal<string | null>(null);
   /** Pièce en cours d'envoi (« clientId/code »). */
   protected readonly sending = signal<string | null>(null);
 
   protected docsOf(sector: string): readonly ClientDocument[] {
-    return clientDocuments(sector);
+    return this.sectorStore.documents(sector);
   }
 
   /** « 2 sur 7 pièces obligatoires », ou complet. */
   protected progress(sector: string, received: readonly string[]): { done: number; total: number; complete: boolean } {
-    const required = clientDocuments(sector).filter((d) => d.required);
+    const required = this.docsOf(sector).filter((d) => d.required);
     const done = required.filter((d) => received.includes(d.code)).length;
     return { done, total: required.length, complete: done === required.length };
   }

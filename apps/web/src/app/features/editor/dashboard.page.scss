@@ -10,7 +10,7 @@
 .content { display: grid; gap: 1.25rem; padding: clamp(1rem, 3vw, 2rem); max-width: 1280px; width: 100%; margin: 0 auto; }
 
 /* Clients par secteur : la pièce maîtresse, des panneaux comme ceux d'un hall d'attente. */
-.sectors { display: grid; gap: 0.9rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sectors { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
 .sectors a { text-decoration: none; color: inherit; }
 .total, .sector {
   position: relative; display: grid; align-content: start; gap: 0.15rem; min-height: 9.5rem;
@@ -21,9 +21,6 @@
 .total .num { color: var(--signal); }
 .total .go { margin-top: auto; display: inline-flex; align-items: center; gap: 0.2rem; font-size: var(--t-1); font-weight: 650; color: rgba(255, 255, 255, 0.8); }
 .sector { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--tone); }
-.sector.s-BANK { --tone: var(--line-a); }
-.sector.s-HOSPITAL { --tone: var(--alert); }
-.sector.s-CLINIC { --tone: var(--line-b); }
 .ico {
   position: absolute; right: 1rem; top: 1rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
   border-radius: 50%; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, transparent);
@@ -58,7 +55,6 @@ section.panel { padding: 1.1rem 1.25rem; }
 .empty p { max-width: 34rem; margin: 0; }
 .empty .btn { display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; }
 
-@media (max-width: 1100px) { .sectors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) {
   .sectors { grid-template-columns: 1fr; }
   .stats > div + div { border-left: 0; border-top: 1px solid var(--line); }

@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import type { Language, TicketPriority } from '@qms/shared';
 import { Api } from '../../core/api';
+import { BrandTheme } from '../../core/brand-theme';
 import { apiMessage } from '../../core/auth.store';
 import { DeviceStore } from '../../core/device.store';
 import { LANGUAGE_NAMES, PRIORITY_LABELS, SELF_SERVICE_PRIORITIES, tr } from '../../core/labels';
@@ -50,6 +51,7 @@ export class KioskPage implements OnInit, OnDestroy {
   readonly agencyId = input.required<string>();
 
   private readonly api = inject(Api);
+  private readonly theme = inject(BrandTheme);
   private readonly printer = inject(TicketPrinter);
   protected readonly printFailed = signal(false);
   private readonly device = inject(DeviceStore);
@@ -87,9 +89,11 @@ export class KioskPage implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.device.captureFromUrl();
     void this.load();
+    void this.theme.forAgency(this.agencyId());
   }
 
   ngOnDestroy(): void {
+    this.theme.reset();
     clearTimeout(this.idleTimer);
     clearTimeout(this.retryTimer);
   }

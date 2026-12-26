@@ -2,8 +2,8 @@
 :host {
   display: block;
   height: 100dvh;
-  background: var(--ink);
-  color: #fff;
+  background: var(--brand);
+  color: var(--brand-ink);
   overflow: hidden;
 }
 
@@ -37,7 +37,7 @@
 @keyframes call {
   0%,
   30% {
-    color: var(--ink);
+    color: var(--signal-ink);
     background: var(--signal);
   }
   100% {

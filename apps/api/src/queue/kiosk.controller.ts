@@ -28,6 +28,7 @@ import {
 import { QueueService } from './queue.service.js';
 import { TicketThrottlerGuard } from './ticket-throttler.guard.js';
 import {
+  BrandDto,
   CounterDisplayDto,
   DisplayDto,
   KioskConfigDto,
@@ -58,6 +59,16 @@ export class KioskController {
   @ApiOkResponse({ type: KioskConfigDto })
   kiosk(@Param('agencyId', ParseUUIDPipe) agencyId: string) {
     return this.queue.kioskConfig(agencyId);
+  }
+
+  @Get('brand')
+  @ApiOperation({
+    summary: 'Couleurs du client de l’agence (borne, écrans)',
+    description: '`color` null : couleurs de la plateforme.',
+  })
+  @ApiOkResponse({ type: BrandDto })
+  brand(@Param('agencyId', ParseUUIDPipe) agencyId: string) {
+    return this.queue.agencyBrand(agencyId);
   }
 
   @Post('tickets')

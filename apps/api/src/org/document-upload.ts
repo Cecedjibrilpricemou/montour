@@ -6,31 +6,23 @@ import {
   type ExecutionContext,
   type NestInterceptor,
 } from '@nestjs/common';
-import { CLIENT_DOCUMENTS, formatSize, MAX_DOCUMENT_BYTES } from '@qms/shared';
+import { formatSize, MAX_DOCUMENT_BYTES } from '@qms/shared';
 import type { Request, Response } from 'express';
 import multer from 'multer';
+import { SectorsService } from '../sectors/sectors.service.js';
 
 /** Fichier reçu d'un formulaire multipart (en mémoire : 5 Mo au plus). */
 export type UploadedDocument = Express.Multer.File;
 
-/** Nombre de pièces au plus dans une demande (la liste la plus longue en compte 8). */
-const MAX_FILES = 12;
-
-/** Libellé d'une pièce d'après son code, quel que soit le secteur ; le code s'il est inconnu. */
-export function documentLabel(code: string): string {
-  for (const docs of Object.values(CLIENT_DOCUMENTS)) {
-    const d = docs?.find((x) => x.code === code);
-    if (d) return d.label;
-  }
-  return code;
-}
+/** Nombre de pièces au plus dans une demande (un dossier compte 20 pièces au plus). */
+const MAX_FILES = 22;
 
 /** Erreur de multer → message clair pour l'éditeur. */
-function translate(err: unknown): Error {
+function translate(err: unknown, label: (code: string) => string): Error {
   if (!(err instanceof multer.MulterError)) return err as Error;
   switch (err.code) {
     case 'LIMIT_FILE_SIZE': {
-      const piece = err.field && err.field !== 'file' ? `« ${documentLabel(err.field)} » : le fichier` : 'Le fichier';
+      const piece = err.field && err.field !== 'file' ? `« ${label(err.field)} » : le fichier` : 'Le fichier';
       return new PayloadTooLargeException(
         `${piece} dépasse la taille maximale de ${formatSize(MAX_DOCUMENT_BYTES)}. ` +
           'Réduisez sa taille (numérisez en qualité standard ou compressez le PDF) puis déposez-le à nouveau.',
@@ -59,16 +51,21 @@ export class DocumentUploadInterceptor implements NestInterceptor {
     storage: multer.memoryStorage(),
     // Noms de fichiers accentués (navigateurs) : UTF-8.
     defParamCharset: 'utf8',
-    limits: { fileSize: MAX_DOCUMENT_BYTES, files: MAX_FILES, fields: 20, fieldSize: 4 * 1024, parts: 40 },
+    limits: { fileSize: MAX_DOCUMENT_BYTES, files: MAX_FILES, fields: 20, fieldSize: 4 * 1024, parts: 50 },
   }).any();
+
+  constructor(private readonly sectors: SectorsService) {}
 
   async intercept(context: ExecutionContext, next: CallHandler) {
     const http = context.switchToHttp();
-    await new Promise<void>((resolve, reject) =>
-      this.upload(http.getRequest<Request>(), http.getResponse<Response>(), (err?: unknown) =>
-        err ? reject(translate(err)) : resolve(),
-      ),
+    const failure = await new Promise<unknown>((resolve) =>
+      this.upload(http.getRequest<Request>(), http.getResponse<Response>(), (err?: unknown) => resolve(err)),
     );
+    if (failure) {
+      const field = failure instanceof multer.MulterError ? failure.field : undefined;
+      const name = field ? await this.sectors.documentLabel(field) : '';
+      throw translate(failure, () => name);
+    }
     return next.handle();
   }
 }

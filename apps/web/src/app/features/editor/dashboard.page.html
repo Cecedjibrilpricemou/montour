@@ -18,12 +18,12 @@
         <span class="lbl">{{ counts().all > 1 ? 'Clients' : 'Client' }}</span>
         <span class="go">Voir tous les clients <app-icon name="chevron-right" [size]="16" /></span>
       </a>
-      @for (s of sectors; track s) {
-        <a class="sector s-{{ s }}" [attr.data-sector]="s" routerLink="/clients" [queryParams]="{ secteur: s }">
-          <span class="ico"><app-icon [name]="icons[s]" [size]="26" /></span>
-          <span class="num">{{ counts()[s] }}</span>&ngsp;
-          <span class="lbl">{{ plural[s] }}</span>&ngsp;
-          <span class="sub">{{ plural_(bySector()[s].agencies, 'agence', 'agences') }} · {{ plural_(bySector()[s].counters, 'guichet', 'guichets') }}</span>
+      @for (s of sectors(); track s.code) {
+        <a class="sector" [style.--tone]="s.color" [attr.data-sector]="s.code" routerLink="/clients" [queryParams]="{ secteur: s.code }">
+          <span class="ico"><app-icon [name]="s.icon" [size]="26" /></span>
+          <span class="num">{{ counts()[s.code] ?? 0 }}</span>&ngsp;
+          <span class="lbl">{{ s.plural }}</span>&ngsp;
+          <span class="sub">{{ plural_(bySector()[s.code]?.agencies ?? 0, 'agence', 'agences') }} · {{ plural_(bySector()[s.code]?.counters ?? 0, 'guichet', 'guichets') }}</span>
         </a>
       }
     </section>
@@ -72,7 +72,7 @@
                 <app-client-mark [name]="c.name" [sector]="c.sector" [size]="36" />
                 <span class="who">
                   <strong>{{ c.name }}</strong>
-                  <small>{{ labels[c.sector] }} · {{ plural_(c.agencies.length, 'agence', 'agences') }}</small>
+                  <small>{{ sectorStore.label(c.sector) }} · {{ plural_(c.agencies.length, 'agence', 'agences') }}</small>
                 </span>
                 <span class="when">{{ c.createdAt | date: 'dd/MM/yyyy' }}</span>
               </li>
@@ -85,7 +85,7 @@
         <app-icon name="building" [size]="32" />
         <h2>Aucun client pour l’instant</h2>
         @if (mode() === 'agency') {
-          <p>Créez le compte d’une banque, d’un hôpital ou d’une clinique : son administrateur recevra ses accès par e-mail.</p>
+          <p>Créez le compte d’un client (banque, hôpital, école…) : son administrateur recevra ses accès par e-mail.</p>
           <a class="btn btn-primary" routerLink="/clients/nouveau"><app-icon name="plus" [size]="18" /> Créer le premier client</a>
         } @else {
           <p>Les clients arrivent ici au premier envoi de leurs agences.</p>

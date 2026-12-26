@@ -24,6 +24,44 @@ export interface Profile {
   hasPhoto: boolean;
   photoUpdatedAt: string | null;
   createdAt: string;
+  /** Couleurs de son client : habillent son espace. Null : celles de la plateforme. */
+  brand: BrandColors | null;
+}
+
+/** Couleurs d'un client pour ses interfaces (`accent` facultatif). */
+export interface BrandColors {
+  color: string;
+  accent: string | null;
+}
+
+/** Secteur d'activité (Paramètres → Secteurs). */
+export interface Sector {
+  code: string;
+  label: string;
+  plural: string;
+  icon: string;
+  color: string;
+  services: { prefix: string; name: I18nText; icon: string; color: string; avgServiceMinutes: number }[];
+  documents: { code: string; label: string; hint: string; required: boolean }[];
+  multiStepJourney: boolean;
+  priorities: TicketPriority[];
+  /** Proposé à la création d'un client. */
+  active: boolean;
+  /** Fourni avec la plateforme : se désactive, ne se supprime pas. */
+  builtIn: boolean;
+  clients: number;
+}
+
+/** Saisie d'un secteur : nom de service en clair, codes des pièces gardés à la modification. */
+export interface SectorInput {
+  label: string;
+  plural: string;
+  icon: string;
+  color: string;
+  services: { prefix: string; name: string; icon: string; color: string; avgServiceMinutes: number }[];
+  documents: { code?: string; label: string; hint: string; required: boolean }[];
+  multiStepJourney: boolean;
+  priorities: TicketPriority[];
 }
 
 /** Un appareil où je suis connecté (GET /api/me/sessions). */
@@ -41,7 +79,8 @@ export interface Agency {
   id: string;
   organizationId: string;
   organizationName: string;
-  sector: 'BANK' | 'HOSPITAL' | 'CLINIC';
+  /** Code du secteur (BANK, HOSPITAL, ECOLE…). */
+  sector: string;
   code: string;
   name: string;
   kioskLocked: boolean;
@@ -55,7 +94,10 @@ export interface Agency {
 export interface Client {
   id: string;
   name: string;
-  sector: Agency['sector'];
+  sector: string;
+  /** Couleurs de sa charte ; null : celles de la plateforme. */
+  brandColor: string | null;
+  accentColor: string | null;
   createdAt: string;
   agencies: { id: string; code: string; name: string; counters: number }[];
   admins: number;
@@ -75,8 +117,10 @@ export interface ClientDocumentFile {
 /** Nouveau client : son compte et son administrateur (il crée ensuite ses agences). */
 export interface ProvisionRequest {
   organizationName: string;
-  sector: Agency['sector'];
+  sector: string;
   admin: { email: string; fullName: string };
+  brandColor?: string | null;
+  accentColor?: string | null;
   /** Fichier de chaque pièce jointe, par code (toutes les pièces obligatoires du secteur). */
   files: Record<string, File>;
 }

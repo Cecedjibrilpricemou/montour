@@ -5,12 +5,13 @@ import { renderPage } from '../../../testing/render-page';
 import { choose, pdf } from '../../../testing/files';
 import type { Client, SyncedAgency } from '../../core/models';
 import { ClientsPage } from './clients.page';
+import { sectorsFixture } from '../../../testing/sectors';
 
 const CLIENTS: Client[] = [
   {
     id: 'o1',
     name: 'Banque du Fleuve',
-    sector: 'BANK',
+    sector: 'BANK', brandColor: null, accentColor: null,
     createdAt: '2026-12-20T09:00:00Z',
     admins: 1,
     documents: [
@@ -22,7 +23,7 @@ const CLIENTS: Client[] = [
       { id: 'a2', code: 'MATAM', name: 'Agence de Matam', counters: 2 },
     ],
   },
-  { id: 'o2', name: 'Clinique Pasteur', sector: 'CLINIC', createdAt: '2026-12-01T09:00:00Z', admins: 0, agencies: [], documents: [] },
+  { id: 'o2', name: 'Clinique Pasteur', sector: 'CLINIC', brandColor: null, accentColor: null, createdAt: '2026-12-01T09:00:00Z', admins: 0, agencies: [], documents: [] },
 ];
 
 let http: HttpTestingController;
@@ -35,6 +36,7 @@ async function setup(mode: 'agency' | 'cloud' = 'agency', linked: SyncedAgency[]
   http = p.http;
   http.expectOne('/api/health').flush({ status: 'ok', database: 'up', mode, time: '2026-12-26T10:00:00Z' });
   await p.flush();
+  http.expectOne('/api/sectors').flush(sectorsFixture());
   http.expectOne('/api/organizations').flush(clients);
   if (mode === 'cloud') http.expectOne('/api/sync/agencies').flush(linked);
   await p.flush();
@@ -95,6 +97,7 @@ describe('Clients (super-administrateur, slide 2)', () => {
       await TestBed.inject(Router).navigateByUrl('/?client=o2');
       http.expectOne('/api/health').flush({ status: 'ok', database: 'up', mode: 'agency', time: '2026-12-26T10:00:00Z' });
       await p.flush();
+      http.expectOne('/api/sectors').flush(sectorsFixture());
       http.expectOne('/api/organizations').flush(CLIENTS);
       await p.flush();
       const card = p.el.querySelector<HTMLElement>('[data-client="o2"]')!;
@@ -213,6 +216,7 @@ describe('Clients (super-administrateur, slide 2)', () => {
       expect(req.request.body).toEqual({ organizationId: uuid('3d'), agencyId: uuid('4e') });
       req.flush({ token: 'jeton-secret-0123456789' });
       await p.flush();
+      http.expectOne('/api/sectors').flush(sectorsFixture());
       http.expectOne('/api/organizations').flush(CLIENTS);
       http.expectOne('/api/sync/agencies').flush([]);
       await p.flush();

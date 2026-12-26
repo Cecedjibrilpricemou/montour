@@ -80,6 +80,11 @@ const PATHS: Record<string, string> = {
   'panel-left': 'M4 4.5h16v15H4v-15ZM9.5 4.5v15M15.5 10l-2 2 2 2',
   'panel-right': 'M4 4.5h16v15H4v-15ZM9.5 4.5v15M13.5 10l2 2-2 2',
   copy: 'M9 9h11v11H9V9ZM15 9V4H4v11h5',
+  school: 'M2 9l10-5 10 5-10 5z M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5 M22 9v6',
+  landmark: 'M3 21h18 M4 10h16 M12 3l8 5H4z M6 10v8 M10 10v8 M14 10v8 M18 10v8',
+  store: 'M3 9l1.5-5h15L21 9 M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0 M5 12v9h14v-9 M10 21v-5h4v5',
+  briefcase: 'M3 7h18v13H3z M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2 M3 13h18',
+  palette: 'M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.9 1.2-1.8-.5-1-.1-2.2 1.1-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z M7.5 11h.01 M10 7h.01 M15 7h.01 M17.5 11h.01',
 };
 
 @Component({

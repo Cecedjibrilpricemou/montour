@@ -7,6 +7,7 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Req,
@@ -42,6 +43,7 @@ import { OrgService } from './org.service.js';
 import {
   AgencyCreatedDto,
   AgencyInputDto,
+  BrandDto,
   ClientDocumentDto,
   ClientDto,
   ProvisionDto,
@@ -55,7 +57,9 @@ const PROVISION_FORM = {
   required: ['organizationName', 'sector', 'admin[email]', 'admin[fullName]'],
   properties: {
     organizationName: { type: 'string', example: 'Banque Exemple de Guinée' },
-    sector: { type: 'string', enum: ['BANK', 'HOSPITAL', 'CLINIC'] },
+    sector: { type: 'string', example: 'BANK', description: 'Code d’un secteur actif (GET /api/sectors)' },
+    brandColor: { type: 'string', example: '#c8102e', description: 'Couleur principale, facultative' },
+    accentColor: { type: 'string', example: '#ffffff', description: 'Couleur secondaire, facultative' },
     'admin[email]': { type: 'string', format: 'email', example: 'admin@banque.gn' },
     'admin[fullName]': { type: 'string', example: 'Mariama Diallo' },
     RCCM: { type: 'string', format: 'binary', description: 'Une pièce : le champ porte son code' },
@@ -117,7 +121,13 @@ export class OrgController {
     const password = generatePassword();
     const loginUrl = this.accounts.loginUrl(req);
     const r = await this.org.createClient(
-      { organizationName: dto.organizationName, sector: dto.sector, admin: { ...dto.admin, password } },
+      {
+        organizationName: dto.organizationName,
+        sector: dto.sector,
+        brandColor: dto.brandColor,
+        accentColor: dto.accentColor,
+        admin: { ...dto.admin, password },
+      },
       files ?? [],
       u.sub,
       (admin) =>
@@ -136,6 +146,26 @@ export class OrgController {
       },
     });
     return { ...r, accessSentTo: r.admin.email };
+  }
+
+  @Patch(':organizationId/brand')
+  @ApiOperation({
+    summary: 'Couleurs du client',
+    description: 'Couleur principale et accent (#rrggbb) ; `null` ou absente : celles de la plateforme. Ses interfaces (personnel, borne, écrans) s’habillent à leur prochain chargement.',
+  })
+  @ApiOkResponse({ type: BrandDto })
+  @ApiNotFoundResponse({ description: 'Client introuvable' })
+  async brand(
+    @Param('organizationId', ParseUUIDPipe) organizationId: string,
+    @Body() dto: BrandDto,
+    @CurrentUser() u: AuthUser,
+  ) {
+    const colors = await this.org.updateBrand(organizationId, {
+      brandColor: dto.brandColor ?? null,
+      accentColor: dto.accentColor ?? null,
+    });
+    await this.audit.log(u, { organizationId, action: 'organization.brand', entity: 'organization', entityId: organizationId, data: { ...colors } });
+    return colors;
   }
 
   @Put(':organizationId/documents/:code')

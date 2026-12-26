@@ -1,19 +1,22 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsDefined,
   IsEmail,
-  IsIn,
   IsInt,
+  IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { Sector } from '@qms/shared';
 import { UserDto } from '../auth/auth.dto.js';
+
+const HEX = /^#[0-9a-f]{6}$/;
+const lower = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value);
 
 export class AgencyInputDto {
   @ApiProperty({ example: 'KALOUM', description: 'Code court, unique chez ce client' })
@@ -63,11 +66,24 @@ export class ProvisionDto {
   organizationName: string;
 
   @ApiProperty({
-    enum: ['BANK', 'HOSPITAL', 'CLINIC'],
-    description: 'Secteur : détermine le modèle de services et de règles',
+    example: 'BANK',
+    description: 'Code d’un secteur actif (GET /api/sectors) : détermine les services, les règles et les pièces du dossier',
   })
-  @IsIn(Object.values(Sector))
-  sector: Sector;
+  @IsString({ message: 'Choisissez le secteur d’activité du client' })
+  @MaxLength(24, { message: 'Ce secteur d’activité n’est pas proposé' })
+  sector: string;
+
+  @ApiProperty({ required: false, example: '#c8102e', description: 'Couleur principale de la charte du client : habille ses interfaces' })
+  @IsOptional()
+  @Transform(lower)
+  @Matches(HEX, { message: 'La couleur principale doit être au format #RRGGBB (exemple : #C8102E)' })
+  brandColor?: string;
+
+  @ApiProperty({ required: false, example: '#ffffff', description: 'Couleur secondaire (accent), facultative' })
+  @IsOptional()
+  @Transform(lower)
+  @Matches(HEX, { message: 'La couleur secondaire doit être au format #RRGGBB (exemple : #FFFFFF)' })
+  accentColor?: string;
 
   @ApiProperty({ type: AdminAccountDto, description: 'Premier administrateur du client (toutes ses agences)' })
   @IsDefined({ message: 'Le premier administrateur du client est requis' })
@@ -96,7 +112,9 @@ class ClientAgencyDto {
 export class ClientDto {
   @ApiProperty() id: string;
   @ApiProperty() name: string;
-  @ApiProperty({ enum: ['BANK', 'HOSPITAL', 'CLINIC'] }) sector: string;
+  @ApiProperty({ example: 'BANK', description: 'Code du secteur' }) sector: string;
+  @ApiProperty({ nullable: true, type: String, example: '#c8102e' }) brandColor: string | null;
+  @ApiProperty({ nullable: true, type: String, example: '#ffffff' }) accentColor: string | null;
   @ApiProperty() createdAt: Date;
   @ApiProperty({ type: [ClientAgencyDto] }) agencies: ClientAgencyDto[];
   @ApiProperty({ description: 'Administrateurs actifs du client' }) admins: number;
@@ -122,4 +140,19 @@ export class AgencyCreatedDto {
   @ApiProperty({ type: CreatedAgencyDto }) agency: CreatedAgencyDto;
   @ApiProperty({ type: [Object] }) services: unknown[];
   @ApiProperty({ type: [Object] }) counters: unknown[];
+}
+
+/** Couleurs du client ; `null` (ou absente) : celles de la plateforme. */
+export class BrandDto {
+  @ApiProperty({ nullable: true, type: String, example: '#004b87' })
+  @IsOptional()
+  @Transform(lower)
+  @Matches(HEX, { message: 'La couleur principale doit être au format #RRGGBB (exemple : #C8102E)' })
+  brandColor?: string | null;
+
+  @ApiProperty({ nullable: true, type: String, example: '#ffc72c' })
+  @IsOptional()
+  @Transform(lower)
+  @Matches(HEX, { message: 'La couleur secondaire doit être au format #RRGGBB (exemple : #FFFFFF)' })
+  accentColor?: string | null;
 }

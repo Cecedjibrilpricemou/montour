@@ -2,7 +2,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { ShellState } from '../core/shell-state';
-import type { Client, Profile } from '../core/models';
+import type { Client, Profile, Sector } from '../core/models';
+import { ECOLE, sectorsFixture } from '../../testing/sectors';
 import { renderPage } from '../../testing/render-page';
 import { Shell } from './shell';
 
@@ -26,17 +27,21 @@ const PROFILE: Profile = {
   hasPhoto: false,
   photoUpdatedAt: null,
   createdAt: '2026-01-10T09:00:00Z',
+  brand: null,
 };
 
 const client = (id: string, sector: Client['sector']): Client => ({
-  id, name: id, sector, createdAt: '2026-12-20T09:00:00Z', admins: 1, agencies: [], documents: [],
+  id, name: id, sector, brandColor: null, accentColor: null, createdAt: '2026-12-20T09:00:00Z', admins: 1, agencies: [], documents: [],
 });
 
-async function setup(roles: Profile['roles'] = ['ADMIN'], profile: Partial<Profile> = {}, clients: Client[] = []) {
+async function setup(roles: Profile['roles'] = ['ADMIN'], profile: Partial<Profile> = {}, clients: Client[] = [], sectors: Sector[] = sectorsFixture()) {
   const p = await renderPage(Shell, { roles, providers: [ROUTES] });
   p.http.expectOne('/api/me').flush({ ...PROFILE, roles, ...profile });
   // L'éditeur : le menu compte ses clients par secteur.
-  if (roles.includes('SUPER_ADMIN')) p.http.expectOne('/api/organizations').flush(clients);
+  if (roles.includes('SUPER_ADMIN')) {
+    p.http.expectOne('/api/sectors').flush(sectors);
+    p.http.expectOne('/api/organizations').flush(clients);
+  }
   await p.flush();
   return p;
 }
@@ -78,6 +83,20 @@ describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
     await p.flush();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(p.el.querySelector('#menu-clients')).toBeNull();
+  });
+
+  it('éditeur : un secteur ajouté (école) entre dans le menu ; un secteur désactivé sans client en sort', async () => {
+    const sectors = [...sectorsFixture({ CLINIC: { active: false, clients: 0 } }), ECOLE];
+    const p = await setup(['SUPER_ADMIN'], {}, [client('a', 'ECOLE')], sectors);
+    const labels = [...p.el.querySelectorAll('#menu-clients a')].map((a) => a.textContent!.replace(/\s+/g, ' ').trim());
+    expect(labels).toEqual(['Tous les clients 1', 'Banques 0', 'Hôpitaux 0', 'Écoles 1', 'Nouveau client']);
+  });
+
+  it('personnel d’un client : son espace prend les couleurs de son client', async () => {
+    await setup(['ADMIN'], { brand: { color: '#c8102e', accent: null } });
+    expect(document.documentElement.style.getPropertyValue('--brand')).toBe('#c8102e');
+    TestBed.resetTestingModule();
+    expect(document.documentElement.style.getPropertyValue('--brand')).toBe('');
   });
 
   it('menu réduit à ses icônes, choix retenu sur ce poste', async () => {

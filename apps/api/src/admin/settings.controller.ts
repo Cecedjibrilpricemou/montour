@@ -64,7 +64,7 @@ class AgencyListItemDto {
   @ApiProperty({ format: 'uuid' }) id: string;
   @ApiProperty({ format: 'uuid' }) organizationId: string;
   @ApiProperty() organizationName: string;
-  @ApiProperty({ enum: ['BANK', 'HOSPITAL', 'CLINIC'] }) sector: string;
+  @ApiProperty({ example: 'BANK', description: 'Code du secteur du client' }) sector: string;
   @ApiProperty() code: string;
   @ApiProperty() name: string;
   @ApiProperty({ description: 'Verrouillage effectif : celui de l’agence, ou imposé par le serveur' })

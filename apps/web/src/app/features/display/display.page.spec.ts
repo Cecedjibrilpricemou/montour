@@ -52,7 +52,10 @@ describe("Grand écran d'appel (slides 6 et 12)", () => {
     await flush();
   };
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    for (const r of http.match('/api/agencies/a1/brand')) r.flush({ color: null, accent: null });
+    http.verify();
+  });
 
   it('affiche le dernier appel en grand et les derniers appels', async () => {
     await setup({ current: call(5, 'Guichet 3'), recent: [call(5, 'Guichet 3'), call(4), call(3), call(2), call(1)] });

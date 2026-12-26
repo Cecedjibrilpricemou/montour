@@ -6,3 +6,5 @@ export * from './realtime.ts';
 export * from './device.ts';
 export * from './kiosk.ts';
 export * from './client-documents.ts';
+export * from './sectors.ts';
+export * from './brand.ts';

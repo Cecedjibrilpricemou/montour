@@ -1,14 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { clientDocuments } from '@qms/shared';
 import { Api } from './api';
-import { SECTORS, type ClientSector } from './labels';
 import type { Client } from './models';
-
-/** Pièces obligatoires du dossier d'un client encore à déposer. */
-export function missingCount(c: Client): number {
-  const have = new Set(c.documents.map((d) => d.code));
-  return clientDocuments(c.sector).filter((d) => d.required && !have.has(d.code)).length;
-}
+import { SectorsStore } from './sectors.store';
 
 /**
  * Clients de l'éditeur, partagés entre le menu (nombre de clients par secteur), le tableau de bord
@@ -17,17 +10,28 @@ export function missingCount(c: Client): number {
 @Injectable({ providedIn: 'root' })
 export class ClientsStore {
   private readonly api = inject(Api);
+  private readonly sectors = inject(SectorsStore);
   private pending: Promise<void> | null = null;
 
   readonly clients = signal<Client[]>([]);
   readonly loaded = signal(false);
 
-  /** Nombre de clients, en tout et par secteur. */
+  /** Nombre de clients : `all` en tout, puis un nombre par code de secteur. */
   readonly counts = computed(() => {
-    const list = this.clients();
-    const by = Object.fromEntries(SECTORS.map((s) => [s, list.filter((c) => c.sector === s).length])) as Record<ClientSector, number>;
-    return { all: list.length, ...by };
+    const out: { all: number; [sector: string]: number } = { all: 0 };
+    for (const s of this.sectors.sectors()) out[s.code] = 0;
+    for (const c of this.clients()) {
+      out.all++;
+      out[c.sector] = (out[c.sector] ?? 0) + 1;
+    }
+    return out;
   });
+
+  /** Pièces obligatoires du dossier d'un client encore à déposer (liste de son secteur). */
+  missing(c: Client): number {
+    const have = new Set(c.documents.map((d) => d.code));
+    return this.sectors.documents(c.sector).filter((d) => d.required && !have.has(d.code)).length;
+  }
 
   /** Chiffres du tableau de bord. */
   readonly totals = computed(() => {
@@ -37,7 +41,7 @@ export class ClientsStore {
       agencies: agencies.length,
       counters: agencies.reduce((n, a) => n + a.counters, 0),
       admins: list.reduce((n, c) => n + c.admins, 0),
-      complete: list.filter((c) => missingCount(c) === 0).length,
+      complete: list.filter((c) => this.missing(c) === 0).length,
     };
   });
 

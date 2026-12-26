@@ -17,6 +17,7 @@ const ME: Profile = {
   hasPhoto: false,
   photoUpdatedAt: null,
   createdAt: '2026-01-10T09:00:00Z',
+  brand: null,
 };
 const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A146) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0 Mobile Safari/537.36';

@@ -532,6 +532,26 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   des panneaux, monogramme limité à deux lettres, en-tête des fiches sur deux lignes.
 - Tests : API 223/223 (6 sur les paramètres), web 194/194.
 
+### Secteurs d'activité et couleurs des clients (26/12/2026)
+- Demande : pouvoir ajouter d'autres secteurs (une école par exemple) depuis un onglet Secteurs des
+  Paramètres ; connaître à la création les couleurs du client et les appliquer à ses interfaces.
+- Étape 1, une seule liste dans le code : `packages/shared/src/sectors.ts` (`DEFAULT_SECTORS`,
+  pictogrammes, `sectorCode`, `documentCode`). Le menu, le tableau de bord, les filtres et la
+  création lisent tous cette liste au lieu de la répéter.
+- Étape 2, secteurs en base : table `sectors` (migration `0008`), module `SectorsService` / `/api/sectors`.
+  Banque, hôpital et clinique semés au démarrage. Écran `/parametres/secteurs` : fiches, éditeur
+  (nom, pluriel proposé, pictogramme, teinte, services, priorités, parcours, pièces), désactivation,
+  suppression confirmée pour un secteur ajouté sans client.
+- Couleurs : `brandPalette` (paquet partagé) calcule texte lisible, accent et survol à partir de la
+  couleur principale. Sélecteur avec palette et aperçu en direct à la création (étape « Couleurs de
+  sa charte ») et sur la fiche du client. `BrandTheme` pose les variables CSS sur l'espace du
+  personnel (`/api/me` → `brand`), la borne et les écrans (`/api/agencies/{id}/brand`).
+- Vérifié dans le navigateur (API de test sans e-mail) : secteur « École » créé depuis l'écran,
+  visible au menu, au tableau de bord et à la création ; aperçu rouge / blanc lisible ; éditeur de
+  couleurs d'une fiche. Secteur de test supprimé ensuite. Corrigé : classes en conflit avec le style
+  global des services, largeur des pastilles de couleur.
+- Tests : paquet partagé 57/57, API 236/236 (13 nouveaux), web 210/210.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).
