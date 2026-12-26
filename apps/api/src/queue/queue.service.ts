@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import {
   InvalidTransitionError,
   LANGUAGES,
@@ -127,7 +127,7 @@ export class QueueService {
     const rules = await this.rulesOf(this.db, ticket.agencyId);
 
     const inService = await this.db
-      .select()
+      .select({ id: tickets.id, status: tickets.status, priority: tickets.priority, createdAt: tickets.createdAt })
       .from(tickets)
       .where(and(eq(tickets.serviceId, ticket.serviceId), inArray(tickets.status, ['WAITING', 'OFFERED'])));
 
@@ -158,6 +158,13 @@ export class QueueService {
    * Un verrou consultatif par agence évite que deux propositions simultanées choisissent le même ticket.
    */
   async dispatch(agencyId: string): Promise<TicketRow[]> {
+    // Sortie rapide, sans verrou : aucun guichet ouvert avec un agent, donc rien à proposer.
+    const [{ staffed }] = await this.db
+      .select({ staffed: count() })
+      .from(counters)
+      .where(and(eq(counters.agencyId, agencyId), eq(counters.status, 'OPEN'), isNotNull(counters.currentAgentId)));
+    if (!Number(staffed)) return [];
+
     const out: QueueEvent[] = [];
     const offered = await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${agencyId}))`);
