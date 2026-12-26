@@ -54,6 +54,26 @@ d'installation (`allow-scripts`), l'autoriser une fois : `npm approve-scripts el
 - La page de la borne appelle `window.qmsKiosk.printTicket(ticket)` (contrat `KioskBridge` de
   `@qms/shared`) ; hors Electron, elle utilise l'impression du navigateur.
 
+## Essayer sans matériel
+
+Une **imprimante simulée** remplace l'imprimante thermique : elle écoute sur le port 9100,
+répond aux requêtes d'état et enregistre chaque ticket en texte lisible.
+
+```bash
+node apps/kiosk/src/tools/fake-printer.ts 9100 tickets   # tickets dans ./tickets
+# changer son état : taper ok | low | out | cover | jam | offline dans son terminal,
+# ou : curl -X POST localhost:9101/state/low
+```
+
+Avec `"printer": { "type": "tcp", "host": "127.0.0.1", "port": 9100 }` et `"kiosk": false`
+dans la configuration, lancer la borne avec le port de débogage, puis l'essai automatique
+(langue, service, priorité, ticket, avec captures d'écran) :
+
+```bash
+QMS_KIOSK_CONFIG=chemin/config.json npx electron apps/kiosk --dev --remote-debugging-port=9333
+node apps/kiosk/src/tools/smoke.ts 9333 captures
+```
+
 ## Tests
 
 `npm test -w @qms/kiosk` : codage ESC/POS, lecture de l'état (`DLE EOT 1-4`), imprimante
