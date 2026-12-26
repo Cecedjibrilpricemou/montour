@@ -19,6 +19,9 @@ Référence : `Cahier des charges file attente (6).pptx` (racine du projet).
 | D9 | Déploiement | **Docker Compose** : Ubuntu Server en agence, **VPS KVM Hostinger** pour le cloud | Mêmes images partout ; l'hébergement mutualisé Hostinger ne convient pas (WebSocket, PostgreSQL, Docker) |
 | D10 | Dépôt | Monorepo **npm workspaces** : `apps/api`, `apps/web`, `apps/kiosk`, `packages/shared` | Types et règles métier partagés |
 | D12 | Sessions du personnel | **Sessions en base, cookie HttpOnly** `qms_session` (SameSite=Strict) ; pas de JWT dans le navigateur | Aucun jeton lisible par la page (XSS) ; révocation immédiate (compte désactivé, mot de passe changé) ; rôles relus en base à chaque requête |
+| D13 | Répartition des tickets | **Une lecture de file par passage**, sortie rapide sans verrou si aucun agent n'est libre, **demandes regroupées par agence** (une en cours, une en attente) sous verrou consultatif PostgreSQL | Tenue de charge mesurée : 1096 tickets/min en rafale, ticket p95 130 ms à 120/min ([charge.md](charge.md)) |
+| D14 | Installation en agence | Conteneurs `restart: always` + Docker activé au démarrage ; migrations au démarrage de l'API ; sauvegarde `pg_dump` quotidienne vérifiée et copiée | Reprise en 11 à 19 s mesurée (< 3 min exigé) ; restauration en une commande ([installation-agence.md](installation-agence.md)) |
+| D15 | Borne Windows | Installateur **NSIS** (electron-builder), installation pour toute la machine, configuration par **lien d'appairage** au premier démarrage | Aucun fichier à éditer sur place ; même configuration pour tout compte Windows |
 | D11 | Secteurs pilotes | **Banque, hôpital, clinique** | Modèles de secteur fournis en configuration (pas de code spécifique) |
 
 ## 2. Vue d'ensemble
@@ -92,6 +95,8 @@ par le proxy du VPS (certificat Let's Encrypt). Détails : [https.md](https.md).
 - Journal append-only `TicketEvent` + `AuditLog` : 100 % des passages tracés.
 - Identifiants UUIDv7 générés localement : uniques entre agences, triables dans le temps.
 - Horloge du serveur local synchronisée (NTP) : durées de service exactes.
+- Répartition sous verrou consultatif par agence, demandes simultanées regroupées : aucun ticket proposé deux fois, aucun oublié (test de charge : 3000 tickets, 0 perte, 0 doublon, 0 double service).
+- Sauvegarde quotidienne vérifiée (`pg_restore --list`) et copiée hors du disque principal.
 
 ## 4. Cycle de vie d'un ticket (slide 3)
 

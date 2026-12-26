@@ -335,11 +335,61 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
 - **Écran de guichet** refait : état en pastille (ouvert, en pause, fermé), numéro appelé en très
   grand, message utile quand le guichet est libre ou fermé, agent présent en bas (photo ou initiale).
 
+### Test de charge : une journée de 3000 tickets, 50 guichets
+- **Scénarios** ([charge.md](charge.md)) : rafale (3000 tickets d'affilée par 12 bornes, saturation
+  volontaire) et heure de pointe (120 tickets/min à rythme fixe, 24 fois la moyenne). Vrai serveur
+  dans son propre processus, base dédiée `qms_charge`, 50 agents en temps réel, chef d'agence qui
+  recharge son tableau de bord.
+- **Premier passage** : justesse parfaite, mais 203 tickets/min et prise de ticket à p95 5,4 s. La
+  répartition relisait toute la file pour chaque guichet, sous le verrou de l'agence, même sans
+  agent libre.
+- **Optimisations** : file lue une fois par passage ; sortie rapide sans verrou ; demandes
+  simultanées regroupées par agence (une en cours, une en attente), avec un test qui vérifie
+  qu'aucun ticket n'est oublié.
+- **Résultat** : 0 perte, 0 doublon, 0 double service ; 1096 tickets/min ; à 120 tickets/min,
+  prise de ticket p95 130 ms, alerte agent p95 24 ms, tableau de bord p95 100 ms.
+
+### Installation du serveur d'agence (Docker)
+- `deploy/agence/` : `docker-compose.yml` (PostgreSQL non exposé ; API et web ; conteneur de
+  sauvegarde), image multi-étapes Node 24, migrations puis API au démarrage, contrôle de santé.
+- Scripts : `installer.sh` (Docker au démarrage, `.env` à mot de passe aléatoire, certificats de
+  l'agence), `creer-super-admin.sh` (mot de passe affiché une fois), `sauvegarder.sh`,
+  `restaurer.sh` (confirmation, sauvegarde de sécurité d'abord), `mettre-a-jour.sh`.
+- **Essai d'installation** : démarrage à froid en 13 s ; redémarrage de tous les services en 11 s ;
+  reprise après plantage de l'API en 19 s (exigence : moins de 3 min) ; sauvegarde puis
+  restauration vérifiées. Guide : [installation-agence.md](installation-agence.md).
+
+### Installateur Windows de la borne
+- `npm run dist -w @qms/kiosk` produit `QMS-Borne-Setup-0.1.0.exe` (NSIS, français, installation
+  pour toute la machine). Démarrage automatique à l'ouverture de toute session, raccourci
+  « Configurer la borne ».
+- **Premier démarrage** : une fenêtre demande le lien d'appairage (Administration → Équipements)
+  et l'imprimante, puis écrit `C:\ProgramData\QMS\borne\config.json`. Plus aucun fichier à éditer.
+
+### Refonte visuelle des postes du personnel
+- **Bandeau commun** (bleu nuit) : marque, espaces permis par le rôle (poste agent, supervision,
+  administration, clients), état de la connexion, compte (initiales, nom, rôle), déconnexion. Au
+  poste agent, la déconnexion est bloquée pendant un client et ferme le guichet.
+- **Barre de contexte** sous le bandeau : titre, agence, actions du guichet. Onglets
+  d'administration avec pictogrammes.
+- **Poste agent** : tuiles de guichet avec les lettres de service, état « à l'écoute » animé
+  (désactivé si l'animation est réduite), chargement en squelette.
+- **Supervision** : lettres de service à leur couleur (ajoutée au tableau de bord), « en direct »
+  avec l'heure de mise à jour, état vide qui explique la suite.
+- **Borne** : accueil en panneau de signalétique (bleu nuit, ticket jaune, invitation à choisir
+  sa langue).
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,
 maninka et poular fournis par des locuteurs natifs, puis pilote de 2 semaines.
 
+### Vérification finale (26/12/2026)
+- `npm test` : partagé **37/37**, API **163/163** (PostgreSQL), web **109/109**, borne **34/34**.
+- `npm run test:charge -w @qms/api` : 2/2 (voir [charge.md](charge.md)).
+- Build de production web : 288 ko au chargement initial (78 ko compressés).
+
 ## Prochaines étapes
+- Brancher Brevo : clé d'API, expéditeur vérifié, `OTP_MODE=email` (voir [otp-brevo.md](otp-brevo.md)).
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
 - Fusionner `lot2/frontend` après relecture ; essais sur le matériel dès sa réception.

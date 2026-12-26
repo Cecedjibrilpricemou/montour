@@ -22,6 +22,8 @@ Branche : `lot1/backend`
 | 1.11 | Connexions chiffrées en agence : HTTPS/WSS, autorité propre à l'agence (script), confiance de la borne | 14 | ✅ 9 + 6 tests |
 | 1.13 | Sessions du personnel en base (cookie HttpOnly, SameSite=Strict) à la place du JWT : révocation immédiate, temps réel coupé, rôles relus à chaque requête, anti-CSRF par l'origine | 14 | ✅ 12 + 7 tests |
 | 1.14 | Code de connexion par e-mail (Brevo) : 5 essais, renvoi limité, postes de confiance (connexion sans Internet), limite par adresse IP | 14 | ✅ 17 + 10 tests |
+| 1.15 | Installation du serveur d'agence : conteneurs à démarrage automatique, migrations au démarrage, sauvegardes quotidiennes vérifiées, scripts de restauration et de mise à jour | 13, 14 | ✅ essai mesuré |
+| 1.16 | Test de charge d'une journée (3000 tickets, 50 guichets) et optimisation de la répartition | 16 | ✅ 2 scénarios |
 | 1.12 | Écran super-administrateur : créer un client prêt à l'emploi (avec son administrateur), ajouter ses agences, relier une agence au cloud | 2 | ✅ 9 + 9 tests |
 
 **Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle
@@ -35,6 +37,8 @@ sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger comp
 | Alerte agent < 2 s | ✅ `test/realtime.e2e-spec.ts` |
 | Swagger complet | ✅ toutes les routes, `/api/docs` |
 | Fonctionnement sans Internet | ✅ aucune dépendance externe ; l'activité part au cloud au retour de la connexion (`test/sync.e2e-spec.ts`) |
+| 3000 tickets par jour, 50 guichets | ✅ 0 perte, 0 doublon ; 1096 tickets/min en rafale ; ticket p95 130 ms et alerte p95 24 ms à 120/min ([charge.md](charge.md)) |
+| Redémarrage du serveur d'agence < 3 min | ✅ 11 s (redémarrage), 19 s (plantage) ; sauvegarde et restauration vérifiées ([installation-agence.md](installation-agence.md)) |
 
 ## Lot 2 — Interfaces (Angular + borne Electron)
 
@@ -50,6 +54,8 @@ Branche : `lot2/frontend`
 | 2.6 | Tableau de bord superviseur en direct | 6, 12 | ✅ |
 | 2.8 | Écran de guichet : prénom et photo de l'agent présent (réglage par agence, désactivé par défaut) | 6 | ✅ 9 + 4 tests |
 | 2.7 | Application Electron de la borne : impression ESC/POS, état de l'imprimante, mode kiosque | 12, 13 | ✅ (à valider sur l'imprimante réelle) |
+| 2.9 | Installateur Windows de la borne (NSIS) : démarrage automatique, configuration au premier démarrage par lien d'appairage | 12, 13 | ✅ 4 tests |
+| 2.10 | Refonte visuelle des postes du personnel : bandeau commun selon le rôle, barre de contexte, couleurs de service, états vides et chargement | — | ✅ 4 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;
 fonctionnement complet sans Internet sur le réseau local ; 2 semaines de pilote.

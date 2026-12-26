@@ -141,7 +141,7 @@ Le jeton est rangé dans le navigateur de l'équipement puis retiré de la barre
 
 | Route | Contenu |
 |-------|---------|
-| `GET /api/agencies/{agencyId}/dashboard` | Journée en cours : en attente, en cours, servis, absents, annulés, attente et durée moyennes, guichets ouverts / en pause / fermés, détail par service et **par agent** (servis, rejets, tickets ignorés 30 s, absents) |
+| `GET /api/agencies/{agencyId}/dashboard` | Journée en cours : en attente, en cours, servis, absents, annulés, attente et durée moyennes, guichets ouverts / en pause / fermés, détail par service (avec sa couleur de ligne) et **par agent** (servis, rejets, tickets ignorés 30 s, absents) |
 | `GET /api/agencies/{agencyId}/reports?from=AAAA-MM-JJ&to=AAAA-MM-JJ&format=json\|xlsx\|pdf` | Rapport d'activité par jour et service, et par agent. 366 jours maximum ; par défaut la journée en cours |
 
 Accès : `SUPERVISOR`, `ADMIN`, `AUDITOR` de l'agence ou de l'organisation. Les durées sont
