@@ -200,6 +200,29 @@ Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette 
 - Supervision, poste agent (propositions successives après expiration de 30 s, appel), grand
   écran et borne contrôlés sur `http://localhost:4204` avec l'API sur 3004.
 
+### Essai de la borne Electron sur ce poste, sans matériel
+- Electron installé (script d'installation autorisé dans `allowScripts`).
+- Outils ajoutés : **imprimante simulée** (`apps/kiosk/src/tools/fake-printer.ts` : port RAW
+  9100, état réglable ok / low / out / cover / jam / offline, tickets enregistrés en texte) et
+  **essai automatique** (`smoke.ts` : pilote la fenêtre par le protocole de débogage, prend un
+  ticket, vérifie l'affichage, captures d'écran ; `SMOKE_SIZE=1080x1920` pour une borne en portrait).
+- Vérifié dans la vraie fenêtre Electron, contre l'API et l'imprimante simulée : pont
+  d'impression présent, jeton rangé puis retiré de l'adresse, ticket pris en moins de 2 s
+  (pilotage automatique), ticket imprimé avec accents et coupe, signe de vie toutes les 15 s,
+  « Plus de papier » visible en supervision puis effacé quand le papier revient.
+- **Défauts trouvés et corrigés** :
+  - numéro du ticket coupé au tiret (« C- » / « 003 ») et bouton « Terminé » hors de l'écran
+    sur un écran large et bas : numéro sur une ligne, taille selon la largeur et la hauteur ;
+  - imprimante sans papier : elle acceptait les octets, la borne affichait « Prenez votre
+    ticket ». La borne lit désormais l'état avant d'imprimer, refuse si papier épuisé, capot
+    ouvert, bourrage ou hors ligne, et la page affiche « Le ticket n'a pas pu être imprimé.
+    Notez votre numéro » (le ticket reste valable) ;
+  - erreur non traitée au démarrage (réglage du zoom avant le chargement de la page) ;
+  - signe de vie : au premier lancement, la supervision voyait la borne hors ligne ; après
+    correction et relance, il passe toutes les 15 s. Cause non établie avec certitude ; le
+    signe de vie est désormais journalisé (`[borne] signe de vie …`) pour le dépannage.
+- Vérification : `npm test` → partagé **37/37**, API **88/88**, web **69/69**, borne **24/24**.
+
 ### Bilan du lot 2
 Livrables 2.1 à 2.7 faits et testés. Restent pour la recette : essai sur le matériel (borne,
 imprimante, écrans), prise de ticket chronométrée au tactile, textes et voix en soussou,

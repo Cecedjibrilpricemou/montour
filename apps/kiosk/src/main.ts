@@ -10,8 +10,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { PrintableTicket } from '@qms/shared';
 import { kioskUrl, parseConfig, type KioskConfig } from './config.ts';
-import { encodeTicket } from './escpos.ts';
 import { startHeartbeat } from './heartbeat.ts';
+import { printTicket } from './print.ts';
 import { createPrinter } from './printer.ts';
 
 const DEV = process.argv.includes('--dev');
@@ -68,7 +68,7 @@ function createWindow(cfg: KioskConfig): BrowserWindow {
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // Pas de zoom au pincement ni de menu contextuel sur un écran tactile public.
-  win.webContents.setVisualZoomLevelLimits(1, 1);
+  win.webContents.on('did-finish-load', () => void win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => undefined));
   win.webContents.on('context-menu', (e) => e.preventDefault());
 
   const load = () => void win.loadURL(kioskUrl(cfg)).catch(() => undefined);
@@ -94,11 +94,16 @@ app.whenReady().then(() => {
   const printer = createPrinter(cfg.printer);
   ipcMain.handle('qms:print-ticket', async (_e, ticket: unknown) => {
     if (!isPrintableTicket(ticket)) throw new Error('Ticket invalide');
-    await printer.write(encodeTicket(ticket));
+    await printTicket(printer, ticket);
   });
 
   powerSaveBlocker.start('prevent-display-sleep');
-  startHeartbeat(cfg, printer, app.getVersion());
+  // Journal des changements d'état du signe de vie (dépannage sur site).
+  let last: boolean | undefined;
+  startHeartbeat(cfg, printer, app.getVersion(), (ok) => {
+    if (ok !== last) console.log(`[borne] signe de vie ${ok ? 'accepté par le serveur' : 'REFUSÉ ou serveur injoignable'}`);
+    last = ok;
+  });
   createWindow(cfg);
 });
 

@@ -72,7 +72,11 @@
               </p>
               <p class="ticket-wait">Attente estimée : {{ r.estimatedWaitMinutes }} min</p>
             </div>
-            <p class="hint"><app-icon name="printer" [size]="28" /> Prenez votre ticket. Votre numéro sera appelé à l’écran.</p>
+            @if (printFailed()) {
+              <p class="hint warn" role="alert"><app-icon name="printer" [size]="28" /> Le ticket n’a pas pu être imprimé. Notez votre numéro : il sera appelé à l’écran.</p>
+            } @else {
+              <p class="hint"><app-icon name="printer" [size]="28" /> Prenez votre ticket. Votre numéro sera appelé à l’écran.</p>
+            }
             <button type="button" class="done" (click)="home()"><app-icon name="check" [size]="32" /> Terminé</button>
           </section>
         }

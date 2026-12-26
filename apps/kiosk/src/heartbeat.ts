@@ -18,8 +18,10 @@ export async function sendHeartbeat(
       body: JSON.stringify({ state }),
       signal: AbortSignal.timeout(10_000),
     });
+    if (!res.ok) console.warn(`[borne] signe de vie : réponse ${res.status}`);
     return res.ok;
-  } catch {
+  } catch (e) {
+    console.warn(`[borne] signe de vie : ${e instanceof Error ? e.message : e}`);
     return false;
   }
 }

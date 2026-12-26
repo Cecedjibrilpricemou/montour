@@ -51,6 +51,7 @@ export class KioskPage implements OnInit, OnDestroy {
 
   private readonly api = inject(Api);
   private readonly printer = inject(TicketPrinter);
+  protected readonly printFailed = signal(false);
   private readonly device = inject(DeviceStore);
 
   protected readonly config = signal<KioskConfig | null>(null);
@@ -131,9 +132,12 @@ export class KioskPage implements OnInit, OnDestroy {
     this.error.set(null);
     try {
       const r = await this.api.takeTicket(this.agencyId(), { serviceId: s.id, priority, language: this.lang() });
+      this.printFailed.set(false);
       this.receipt.set(r);
       this.step.set('ticket');
-      await this.printer.print(r, cfg.agencyName).catch(() => undefined);
+      // Panne d'imprimante : le ticket reste valable, le visiteur note son numéro ;
+      // la supervision est alertée par le signe de vie de la borne.
+      await this.printer.print(r, cfg.agencyName).catch(() => this.printFailed.set(true));
     } catch (e) {
       this.error.set(apiMessage(e, 'La borne ne joint plus le serveur. Adressez-vous à l’accueil.'));
       this.step.set('error');

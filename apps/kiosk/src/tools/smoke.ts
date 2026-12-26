@@ -76,13 +76,26 @@ async function shot(name: string): Promise<void> {
   console.log(`capture : ${join(outDir, `${name}.png`)}`);
 }
 
+// Format d'écran : SMOKE_SIZE=1080x1920 simule une borne en portrait.
+const size = process.env.SMOKE_SIZE?.match(/^(\d+)x(\d+)$/);
+if (size) {
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: Number(size[1]),
+    height: Number(size[2]),
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+}
+await send('Page.reload', { ignoreCache: true });
+await sleep(1000);
+await waitFor('button.language');
+
 const t0 = Date.now();
 const bridge = await evaluate<string>('typeof window.qmsKiosk?.printTicket');
 console.log(`pont d'impression Electron : ${bridge === 'function' ? 'présent' : 'ABSENT'}`);
 const jeton = await evaluate<string | null>(`localStorage.getItem('qms.deviceToken') && 'rangé'`);
 console.log(`jeton d'équipement : ${jeton ?? 'absent'} ; adresse : ${await evaluate<string>('location.href')}`);
 
-await waitFor('button.language');
 await shot('1-langue');
 await click('button.language');
 await shot('2-service');
@@ -91,7 +104,18 @@ await shot('3-priorite');
 await click('button.priority.none');
 await waitFor('button.done');
 const seconds = ((Date.now() - t0) / 1000).toFixed(1);
+await sleep(500); // fin de l'animation du ticket
 await shot('4-ticket');
+const fits = await evaluate<{ overflow: boolean; numberLines: number }>(`(() => {
+  const n = document.querySelector('.ticket-number');
+  const lh = parseFloat(getComputedStyle(n).lineHeight) || n.getBoundingClientRect().height;
+  return {
+    overflow: document.documentElement.scrollHeight > innerHeight + 1,
+    numberLines: Math.round(n.getBoundingClientRect().height / lh),
+  };
+})()`);
+console.log(`numéro sur ${fits.numberLines} ligne(s) ; ${fits.overflow ? 'DÉBORDEMENT vertical' : 'tout tient à l’écran'}`);
+if (size) await send('Emulation.clearDeviceMetricsOverride');
 const text = await evaluate<string>('document.querySelector("main")?.innerText ?? document.body.innerText');
 console.log(`ticket pris en ${seconds} s (pilotage automatique, pauses comprises)`);
 console.log(text.replace(/\n+/g, ' | '));

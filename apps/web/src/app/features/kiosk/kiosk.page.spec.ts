@@ -96,6 +96,18 @@ describe('Borne (slides 3, 6 et 12)', () => {
     expect(printer.print).toHaveBeenCalledWith(RECEIPT, 'Agence de Kaloum');
   });
 
+  it("imprimante en panne : le numéro reste affiché et le visiteur est invité à le noter", async () => {
+    printer.print.mockRejectedValueOnce(new Error('Imprimante injoignable'));
+    await click('Français');
+    await click('Caisse');
+    await click('Aucune priorité');
+    http.expectOne('/api/agencies/a1/tickets').flush(RECEIPT);
+    await flush();
+    expect(el.textContent).toContain('C-045');
+    expect(el.textContent).toContain('Le ticket n’a pas pu être imprimé');
+    expect(el.textContent).not.toContain('Prenez votre ticket');
+  });
+
   it('ticket affiché : retour à l’accueil après 30 s (slide 12)', async () => {
     await click('Français');
     await click('Caisse');
