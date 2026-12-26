@@ -75,6 +75,29 @@ io('http://serveur:3004', { auth: { agencyId } });
    `auth: { deviceToken }`). À activer en production une fois les équipements appairés.
 6. Retirer un équipement (`DELETE /api/devices/{deviceId}`) invalide son jeton.
 
+## Écrans et interfaces web (lot 2)
+
+Routes ajoutées pour les interfaces :
+
+- `GET /api/agencies/{agencyId}/counters/{counterId}/display` (borne et affichages) : état
+  d'un **écran de guichet** : libellé, `OPEN` / `PAUSED` / `CLOSED`, numéro appelé ou servi.
+- `GET /api/agencies/{agencyId}/services` (personnel connecté) : services de l'agence, actifs
+  ou non, avec durée moyenne et quota. Le poste agent l'utilise pour les noms de service et le
+  transfert : elle reste accessible quand la borne est verrouillée, contrairement à `/kiosk`.
+
+Adresses de l'application web (port **4204** en développement, `npm run dev:web`) :
+
+| Adresse | Écran | Accès |
+|---------|-------|-------|
+| `/borne/{agencyId}` | Borne tactile | Public ; jeton d'équipement si l'agence est verrouillée |
+| `/ecran/{agencyId}` | Grand écran d'appel | Idem |
+| `/ecran/{agencyId}/guichet/{counterId}` | Écran de guichet | Idem |
+| `/connexion` | Connexion du personnel | — |
+| `/agent` | Poste agent | Rôle `AGENT` |
+
+**Appairer un écran ou une borne** : ouvrir une fois l'adresse avec `?jeton=<jeton d'appairage>`.
+Le jeton est rangé dans le navigateur de l'équipement puis retiré de la barre d'adresse.
+
 ## Tableau de bord et rapports (slides 6 et 18)
 
 | Route | Contenu |

@@ -35,7 +35,7 @@ npm run db:migrate          # crée les tables
 npm run db:seed             # données de démonstration (banque, hôpital, clinique)
 npm run build:shared        # compile le paquet partagé
 npm run dev:api             # API sur http://localhost:3004 (Swagger : /api/docs)
-npm run dev:web             # app web sur http://localhost:4200
+npm run dev:web             # app web sur http://localhost:4204 (/connexion, /borne/<agence>, /ecran/<agence>)
 ```
 
 ## Tests

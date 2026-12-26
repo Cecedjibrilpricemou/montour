@@ -1,0 +1,182 @@
+<header class="bar">
+  <div class="where">
+    @if (counter(); as c) {
+      <h1>{{ c.label }}</h1>
+      <span class="state" [class.paused]="c.status === 'PAUSED'">{{ c.status === 'PAUSED' ? 'En pause' : 'Ouvert' }}</span>
+    } @else {
+      <h1>Poste agent</h1>
+    }
+    @if (!connected()) {
+      <span class="offline" role="status"><app-icon name="wifi" [size]="18" /> Hors ligne, reconnexion…</span>
+    }
+  </div>
+  <div class="who">
+    <span class="name">{{ user()?.fullName }}</span>
+    @if (counter(); as c) {
+      @if (c.status === 'PAUSED') {
+        <button class="btn" type="button" (click)="resume()" [disabled]="busy()">Reprendre</button>
+      } @else {
+        <button class="btn" type="button" (click)="pause()" [disabled]="busy() || engaged()">
+          <app-icon name="pause" [size]="18" /> Pause
+        </button>
+      }
+      <button class="btn" type="button" (click)="closeCounter()" [disabled]="busy() || engaged()">
+        <app-icon name="door" [size]="18" /> Fermer le guichet
+      </button>
+    }
+    <button class="btn link" type="button" (click)="logout()" [disabled]="engaged()">Déconnexion</button>
+  </div>
+</header>
+
+<main class="desk" aria-live="polite">
+  @if (error(); as e) {
+    <p class="error banner" role="alert">{{ e }}</p>
+  }
+
+  @if (loading()) {
+    <p class="quiet">Chargement…</p>
+  } @else if (!counter()) {
+    <section class="choose">
+      <h2>Choisissez votre guichet</h2>
+      @if (freeCounters().length) {
+        <ul>
+          @for (c of freeCounters(); track c.id) {
+            <li>
+              <button class="btn counter" type="button" (click)="openCounter(c)" [disabled]="busy()">Ouvrir {{ c.label }}</button>
+              <span class="prefixes" [attr.aria-label]="'Services ' + servicePrefixes(c)">{{ servicePrefixes(c) }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="quiet">Tous les guichets sont occupés. Demandez au chef d’agence d’en libérer un.</p>
+      }
+    </section>
+  } @else if (counter()!.status === 'PAUSED' && !ticket()) {
+    <section class="idle">
+      <app-icon name="pause" [size]="40" />
+      <p class="headline">Guichet en pause</p>
+      <p class="quiet">Aucun client ne vous est proposé. Appuyez sur « Reprendre » pour recevoir le suivant.</p>
+    </section>
+  } @else if (ticket(); as t) {
+    <section class="ticket" [class.offer]="t.status === 'OFFERED'">
+      @switch (t.status) {
+        @case ('OFFERED') {
+          <p class="kicker"><app-icon name="bell" [size]="22" /> Une personne vous attend</p>
+        }
+        @case ('CALLED') {
+          <p class="kicker">Appel {{ t.callCount }} sur {{ maxCalls }}</p>
+        }
+        @case ('SERVING') {
+          <p class="kicker">Au guichet</p>
+        }
+      }
+      <p class="number">{{ t.number }}</p>
+      <p class="service">{{ serviceName(t.serviceId) }}</p>
+      @if (t.priority !== 'NORMAL') {
+        <p class="priority" [class.emergency]="t.priority === 'EMERGENCY'">{{ priorityLabels[t.priority] }}</p>
+      }
+
+      @if (t.status === 'OFFERED') {
+        <div class="countdown" role="timer" [attr.aria-label]="secondsLeft() + ' secondes pour répondre'">
+          <span class="track"><span class="fill" [style.transform]="'scaleX(' + offerShare() + ')'"></span></span>
+          <span class="secs">{{ secondsLeft() }} s</span>
+        </div>
+      }
+    </section>
+
+    <section class="actions">
+      @switch (t.status) {
+        @case ('OFFERED') {
+          @if (!rejecting()) {
+            <button class="btn btn-ok big" type="button" (click)="accept()" [disabled]="busy()">
+              <app-icon name="check" [size]="22" /> Accepter
+            </button>
+            <button class="btn big" type="button" (click)="rejecting.set(true)" [disabled]="busy()">
+              <app-icon name="close" [size]="22" /> Rejeter
+            </button>
+          } @else {
+            <form class="reject" (submit)="$event.preventDefault(); confirmReject()">
+              <h2>Rejeter {{ t.number }}</h2>
+              <div class="field">
+                <label for="reason">Motif</label>
+                <select id="reason" name="reason" [value]="reasonId()" (change)="reasonId.set(val($event))">
+                  <option value="">Autre motif</option>
+                  @for (r of reasons(); track r.id) {
+                    <option [value]="r.id">{{ r.label }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <label for="comment">Commentaire (obligatoire)</label>
+                <textarea id="comment" name="comment" rows="2" maxlength="500" required [value]="comment()" (input)="comment.set(val($event))"></textarea>
+              </div>
+              <fieldset>
+                <legend>Que devient le client ?</legend>
+                @for (o of outcomes; track o.value) {
+                  <label class="choice">
+                    <input type="radio" name="outcome" [value]="o.value" [checked]="outcome() === o.value" (change)="outcome.set(o.value)" />
+                    {{ o.label }}
+                  </label>
+                }
+              </fieldset>
+              @if (outcome() === 'TRANSFER') {
+                <div class="field">
+                  <label for="target">Service de destination</label>
+                  <select id="target" name="target" [value]="target()" (change)="target.set(val($event))">
+                    <option value="">Choisir un service</option>
+                    @for (s of transferTargets(); track s.id) {
+                      <option [value]="s.id">{{ s.prefix }} : {{ s.name.fr }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div class="row">
+                <button class="btn btn-primary" type="submit" [disabled]="busy() || !rejectValid()">Confirmer le rejet</button>
+                <button class="btn" type="button" (click)="rejecting.set(false)">Retour</button>
+              </div>
+            </form>
+          }
+        }
+        @case ('CALLED') {
+          <button class="btn btn-ok big" type="button" (click)="start()" [disabled]="busy()">
+            <app-icon name="check" [size]="22" /> Le client est là
+          </button>
+          <button class="btn big" type="button" (click)="recall()" [disabled]="busy() || !canRecall()">
+            <app-icon name="speaker" [size]="22" /> Rappeler
+          </button>
+          <button class="btn btn-danger big" type="button" (click)="noShow()" [disabled]="busy()">Absent</button>
+        }
+        @case ('SERVING') {
+          @if (!transferring()) {
+            <button class="btn btn-ok big" type="button" (click)="finish()" [disabled]="busy()">
+              <app-icon name="check" [size]="22" /> Terminer
+            </button>
+            <button class="btn big" type="button" (click)="startTransfer()" [disabled]="busy() || !transferTargets().length">Transférer</button>
+          } @else {
+            <form class="reject" (submit)="$event.preventDefault(); transfer()">
+              <h2>Transférer {{ t.number }}</h2>
+              <div class="field">
+                <label for="transfer-target">Service de destination</label>
+                <select id="transfer-target" name="target" [value]="target()" (change)="target.set(val($event))">
+                  <option value="">Choisir un service</option>
+                  @for (s of transferTargets(); track s.id) {
+                    <option [value]="s.id">{{ s.prefix }} : {{ s.name.fr }}</option>
+                  }
+                </select>
+              </div>
+              <div class="row">
+                <button class="btn btn-primary" type="submit" [disabled]="busy() || !target()">Confirmer le transfert</button>
+                <button class="btn" type="button" (click)="transferring.set(false)">Retour</button>
+              </div>
+            </form>
+          }
+        }
+      }
+    </section>
+  } @else {
+    <section class="idle">
+      <p class="headline">En attente du prochain client</p>
+      <p class="quiet">Le prochain client vous sera proposé ici, avec un signal sonore.</p>
+    </section>
+  }
+</main>

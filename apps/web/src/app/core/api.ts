@@ -1,0 +1,79 @@
+import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
+import type {
+  Counter,
+  CounterDisplayState,
+  Dashboard,
+  Device,
+  DisplayState,
+  KioskConfig,
+  RejectReason,
+  ServiceAdmin,
+  Ticket,
+  TicketReceipt,
+  User,
+} from './models';
+
+/** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
+@Injectable({ providedIn: 'root' })
+export class Api {
+  private readonly http = inject(HttpClient);
+  private get = <T>(url: string, params?: Record<string, string>) =>
+    firstValueFrom(this.http.get<T>(url, { params: params ? new HttpParams({ fromObject: params }) : undefined }));
+  private post = <T>(url: string, body: unknown = {}) => firstValueFrom(this.http.post<T>(url, body));
+  private patch = <T>(url: string, body: unknown) => firstValueFrom(this.http.patch<T>(url, body));
+  private put = <T>(url: string, body: unknown) => firstValueFrom(this.http.put<T>(url, body));
+  private del = <T>(url: string) => firstValueFrom(this.http.delete<T>(url));
+
+  // Borne et affichages
+  kiosk = (agencyId: string) => this.get<KioskConfig>(`/api/agencies/${agencyId}/kiosk`);
+  takeTicket = (agencyId: string, body: { serviceId: string; priority?: TicketPriority; language?: Language }) =>
+    this.post<TicketReceipt>(`/api/agencies/${agencyId}/tickets`, body);
+  display = (agencyId: string) => this.get<DisplayState>(`/api/agencies/${agencyId}/display`);
+  counterDisplay = (agencyId: string, counterId: string) =>
+    this.get<CounterDisplayState>(`/api/agencies/${agencyId}/counters/${counterId}/display`);
+
+  // Poste agent
+  services = (agencyId: string) => this.get<ServiceAdmin[]>(`/api/agencies/${agencyId}/services`);
+  counters = (agencyId: string) => this.get<Counter[]>(`/api/agencies/${agencyId}/counters`);
+  openCounter = (id: string) => this.post<Counter>(`/api/counters/${id}/open`);
+  pauseCounter = (id: string) => this.post<Counter>(`/api/counters/${id}/pause`);
+  closeCounter = (id: string) => this.post<Counter>(`/api/counters/${id}/close`);
+  currentTicket = async () => (await this.get<Ticket | null>('/api/agent/current')) || null;
+  rejectReasons = (agencyId: string) => this.get<RejectReason[]>(`/api/agencies/${agencyId}/reject-reasons`);
+  accept = (id: string) => this.post<Ticket>(`/api/tickets/${id}/accept`);
+  reject = (id: string, body: { comment: string; reasonId?: string; outcome?: RejectOutcome; targetServiceId?: string }) =>
+    this.post<Ticket>(`/api/tickets/${id}/reject`, body);
+  recall = (id: string) => this.post<Ticket>(`/api/tickets/${id}/recall`);
+  start = (id: string) => this.post<Ticket>(`/api/tickets/${id}/start`);
+  close = (id: string) => this.post<Ticket>(`/api/tickets/${id}/close`);
+  noShow = (id: string) => this.post<Ticket>(`/api/tickets/${id}/no-show`);
+  transfer = (id: string, targetServiceId: string) => this.post<Ticket>(`/api/tickets/${id}/transfer`, { targetServiceId });
+  hold = (id: string, comment?: string) => this.post<Ticket>(`/api/tickets/${id}/hold`, { comment });
+
+  // Supervision
+  queue = (agencyId: string) => this.get<Ticket[]>(`/api/agencies/${agencyId}/queue`);
+  dashboard = (agencyId: string) => this.get<Dashboard>(`/api/agencies/${agencyId}/dashboard`);
+  devices = (agencyId: string) => this.get<Device[]>(`/api/agencies/${agencyId}/devices`);
+  reportUrl = (agencyId: string, from: string, to: string, format: 'xlsx' | 'pdf') =>
+    `/api/agencies/${agencyId}/reports?from=${from}&to=${to}&format=${format}`;
+  reportFile = (agencyId: string, from: string, to: string, format: 'xlsx' | 'pdf') =>
+    firstValueFrom(this.http.get(this.reportUrl(agencyId, from, to, format), { responseType: 'blob' }));
+
+  // Administration
+  users = () => this.get<User[]>('/api/users');
+  createUser = (body: { email: string; fullName: string; password: string; roles: string[]; agencyId?: string }) =>
+    this.post<User>('/api/users', body);
+  updateUser = (id: string, body: Partial<Pick<User, 'fullName' | 'roles' | 'agencyId' | 'active'>>) =>
+    this.patch<User>(`/api/users/${id}`, body);
+  resetPassword = (id: string, password: string) => this.post(`/api/users/${id}/reset-password`, { password });
+  updateService = (id: string, body: Partial<Omit<ServiceAdmin, 'id' | 'agencyId' | 'prefix'>>) =>
+    this.patch<ServiceAdmin>(`/api/services/${id}`, body);
+  setCounterServices = (id: string, serviceIds: string[]) => this.put<Counter>(`/api/counters/${id}/services`, { serviceIds });
+  updateAgency = (id: string, body: { name?: string; kioskLocked?: boolean }) => this.patch(`/api/agencies/${id}`, body);
+  registerDevice = (agencyId: string, type: string, name: string) =>
+    this.post<{ device: Device; token: string }>(`/api/agencies/${agencyId}/devices`, { type, name });
+  removeDevice = (id: string) => this.del(`/api/devices/${id}`);
+}

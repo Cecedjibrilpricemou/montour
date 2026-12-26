@@ -1,0 +1,32 @@
+<main class="board">
+  <section class="now" data-testid="current" aria-live="assertive">
+    @if (current(); as c) {
+      @for (k of [c.ticketId + (c.callCount ?? 1)]; track k) {
+        <p class="number flash">{{ c.number }}</p>
+      }
+      <p class="counter"><app-icon name="back" [size]="64" [stroke]="2.5" class="arrow" />{{ c.counterLabel }}</p>
+      <p class="service">{{ c.serviceName }}</p>
+    } @else {
+      <p class="idle">Aucun numéro appelé pour le moment</p>
+    }
+  </section>
+
+  <aside class="history">
+    <h2>Appels précédents</h2>
+    <ol data-testid="recent">
+      @for (c of previous(); track c.ticketId) {
+        <li>
+          <span class="h-number">{{ c.number }}</span>
+          <span class="h-counter">{{ c.counterLabel }}</span>
+        </li>
+      }
+    </ol>
+  </aside>
+
+  <footer class="foot">
+    <time>{{ now().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }}</time>
+    @if (!conn?.connected()) {
+      <span class="offline" data-testid="offline"><app-icon name="wifi" [size]="20" /> Reconnexion au serveur…</span>
+    }
+  </footer>
+</main>

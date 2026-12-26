@@ -111,6 +111,36 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
 ### Bilan du lot 1
 Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette dans [lots.md](lots.md).
 
+### Lot 2.1 à 2.4 — Borne, écrans, connexion, poste agent (tests écrits avant le code)
+- Branche `lot2/frontend`. Angular 22 (composants autonomes, signaux, sans zone.js), tests
+  Vitest. Serveur de développement sur le port **4204** (3000 laissé aux autres projets),
+  avec un proxy vers l'API 3004 (`apps/web/proxy.conf.json`).
+- **Direction visuelle : la signalétique.** Bleu nuit `#1b2a4a`, jaune `#ffc72c` réservé aux
+  numéros sur fond sombre (lisible de loin, comme au grand écran), rouge pour les urgences,
+  vert pour la validation. Police Atkinson Hyperlegible, conçue pour la lisibilité, embarquée
+  dans l'application (aucune dépendance à Internet). Pictogrammes SVG intégrés.
+- **Langues locales** : la borne propose Français, Sosoxui, Maninkakan et Pular (nom de chaque
+  langue dans la langue elle-même). Les textes en langues locales **ne sont pas inventés** :
+  ils seront fournis et validés par des locuteurs natifs ; en attendant, la borne affiche le
+  français et les pictogrammes. Même règle pour les annonces vocales (voix enregistrées).
+- Borne : langue → service → priorité → ticket ; retour à l'accueil après 30 s sans contact ;
+  impression par le pont Electron `window.qmsKiosk` ou, à défaut, l'impression du navigateur
+  (gabarit 80 mm).
+- Grand écran : appel en cours et 4 précédents, carillon puis annonce en français si une voix
+  française est disponible. Sur le mini-PC, lancer Chromium avec
+  `--autoplay-policy=no-user-gesture-required`. Indicateur « hors ligne » et rechargement
+  complet à chaque reconnexion.
+- Écran de guichet : nouvelle route API `GET /agencies/{id}/counters/{id}/display` (test d'abord).
+- Poste agent : choix d'un guichet libre, carte « Une personne vous attend » avec signal sonore
+  et compte à rebours de 30 s, rejet avec commentaire obligatoire et motif (retour en file,
+  transfert ou annulation), rappel limité à 3 appels, « Le client est là », absent, terminer,
+  transférer. Pause et fermeture bloquées pendant un appel ou un service. Nouvelle route API
+  `GET /agencies/{id}/services` pour le personnel (la route de la borne est refusée quand la
+  borne est verrouillée).
+- Routes avec contrôle de rôle ; un test a montré qu'il fallait activer la liaison des
+  paramètres d'URL aux composants dans la configuration de test, comme dans l'application.
+- Vérification : `npm test` lance désormais aussi les tests web → API **83/83**, web **41/41**.
+
 ## Prochaines étapes
 - Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
-- Lot 2 : interfaces Angular (borne, poste agent, grand écran, écran de guichet, administration).
+- Lot 2 : supervision (2.6), administration (2.5), application Electron de la borne (2.7).

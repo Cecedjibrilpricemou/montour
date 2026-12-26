@@ -1,0 +1,97 @@
+@if (config(); as cfg) {
+  <main class="kiosk" [attr.lang]="lang()">
+    @switch (step()) {
+      @case ('language') {
+        <header class="welcome">
+          <p class="agency">{{ cfg.agencyName }}</p>
+          <h1>Bienvenue</h1>
+        </header>
+        <div class="languages" role="list">
+          @for (l of cfg.languages; track l) {
+            <button type="button" class="language" role="listitem" (click)="chooseLanguage(l)">
+              <app-icon name="speaker" [size]="40" />
+              <span>{{ languageNames[l] }}</span>
+            </button>
+          }
+        </div>
+      }
+
+      @case ('service') {
+        <nav class="bar">
+          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
+          <span class="current-lang">{{ languageNames[lang()] }}</span>
+        </nav>
+        <h1 class="question">Que venez-vous faire ?</h1>
+        <div class="tiles">
+          @for (s of cfg.services; track s.id) {
+            <button type="button" class="tile" [style.--tile]="s.color" (click)="chooseService(s)">
+              <span class="pictogram"><app-icon [name]="s.icon" [size]="88" [stroke]="1.75" /></span>
+              <span class="tile-name">{{ tr(s.name, lang()) }}</span>
+              @if (tr(s.name, lang()) !== s.name.fr) {
+                <span class="tile-fr">{{ s.name.fr }}</span>
+              }
+            </button>
+          }
+        </div>
+      }
+
+      @case ('priority') {
+        <nav class="bar">
+          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
+          <span class="current-lang">{{ tr(service()!.name, lang()) }}</span>
+        </nav>
+        <h1 class="question">Êtes-vous dans l’une de ces situations ?</h1>
+        <div class="priorities">
+          <button type="button" class="priority none" [disabled]="busy()" (click)="take('NORMAL')">
+            <app-icon name="none" [size]="56" />
+            <span>{{ priorityLabels.NORMAL }}</span>
+          </button>
+          @for (p of priorities(); track p) {
+            <button type="button" class="priority" [class.urgent]="p === 'EMERGENCY'" [disabled]="busy()" (click)="take(p)">
+              <app-icon [name]="priorityIcons[p] ?? 'none'" [size]="56" />
+              <span>{{ priorityLabels[p] }}</span>
+            </button>
+          }
+        </div>
+      }
+
+      @case ('ticket') {
+        @if (receipt(); as r) {
+          <section class="ticket-screen" aria-live="assertive">
+            <div class="ticket">
+              <p class="ticket-service">{{ r.serviceName }}</p>
+              <p class="ticket-number">{{ r.number }}</p>
+              <p class="ticket-ahead">
+                @if (r.peopleAhead === 0) {
+                  Vous êtes le prochain
+                } @else if (r.peopleAhead === 1) {
+                  1 personne devant vous
+                } @else {
+                  {{ r.peopleAhead }} personnes devant vous
+                }
+              </p>
+              <p class="ticket-wait">Attente estimée : {{ r.estimatedWaitMinutes }} min</p>
+            </div>
+            <p class="hint"><app-icon name="printer" [size]="28" /> Prenez votre ticket. Votre numéro sera appelé à l’écran.</p>
+            <button type="button" class="done" (click)="home()"><app-icon name="check" [size]="32" /> Terminé</button>
+          </section>
+        }
+      }
+
+      @case ('error') {
+        <section class="error-screen" role="alert">
+          <h1>Le ticket n’a pas pu être pris</h1>
+          <p>{{ error() }}</p>
+          <div class="error-actions">
+            <button type="button" class="done" (click)="retry()" [disabled]="busy()">Réessayer</button>
+            <button type="button" class="back" (click)="home()">Accueil</button>
+          </div>
+        </section>
+      }
+    }
+  </main>
+} @else {
+  <main class="kiosk loading" aria-busy="true">
+    <p>{{ unavailable() ? 'Borne momentanément indisponible. Adressez-vous à l’accueil.' : 'Chargement…' }}</p>
+  </main>
+}

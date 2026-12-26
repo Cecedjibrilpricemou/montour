@@ -11,7 +11,7 @@
     "dev:api": "npm run start:dev -w @qms/api",
     "dev:web": "npm start -w @qms/web",
     "build": "npm run build -w @qms/shared && npm run build -w @qms/api && npm run build -w @qms/web",
-    "test": "npm run build -w @qms/shared && npm test -w @qms/shared && npm test -w @qms/api",
+    "test": "npm run build -w @qms/shared && npm test -w @qms/shared && npm test -w @qms/api && npm test -w @qms/web",
     "db:migrate": "npm run db:migrate -w @qms/api",
     "db:seed": "npm run db:seed -w @qms/api"
   },

@@ -1,1 +1,162 @@
-/* You can add global styles to this file, and also import other style files */
+/*
+ * Jetons de style QMS — vocabulaire de la signalétique (gares, aéroports) :
+ * le numéro est le héros, les pictogrammes passent avant les mots.
+ * Police : Atkinson Hyperlegible Next (conçue pour la lisibilité, embarquée : fonctionne hors ligne).
+ */
+@use '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
+
+:root {
+  --ink: #1b2a4a; /* texte, fonds des écrans d'appel */
+  --ink-2: #4a5875; /* texte secondaire */
+  --paper: #f5f7fa; /* fond des postes de travail */
+  --surface: #ffffff;
+  --line: #d5dbe5;
+  --signal: #ffc72c; /* numéros appelés, sur fond sombre uniquement */
+  --alert: #c8102e;
+  --ok: #1e7f4f;
+  --focus: #1f6feb;
+
+  --font: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
+  /* échelle typographique (rapport 1,333) */
+  --t-1: 0.875rem;
+  --t0: 1rem;
+  --t1: 1.333rem;
+  --t2: 1.777rem;
+  --t3: 2.369rem;
+  --t4: 3.157rem;
+  --t5: 4.209rem;
+
+  --r-s: 6px;
+  --r-m: 14px;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font);
+  font-size: var(--t0);
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Boutons des postes de travail */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--r-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-weight: 600;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.btn-ok {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+.btn-danger {
+  color: var(--alert);
+  border-color: currentColor;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+.field label {
+  font-weight: 600;
+  font-size: var(--t-1);
+}
+.field input,
+.field select,
+.field textarea {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--surface);
+}
+
+.error {
+  color: var(--alert);
+  font-weight: 600;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Impression du ticket (navigateur, hors borne Electron) : papier de 80 mm */
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 4mm;
+  }
+  body > *:not(.print-ticket) {
+    display: none !important;
+  }
+}

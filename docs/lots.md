@@ -35,15 +35,15 @@ sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger comp
 
 Branche : `lot2/frontend`
 
-| # | Livrable | Slides |
-|---|----------|--------|
-| 2.1 | Borne tactile : langue, services en pictogrammes, priorités, ticket imprimé, retour à l'accueil après 30 s | 6, 12 |
-| 2.2 | Poste agent : alerte, accepter / rejeter avec motif, appeler, rappeler, transférer, pause | 3, 6 |
-| 2.3 | Grand écran d'appel : numéro, guichet, 5 derniers appels, annonce sonore | 6, 12 |
-| 2.4 | Écran de guichet : numéro en cours, ouvert / fermé | 6, 12 |
-| 2.5 | Administration : services, guichets, utilisateurs, rôles, motifs de rejet | 6, 11 |
-| 2.6 | Tableau de bord superviseur en direct | 6, 12 |
-| 2.7 | Application Electron de la borne : impression ESC/POS, état de l'imprimante, mode kiosque | 12, 13 |
+| # | Livrable | Slides | État |
+|---|----------|--------|------|
+| 2.1 | Borne tactile : langue, services en pictogrammes, priorités, ticket imprimé, retour à l'accueil après 30 s | 6, 12 | ✅ |
+| 2.2 | Poste agent : alerte, accepter / rejeter avec motif, appeler, rappeler, transférer, pause | 3, 6 | ✅ |
+| 2.3 | Grand écran d'appel : numéro, guichet, 5 derniers appels, annonce sonore | 6, 12 | ✅ |
+| 2.4 | Écran de guichet : numéro en cours, ouvert / fermé | 6, 12 | ✅ |
+| 2.5 | Administration : services, guichets, utilisateurs, rôles, motifs de rejet | 6, 11 | à faire |
+| 2.6 | Tableau de bord superviseur en direct | 6, 12 | à faire |
+| 2.7 | Application Electron de la borne : impression ESC/POS, état de l'imprimante, mode kiosque | 12, 13 | à faire |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;
 fonctionnement complet sans Internet sur le réseau local ; 2 semaines de pilote.

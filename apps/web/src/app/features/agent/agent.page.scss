@@ -1,0 +1,73 @@
+:host { display: flex; flex-direction: column; min-height: 100dvh; }
+
+.bar {
+  display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; justify-content: space-between;
+  padding: 0.75rem clamp(1rem, 3vw, 2rem);
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.where, .who { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.where h1 { font-size: var(--t2); line-height: 1.1; }
+.state {
+  padding: 0.2rem 0.65rem; border-radius: 999px; font-size: var(--t-1); font-weight: 700;
+  background: #e3f3ea; color: var(--ok);
+  &.paused { background: #fff1d6; color: #7a5200; }
+}
+.offline { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--alert); font-weight: 700; font-size: var(--t-1); }
+.name { color: var(--ink-2); }
+.btn.link { border-color: transparent; background: none; text-decoration: underline; }
+
+.desk {
+  flex: 1; display: grid; align-content: start; justify-items: center; gap: 1.5rem;
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 3vw, 2rem);
+}
+.banner { width: min(720px, 100%); padding: 0.75rem 1rem; background: #fdecee; border-radius: var(--r-s); }
+.quiet { color: var(--ink-2); margin: 0; }
+
+.choose { width: min(720px, 100%); }
+.choose h2 { font-size: var(--t2); margin-bottom: 1rem; }
+.choose ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.choose li { display: flex; align-items: center; gap: 1rem; }
+.btn.counter { min-width: 14rem; justify-content: flex-start; font-size: var(--t1); padding: 0.9rem 1.2rem; }
+.prefixes { color: var(--ink-2); letter-spacing: 0.15em; font-weight: 700; }
+
+.idle {
+  width: min(720px, 100%); display: grid; justify-items: center; gap: 0.5rem; text-align: center;
+  padding: clamp(2.5rem, 8vw, 5rem) 1.5rem; border: 2px dashed var(--line); border-radius: var(--r-m); color: var(--ink-2);
+}
+.headline { margin: 0; font-size: var(--t3); font-weight: 700; color: var(--ink); }
+
+/* Le numéro se lit comme sur le grand écran : jaune sur fond sombre. */
+.ticket {
+  width: min(720px, 100%); display: grid; justify-items: center; text-align: center; gap: 0.25rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem); border-radius: var(--r-m); background: var(--ink); color: #fff;
+  p { margin: 0; }
+  &.offer { animation: arrive 360ms ease-out; box-shadow: 0 0 0 6px rgba(255, 199, 44, 0.35); }
+}
+.kicker { display: inline-flex; align-items: center; gap: 0.5rem; font-size: var(--t1); font-weight: 700; }
+.offer .kicker { color: var(--signal); }
+.number { font-size: clamp(4rem, 14vw, 8rem); font-weight: 800; line-height: 1; color: var(--signal); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.service { font-size: var(--t2); opacity: 0.9; }
+.priority {
+  margin-top: 0.5rem !important; padding: 0.25rem 0.8rem; border-radius: 999px; background: rgba(255, 255, 255, 0.14); font-weight: 700;
+  &.emergency { background: var(--alert); }
+}
+.countdown { width: 100%; max-width: 420px; display: flex; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
+.track { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.fill { display: block; height: 100%; background: var(--signal); transform-origin: left; transition: transform 1s linear; }
+.secs { min-width: 3ch; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.actions { width: min(720px, 100%); display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center; }
+.btn.big { flex: 1 1 12rem; justify-content: center; font-size: var(--t1); padding: 1rem 1.25rem; }
+
+.reject {
+  width: 100%; display: grid; gap: 1rem; padding: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m);
+  h2 { font-size: var(--t1); }
+  fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+  legend { font-size: var(--t-1); font-weight: 700; margin-bottom: 0.3rem; }
+}
+.choice { display: flex; align-items: center; gap: 0.5rem; }
+.choice input { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); }
+.row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+
+@keyframes arrive { from { transform: scale(0.97); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ticket.offer { animation: none; } .fill { transition: none; } }
