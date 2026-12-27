@@ -191,7 +191,7 @@ describe('Borne (slides 3, 6 et 12)', () => {
   });
 
   describe('beaucoup de services (hôpital)', () => {
-    const NAMES = ['Accueil', 'Consultation', 'Laboratoire', 'Pharmacie', 'Caisse', 'Radiologie', 'Maternité',
+    const NAMES = ['Urgences', 'Consultation', 'Laboratoire', 'Pharmacie', 'Caisse', 'Radiologie', 'Maternité',
       'Pédiatrie', 'Dentiste', 'Ophtalmologie', 'Cardiologie', 'Vaccination', 'Kinésithérapie', 'Résultats d’analyses'];
     const services: KioskService[] = NAMES.map((n, i) => ({
       id: `s${i}`, prefix: String.fromCharCode(65 + i), name: { fr: n }, icon: 'info', color: '#1f6feb',

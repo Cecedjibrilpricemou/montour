@@ -9,8 +9,8 @@ describe('Voix de la borne (français)', () => {
   });
 
   it('plusieurs pages : indique comment voir les autres services', () => {
-    expect(servicesPhrase(['Accueil', 'Pharmacie'], true)).toBe(
-      'Choisissez votre service : Accueil ou Pharmacie. Touchez celui qui vous concerne. Pour les autres services, touchez : Autres services.',
+    expect(servicesPhrase(['Consultation', 'Pharmacie'], true)).toBe(
+      'Choisissez votre service : Consultation ou Pharmacie. Touchez celui qui vous concerne. Pour les autres services, touchez : Autres services.',
     );
   });
 

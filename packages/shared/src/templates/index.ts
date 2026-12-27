@@ -34,11 +34,14 @@ export const BANK_TEMPLATE: SectorTemplate = {
   },
 };
 
+/*
+ * Pas de service « Accueil » : la borne est l'accueil, le visiteur y prend son ticket ; une tuile
+ * « Accueil » sur la borne n'aurait pas de sens (retour du client, 27/12/2026).
+ */
 export const HOSPITAL_TEMPLATE: SectorTemplate = {
   sector: 'HOSPITAL',
   label: 'Hôpital',
   services: [
-    { prefix: 'A', name: { fr: 'Accueil' }, icon: 'reception', color: '#1f6feb', avgServiceMinutes: 3 },
     { prefix: 'U', name: { fr: 'Urgences' }, icon: 'emergency', color: '#cf222e', avgServiceMinutes: 15 },
     { prefix: 'M', name: { fr: 'Consultation' }, icon: 'doctor', color: '#2da44e', avgServiceMinutes: 15 },
     { prefix: 'L', name: { fr: 'Laboratoire' }, icon: 'lab', color: '#8250df', avgServiceMinutes: 8 },
@@ -57,7 +60,6 @@ export const CLINIC_TEMPLATE: SectorTemplate = {
   sector: 'CLINIC',
   label: 'Clinique',
   services: [
-    { prefix: 'A', name: { fr: 'Accueil' }, icon: 'reception', color: '#1f6feb', avgServiceMinutes: 3 },
     { prefix: 'M', name: { fr: 'Consultation' }, icon: 'doctor', color: '#2da44e', avgServiceMinutes: 20 },
     { prefix: 'L', name: { fr: 'Laboratoire' }, icon: 'lab', color: '#8250df', avgServiceMinutes: 8 },
     { prefix: 'C', name: { fr: 'Caisse' }, icon: 'cash', color: '#57606a', avgServiceMinutes: 3 },

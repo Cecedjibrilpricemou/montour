@@ -616,6 +616,16 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   « Accueil » ou « Radiologie ». La borne dit désormais « Choisissez votre service » (titre et
   voix), valable pour la banque comme pour l'hôpital. Web 241/241.
 
+### Plus de service « Accueil » sur la borne (27/12/2026)
+- Question du client : le visiteur doit-il toucher « Accueil » alors qu'il est déjà à l'accueil ?
+  Non : la borne est l'accueil, c'est là qu'il prend son ticket. Les modèles hôpital et clinique
+  ne proposent plus ce service (il venait de la slide 4 du cahier des charges).
+- Migration `0009_sans_service_accueil` : retire « Accueil » des secteurs hôpital et clinique déjà
+  en base, sans toucher aux autres services ni aux agences existantes (leur administrateur peut
+  retirer ce service). Appliquée à la base de développement.
+- Tests : paquet partagé 58/58 (1 nouveau), API secteurs, organisations, clients, file 62/62,
+  web 241/241.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

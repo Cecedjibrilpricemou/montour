@@ -64,6 +64,13 @@
       "when": 1798321560169,
       "tag": "0008_sectors_and_client_colors",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798391860538,
+      "tag": "0009_sans_service_accueil",
+      "breakpoints": true
     }
   ]
 }
