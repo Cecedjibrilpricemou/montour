@@ -171,6 +171,13 @@ export interface KioskService {
   color: string;
 }
 
+/** Rendez-vous reconnu à la borne : jamais le téléphone ni le motif. */
+export interface KioskVisit {
+  visitorName: string;
+  hostName: string;
+  status: string;
+}
+
 export interface KioskConfig {
   agencyId: string;
   agencyName: string;

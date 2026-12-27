@@ -16,6 +16,21 @@
             </button>
           }
         </div>
+        <button type="button" class="appointment" (click)="openVisit()">
+          <app-icon name="clock" [size]="40" />
+          <span class="appointment-text">
+            <span>J’ai un rendez-vous</span>
+            <small>Scannez le QR code reçu par e-mail ou tapez votre code</small>
+          </span>
+        </button>
+      }
+
+      @case ('visit') {
+        <nav class="bar">
+          <button type="button" class="back" (click)="home()"><app-icon name="back" [size]="32" /> Retour</button>
+          <span class="bar-end"><ng-container *ngTemplateOutlet="listen" /></span>
+        </nav>
+        <app-kiosk-visit [agencyId]="agencyId()" (closed)="home()" />
       }
 
       @case ('service') {

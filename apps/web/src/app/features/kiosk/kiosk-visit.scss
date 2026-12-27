@@ -1,0 +1,265 @@
+/* Écran « J'ai un rendez-vous » de la borne : au doigt, debout, cibles de 64 px au moins. */
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 2.5vh, 1.5rem);
+}
+
+.question {
+  font-size: var(--t4);
+  font-weight: 800;
+}
+
+.methods {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1rem, 2.5vw, 2rem);
+}
+@media (orientation: portrait) {
+  .methods {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 4fr) minmax(0, 6fr);
+  }
+}
+
+.method {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--r-l);
+}
+.method h2 {
+  font-size: var(--t2);
+  font-weight: 800;
+}
+
+/* Viseur : image de la caméra en miroir (geste naturel), coins au jaune du signal. */
+.viewfinder {
+  position: relative;
+  flex: 1;
+  min-height: 160px;
+  overflow: hidden;
+  border-radius: var(--r-m);
+  background: var(--brand);
+}
+.viewfinder video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+.viewfinder[data-camera='off'] video {
+  display: none;
+}
+.corners {
+  position: absolute;
+  inset: 14%;
+  --c: var(--signal);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 2.5rem 6px,
+    linear-gradient(var(--c), var(--c)) top left / 6px 2.5rem,
+    linear-gradient(var(--c), var(--c)) top right / 2.5rem 6px,
+    linear-gradient(var(--c), var(--c)) top right / 6px 2.5rem,
+    linear-gradient(var(--c), var(--c)) bottom left / 2.5rem 6px,
+    linear-gradient(var(--c), var(--c)) bottom left / 6px 2.5rem,
+    linear-gradient(var(--c), var(--c)) bottom right / 2.5rem 6px,
+    linear-gradient(var(--c), var(--c)) bottom right / 6px 2.5rem;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.viewfinder[data-camera='off'] .corners {
+  opacity: 0.35;
+}
+.no-camera {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  text-align: center;
+  font-size: var(--t1);
+  font-weight: 700;
+  color: var(--brand-ink);
+}
+.help {
+  font-size: var(--t1);
+  color: var(--ink-2);
+}
+
+/* Code : 8 cases, deux groupes de 4, comme sur l'e-mail. */
+.code {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.25rem, 0.6vw, 0.5rem);
+  font-size: var(--t4);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cell {
+  display: grid;
+  place-items: center;
+  width: 1.45em;
+  height: 1.7em;
+  border-radius: var(--r-s);
+  border: 2px solid var(--line);
+  background: var(--paper);
+}
+.cell.filled {
+  border-color: var(--brand);
+}
+.dash {
+  color: var(--ink-2);
+  padding: 0 0.15em;
+}
+
+.keys {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  /* 5 rangées qui se partagent la place : le clavier ne déborde jamais sur « Valider ». */
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: clamp(0.35rem, 0.8vw, 0.6rem);
+}
+.key {
+  font-size: var(--t2);
+  font-weight: 800;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+  color: inherit;
+}
+.key:active:not(:disabled) {
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+.key:disabled {
+  opacity: 0.45;
+}
+.key.erase {
+  grid-column: span 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: var(--t1);
+}
+.validate {
+  min-height: 80px;
+  font-size: var(--t2);
+  font-weight: 800;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border: 0;
+  border-radius: var(--r-m);
+}
+.validate:disabled {
+  opacity: 0.4;
+}
+
+.problem {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  font-size: var(--t1);
+  font-weight: 700;
+  color: var(--alert);
+  background: var(--alert-soft);
+  border: 2px solid var(--alert);
+  border-radius: var(--r-m);
+}
+.problem-help {
+  display: block;
+  margin-top: 0.25rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.arrived {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 2.5vh, 1.5rem);
+  text-align: center;
+}
+.arrived-mark {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  border-radius: 50%;
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+.arrived h1 {
+  font-size: var(--t5);
+  font-weight: 800;
+}
+.arrived-lead {
+  font-size: var(--t3);
+  font-weight: 700;
+}
+.arrived-next {
+  font-size: var(--t2);
+  color: var(--ink-2);
+}
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 80px;
+  margin-top: 1rem;
+  padding: 0 2.5rem;
+  font-size: var(--t2);
+  font-weight: 800;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border: 0;
+  border-radius: 999px;
+}
+
+/* Écran bas (borne de 19 pouces couchée, fenêtre réduite) : on garde la place pour les touches. */
+@media (max-height: 820px) {
+  /* Les titres des deux cadres suffisent ; « Retour » reste en haut. */
+  .question {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .method {
+    gap: 0.6rem;
+    padding: 0.9rem 1rem;
+  }
+  .method h2 {
+    font-size: var(--t1);
+  }
+  .code {
+    font-size: var(--t3);
+  }
+  .help {
+    font-size: var(--t0);
+  }
+  .validate {
+    min-height: 64px;
+  }
+}

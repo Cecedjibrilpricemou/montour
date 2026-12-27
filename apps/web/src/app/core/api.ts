@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, NewService, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +28,9 @@ export class Api {
   kiosk = (agencyId: string) => this.get<KioskConfig>(`/api/agencies/${agencyId}/kiosk`);
   takeTicket = (agencyId: string, body: { serviceId: string; priority?: TicketPriority; language?: Language }) =>
     this.post<TicketReceipt>(`/api/agencies/${agencyId}/tickets`, body);
+  /** Rendez-vous : code de la carte (QR code lu ou tapé) ; la personne visitée est prévenue. */
+  kioskVisitCheckIn = (agencyId: string, code: string) =>
+    this.post<KioskVisit>(`/api/agencies/${agencyId}/kiosk/visits/check-in`, { code });
   display = (agencyId: string) => this.get<DisplayState>(`/api/agencies/${agencyId}/display`);
   /** Couleurs du client de l'agence (borne, écrans) ; `color` null : celles de la plateforme. */
   agencyBrand = (agencyId: string) => this.get<{ color: string | null; accent: string | null }>(`/api/agencies/${agencyId}/brand`);

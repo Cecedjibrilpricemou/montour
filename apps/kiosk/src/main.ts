@@ -15,6 +15,7 @@ import { startHeartbeat } from './heartbeat.ts';
 import { printTicket } from './print.ts';
 import { createPrinter } from './printer.ts';
 import { createServerTrust } from './trust.ts';
+import { allowPermission, allowPermissionCheck } from './permissions.ts';
 import { configFromSetup, resolveConfigPath, type SetupForm } from './setup.ts';
 import { SETUP_PAGE } from './setup-page.ts';
 
@@ -181,6 +182,13 @@ app.whenReady().then(() => {
       return;
     }
   }
+
+  // Caméra pour le QR code des rendez-vous, rien d'autre (voir permissions.ts).
+  const serverUrl = cfg.serverUrl;
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, done, details) =>
+    done(allowPermission(permission, details.requestingUrl, serverUrl, 'mediaTypes' in details ? (details.mediaTypes ?? []) : [])),
+  );
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => allowPermissionCheck(permission, origin, serverUrl));
 
   const printer = createPrinter(cfg.printer);
   ipcMain.handle('qms:print-ticket', async (_e, ticket: unknown) => {

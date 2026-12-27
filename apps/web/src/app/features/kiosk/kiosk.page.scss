@@ -87,6 +87,57 @@
   color: var(--brand-ink);
 }
 
+/* Rendez-vous : à part des langues, sur toute la largeur, pour qu'on ne le prenne pas pour une langue. */
+.appointment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  min-height: clamp(88px, 13vh, 128px);
+  padding: 0 1.5rem;
+  text-align: left;
+  font-size: var(--t2);
+  font-weight: 800;
+  color: var(--brand);
+  background: var(--paper);
+  border: 3px dashed var(--brand);
+  border-radius: var(--r-m);
+}
+.appointment-text {
+  display: grid;
+  gap: 0.2rem;
+}
+.appointment-text small {
+  font-size: var(--t0, 1rem);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.appointment:active {
+  background: var(--brand);
+  color: var(--brand-ink);
+  border-style: solid;
+}
+
+/* Écran bas : l'accueil se resserre pour que langues et rendez-vous tiennent sans se chevaucher. */
+@media (max-height: 820px) {
+  .welcome {
+    padding-top: clamp(1rem, 4vh, 2rem);
+    padding-bottom: clamp(1rem, 3vh, 1.5rem);
+  }
+  .ticket-mark {
+    display: none;
+  }
+  .welcome h1 {
+    font-size: var(--t4);
+  }
+  .language {
+    min-height: clamp(72px, 13vh, 160px);
+  }
+  .appointment {
+    min-height: 80px;
+  }
+}
+
 .bar {
   display: flex;
   justify-content: space-between;

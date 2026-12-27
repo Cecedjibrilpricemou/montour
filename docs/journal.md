@@ -658,6 +658,16 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   stricte (jour passé : « n'est plus valable », jour à venir : « présentez-vous ce jour-là ») ;
   l'heure ne bloque pas, l'hôte reçoit l'écart (en avance, en retard) et décide ; à la borne,
   « J'ai un rendez-vous » : scanner le QR code ou taper le code. Tests visites 22/22.
+- Borne : bouton « J'ai un rendez-vous » sur l'écran d'accueil ; écran à deux cadres (« Scannez
+  votre QR code » avec l'image de la caméra, « Ou tapez votre code » avec 8 cases et un clavier) ;
+  un lecteur USB marche aussi. Lecture du QR code par jsQR (Chrome sous Windows n'a pas de lecteur
+  intégré). Borne Windows : seule la caméra est accordée, à la page du serveur configuré.
+- Vérifié dans le navigateur avec une caméra simulée qui montre le QR code d'un rendez-vous
+  d'essai : lu en moins de 3 s, « Bienvenue, … », l'hôte reçoit « Prévu à 12:00, arrivé(e) à
+  18:38 : en retard de 6 h 39 min ». Code d'un jour à venir : « présentez-vous ce jour-là ». Écran
+  bas (650 px) : en-tête resserré, touches de 118 × 55 px, message d'erreur sous le viseur pour ne
+  pas écraser le clavier. Rendez-vous d'essai supprimés de la base ensuite ; aucun e-mail envoyé.
+- Tests : web 248/248 (7 nouveaux), borne Windows 38/38 (4 nouveaux).
 - Suite : écrans « Mes visiteurs » (messagerie), « Accueil des visiteurs », page
   de réponse `/visite/…`, parcours de la borne ; relance de l'hôte après 5 min sans réponse.
 

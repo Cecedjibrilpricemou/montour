@@ -36,6 +36,16 @@ export function ticketPhrase(r: { number: string; serviceName: string; peopleAhe
   return `Votre numéro est ${n}, pour ${r.serviceName}. Je répète : ${n}. ${ahead} ${end}`;
 }
 
+/** « J'ai un rendez-vous » : les deux façons de donner son code. */
+export function visitScanPhrase(): string {
+  return 'Vous avez un rendez-vous : présentez devant la caméra le QR code reçu par e-mail, ou tapez votre code, puis touchez : Valider.';
+}
+
+/** Rendez-vous reconnu : la personne visitée est prévenue. */
+export function visitArrivedPhrase(hostName: string): string {
+  return `Bienvenue. Nous avons prévenu ${hostName} de votre arrivée. Installez-vous : on viendra vous chercher.`;
+}
+
 /**
  * Voix de la borne (slide 6 : pictogrammes avec audio), en français avec la voix du poste.
  * Sans voix française installée, la borne reste muette plutôt que de parler avec un accent

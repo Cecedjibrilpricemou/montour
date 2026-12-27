@@ -8,6 +8,7 @@ import {
   OnDestroy,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import type { Language, TicketPriority } from '@qms/shared';
@@ -20,9 +21,10 @@ import type { KioskConfig, KioskService, TicketReceipt } from '../../core/models
 import { TicketPrinter } from '../../core/ticket-printer';
 import { KioskVoice, priorityPhrase, servicesPhrase, ticketPhrase } from '../../core/kiosk-voice';
 import { serviceLayout } from './kiosk-layout';
+import { KioskVisitPanel } from './kiosk-visit';
 import { Icon } from '../../ui/icon';
 
-type Step = 'language' | 'service' | 'priority' | 'ticket' | 'error';
+type Step = 'language' | 'service' | 'priority' | 'ticket' | 'error' | 'visit';
 
 /** Délai sans action avant le retour à l'accueil (slide 12). */
 export const IDLE_MS = 30_000;
@@ -45,7 +47,7 @@ const ICON_SIZE = { large: 88, medium: 68, compact: 52 } as const;
  */
 @Component({
   selector: 'app-kiosk',
-  imports: [Icon, NgTemplateOutlet],
+  imports: [Icon, NgTemplateOutlet, KioskVisitPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './kiosk.page.html',
   styleUrl: './kiosk.page.scss',
@@ -94,6 +96,8 @@ export class KioskPage implements OnInit, OnDestroy {
     (this.config()?.priorities ?? []).filter((p) => SELF_SERVICE_PRIORITIES.includes(p)),
   );
 
+  private readonly visit = viewChild(KioskVisitPanel);
+
   private idleTimer?: ReturnType<typeof setTimeout>;
   private retryTimer?: ReturnType<typeof setTimeout>;
 
@@ -140,6 +144,12 @@ export class KioskPage implements OnInit, OnDestroy {
     this.replay();
   }
 
+  /** « J'ai un rendez-vous » : QR code ou code de la carte reçue par e-mail (slide 8), en français. */
+  protected openVisit(): void {
+    this.lang.set('fr');
+    this.step.set('visit');
+  }
+
   protected chooseService(s: KioskService): void {
     this.service.set(s);
     if (this.priorities().length) {
@@ -166,7 +176,9 @@ export class KioskPage implements OnInit, OnDestroy {
   protected replay(): void {
     if (!this.speaks()) return;
     const step = this.step();
-    if (step === 'service') {
+    if (step === 'visit') {
+      this.visit()?.replay();
+    } else if (step === 'service') {
       const names = this.pageServices().map((s) => tr(s.name, this.lang()));
       this.voice.speak(servicesPhrase(names, this.layout().pages > 1));
     } else if (step === 'priority') {
