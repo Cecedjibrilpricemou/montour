@@ -405,6 +405,15 @@ du serveur central) vont dans le **journal du serveur**, jamais dans la réponse
 - Saisie refusée par la validation : les messages écrits en français dans les DTO sont rendus tels
   quels ; sinon `message` vaut « Certaines informations ne sont pas valides. Vérifiez la saisie
   puis réessayez. » Les messages techniques du validateur sont dans `details` (intégrateurs).
+- **Règles de saisie** (communes au serveur et à l'application, `packages/shared/src/contact.ts`) :
+  - prénom et nom (`fullName`, `visitorName`) : deux mots de 2 lettres au moins, lettres, espaces,
+    `-`, `'`, `.` ; 80 caractères au plus ; les espaces en trop sont retirés ;
+  - e-mail : adresse valide, enregistrée en minuscules ;
+  - téléphone (`visitorPhone`, `phone` du ticket) : numéro guinéen de 9 chiffres (6… mobile, 3… fixe),
+    accepté avec ou sans `+224` / `00224`, espaces ou tirets ; **enregistré et renvoyé
+    `+224 625-45-33-44`**.
+  Exemple de refus : `400` « Indiquez un numéro guinéen à 9 chiffres, par exemple 625-45-33-44
+  (+224 est ajouté automatiquement). »
 - L'application web filtre aussi : un message technique (anglais, nom de variable, code système,
   adresse, trace) ou une erreur réseau est remplacé par une phrase claire selon le statut
   (`apps/web/src/app/core/api-message.ts`).

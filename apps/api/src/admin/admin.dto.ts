@@ -4,7 +4,6 @@ import {
   ArrayUnique,
   IsArray,
   IsBoolean,
-  IsEmail,
   IsHexColor,
   IsIn,
   IsInt,
@@ -21,19 +20,18 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { SERVICE_ICONS } from '@qms/shared';
+import { EmailAddress, PersonName } from '../contact-rules.js';
 import { Role } from '@qms/shared';
 
 const ROLES = Object.values(Role);
 
 export class CreateUserDto {
   @ApiProperty({ example: 'agent3@banque.gn' })
-  @IsEmail()
+  @EmailAddress()
   email: string;
 
-  @ApiProperty({ example: 'Mariama Diallo' })
-  @IsString()
-  @MinLength(2)
-  @MaxLength(120)
+  @ApiProperty({ example: 'Mariama Diallo', description: 'Prénom et nom, 2 lettres au moins chacun' })
+  @PersonName()
   fullName: string;
 
   // Pas de mot de passe : le serveur le génère et l'envoie par e-mail au titulaire.
@@ -66,17 +64,14 @@ export class CreateUserDto {
 /** Adresse corrigée par l'administrateur : un nouvel accès part vers elle. */
 export class ChangeEmailDto {
   @ApiProperty({ example: 'agent3@banque.gn' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
-  @IsEmail({}, { message: 'Indiquez une adresse e-mail valide (exemple : prenom.nom@banque.gn).' })
+  @EmailAddress()
   email: string;
 }
 
 export class UpdateUserDto {
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Prénom et nom, 2 lettres au moins chacun' })
   @IsOptional()
-  @IsString()
-  @MinLength(2)
-  @MaxLength(120)
+  @PersonName()
   fullName?: string;
 
   @ApiPropertyOptional({ enum: ROLES, isArray: true })

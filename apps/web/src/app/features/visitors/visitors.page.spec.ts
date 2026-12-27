@@ -16,7 +16,7 @@ const visit = (over: Partial<Visit> = {}): Visit => ({
   kind: 'INVITED',
   status: 'EXPECTED',
   visitorName: 'Alpha Bah',
-  visitorPhone: '+224 620 00 00 01',
+  visitorPhone: '+224 620-00-00-01',
   visitorEmail: 'alpha@visiteur.test',
   purpose: 'Signature du contrat',
   scheduledAt: at('15:00'),
@@ -84,6 +84,8 @@ describe('Mes visiteurs', () => {
     expect(send().disabled).toBe(true);
     await p.type('#v-name', 'Alpha Bah');
     await p.type('#v-phone', '+224 620 00 00 01');
+    // Le numéro collé avec +224 est remis au format local, tirets compris.
+    expect((p.el.querySelector('#v-phone') as HTMLInputElement).value).toBe('620-00-00-01');
     await p.type('#v-purpose', 'Signature du contrat');
     await p.type('#v-date', day(1));
     await p.type('#v-time', '10:30');
@@ -98,7 +100,7 @@ describe('Mes visiteurs', () => {
     expect(req.request.body).toEqual({
       agencyId: 'a1',
       visitorName: 'Alpha Bah',
-      visitorPhone: '+224 620 00 00 01',
+      visitorPhone: '+224 620-00-00-01',
       visitorEmail: 'alpha@visiteur.test',
       purpose: 'Signature du contrat',
       scheduledAt: at('10:30', 1),
@@ -110,6 +112,52 @@ describe('Mes visiteurs', () => {
     expect(p.el.querySelector('#v-name')).toBeNull();
     expect(p.el.textContent).toContain('Demain');
     expect(p.el.textContent).toContain('10:30');
+  });
+
+  it('règles de saisie : prénom et nom, téléphone guinéen, e-mail valide — message sous le champ quitté', async () => {
+    const p = await setup();
+    await p.click('Nouveau rendez-vous');
+    const blur = async (sel: string) => {
+      p.el.querySelector(sel)!.dispatchEvent(new Event('blur'));
+      await p.flush();
+    };
+    const err = (id: string) => p.el.querySelector(`#${id}`)?.textContent?.trim() ?? null;
+    // +224 est affiché devant le champ ; les tirets se placent pendant la saisie.
+    expect(p.el.querySelector('.prefix')?.textContent).toBe('+224');
+    await p.type('#v-phone', '62545');
+    expect((p.el.querySelector('#v-phone') as HTMLInputElement).value).toBe('625-45');
+    // Pas de message tant que le champ n'a pas été quitté.
+    expect(err('v-phone-error')).toBeNull();
+    await blur('#v-phone');
+    expect(err('v-phone-error')).toBe('Indiquez un numéro guinéen à 9 chiffres, par exemple 625-45-33-44 (+224 est ajouté automatiquement).');
+    expect(p.el.querySelector('#v-phone')!.getAttribute('aria-describedby')).toBe('v-phone-error');
+    await p.type('#v-phone', '625453344');
+    expect((p.el.querySelector('#v-phone') as HTMLInputElement).value).toBe('625-45-33-44');
+    expect(err('v-phone-error')).toBeNull();
+
+    await p.type('#v-name', 'Alpha');
+    await blur('#v-name');
+    expect(err('v-name-error')).toBe('Indiquez le prénom et le nom, de 2 lettres au moins chacun (par exemple : Mariama Diallo).');
+    expect(p.el.querySelector('#v-name')!.getAttribute('aria-invalid')).toBe('true');
+    await p.type('#v-name', 'Alpha B4h');
+    expect(err('v-name-error')).toBe('Le nom ne peut contenir que des lettres, des espaces, des traits d’union et des apostrophes.');
+    await p.type('#v-name', 'Alpha  Bah');
+    expect(err('v-name-error')).toBeNull();
+
+    await p.type('#v-email', 'alpha@visiteur');
+    await blur('#v-email');
+    expect(err('v-email-error')).toBe('Indiquez une adresse e-mail valide (par exemple : prenom.nom@banque.gn).');
+    await p.type('#v-purpose', 'Contrat');
+    await p.type('#v-date', day());
+    await p.type('#v-time', '16:00');
+    expect(p.button('Envoyer le rendez-vous')!.disabled).toBe(true);
+    await p.type('#v-email', 'Alpha@Visiteur.TEST');
+    expect(p.button('Envoyer le rendez-vous')!.disabled).toBe(false);
+    await p.click('Envoyer le rendez-vous');
+    const body = p.http.expectOne('/api/visits').request.body;
+    expect(body.visitorName).toBe('Alpha Bah');
+    expect(body.visitorPhone).toBe('+224 625-45-33-44');
+    expect(body.visitorEmail).toBe('alpha@visiteur.test');
   });
 
   it('e-mail impossible à envoyer : message clair, la saisie est gardée', async () => {

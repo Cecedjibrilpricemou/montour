@@ -78,10 +78,13 @@ describe('Clients : le compte par l’éditeur, les agences par le client', () =
     it('valide les champs (e-mail, secteur inconnu, administrateur manquant)', async () => {
       const post = (body: Record<string, unknown>) => postClient(http, superAdmin, body);
       const bad = await post(newClient({ admin: { email: 'pas-un-email', fullName: 'A B' } })).expect(400);
-      // Message lisible par l'utilisateur, en français ; le détail technique reste à part.
-      expect(bad.body.message).toBe('Certaines informations ne sont pas valides. Vérifiez la saisie puis réessayez.');
-      expect(bad.body.details.join(' ')).toMatch(/email/);
-      await post(newClient({ sector: 'TELECOM' })).expect(400);
+      // Règles de saisie : le message dit précisément quoi corriger (e-mail, prénom et nom).
+      expect(bad.body.message).toBe(
+        'Indiquez une adresse e-mail valide (par exemple : prenom.nom@banque.gn). Indiquez le prénom et le nom, de 2 lettres au moins chacun (par exemple : Mariama Diallo).',
+      );
+      // Une erreur technique reste générique pour l'utilisateur ; le détail reste à part.
+      const sector = await post(newClient({ sector: 'TELECOM' })).expect(400);
+      expect(sector.body.message).not.toMatch(/sector|must be/);
       // Un message écrit pour l'utilisateur est gardé tel quel.
       const missing = await post(newClient({ admin: undefined })).expect(400);
       expect(missing.body.message).toBe('Le premier administrateur du client est requis.');

@@ -150,7 +150,7 @@ describe('Nouveau client (super-administrateur, slide 2)', () => {
       const p = await setup();
       await p.type('#c-org', 'B');
       await p.check('input[name=sector][value=BANK]', true);
-      await p.type('#c-admin-name', 'A B');
+      await p.type('#c-admin-name', 'Awa Bah');
       await p.type('#c-admin-email', 'admin@b.gn');
       await attach(p, BANK_REQUIRED);
       expect(p.button('Créer le client')!.disabled).toBe(true);
@@ -165,7 +165,7 @@ describe('Nouveau client (super-administrateur, slide 2)', () => {
       const p = await setup();
       await p.type('#c-org', 'Banque');
       await p.check('input[name=sector][value=BANK]', true);
-      await p.type('#c-admin-name', 'A B');
+      await p.type('#c-admin-name', 'Awa Bah');
       await p.type('#c-admin-email', 'admin@b.gn');
       await attach(p, BANK_REQUIRED);
       await p.click('Créer le client');

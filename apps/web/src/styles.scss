@@ -267,6 +267,17 @@ button {
   font-size: var(--t-1);
   color: var(--ink-3);
 }
+/* Erreur d'un champ, sous lui, après qu'on l'a quitté une fois. */
+.field-error {
+  font-size: var(--t-1);
+  font-weight: 600;
+  color: var(--alert);
+}
+.field input[aria-invalid='true'],
+.field select[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
+  border-color: var(--alert);
+}
 
 .check {
   display: flex;

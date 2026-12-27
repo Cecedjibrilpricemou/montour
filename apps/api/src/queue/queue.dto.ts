@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { GuineaPhone } from '../contact-rules.js';
 import {
   IsIn,
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -44,11 +44,11 @@ export class TakeTicketDto {
   channel?: Channel;
 
   @ApiPropertyOptional({
-    example: '+224620000000',
-    description: 'Pour SMS ou réservation. Jamais affiché.',
+    example: '625-45-33-44',
+    description: 'Numéro guinéen, avec ou sans +224 ; enregistré « +224 625-45-33-44 ». Jamais affiché.',
   })
   @IsOptional()
-  @Matches(/^\+?[0-9 ]{8,16}$/)
+  @GuineaPhone()
   phone?: string;
 }
 

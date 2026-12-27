@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { normalizePersonName, personNameError } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { Toaster } from '../../core/toast';
@@ -88,9 +89,14 @@ export class ProfilePage implements OnInit {
   // Informations
   protected readonly fullName = signal('');
   protected readonly savingName = signal(false);
+  /** Message affiché dès que le nom saisi diffère de l'actuel et ne respecte pas la règle. */
+  protected readonly nameError = computed(() => {
+    const v = normalizePersonName(this.fullName());
+    return v === this.p()?.fullName ? null : personNameError(v);
+  });
   protected readonly nameChanged = computed(() => {
-    const v = this.fullName().trim();
-    return v.length >= 2 && v !== this.p()?.fullName;
+    const v = normalizePersonName(this.fullName());
+    return personNameError(v) === null && v !== this.p()?.fullName;
   });
 
   // Photo
@@ -137,7 +143,7 @@ export class ProfilePage implements OnInit {
     if (!this.nameChanged() || this.savingName()) return;
     this.savingName.set(true);
     try {
-      const updated = await this.api.updateProfile(this.fullName().trim());
+      const updated = await this.api.updateProfile(normalizePersonName(this.fullName()));
       this.store.set(updated);
       this.fullName.set(updated.fullName);
       this.toast.success('Nom enregistré', `Vous apparaissez désormais sous le nom « ${updated.fullName} ».`);

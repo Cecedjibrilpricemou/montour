@@ -1,9 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEmail, IsOptional, IsString, Length, Matches, MinLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Length, Matches, MinLength } from 'class-validator';
+import { EmailAddress } from '../contact-rules.js';
 
 export class LoginDto {
   @ApiProperty({ example: 'agent1@banque.gn' })
-  @IsEmail()
+  @EmailAddress()
   email: string;
 
   @ApiProperty({ example: 'MotDePasse#2026', minLength: 8 })

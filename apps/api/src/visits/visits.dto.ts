@@ -1,22 +1,19 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { EmailAddress, GuineaPhone, PersonName } from '../contact-rules.js';
 import { VISIT_ANSWERS, VISIT_STATUSES, type VisitAnswer, type VisitKind, type VisitStatus } from '@qms/shared';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
-const PHONE = /^\+?[0-9][0-9 .-]{6,18}$/;
 
 /** Ce que le visiteur donne : nom, téléphone, motif (slides 7 et 8). */
 class VisitorFields {
-  @ApiProperty({ example: 'Alpha Bah' })
-  @Transform(trim)
-  @IsString()
-  @Length(2, 80, { message: 'Indiquez le nom du visiteur (2 à 80 caractères).' })
+  @ApiProperty({ example: 'Alpha Bah', description: 'Prénom et nom, 2 lettres au moins chacun' })
+  @PersonName('du visiteur')
   visitorName: string;
 
-  @ApiProperty({ example: '+224 620 00 00 01' })
-  @Transform(trim)
-  @Matches(PHONE, { message: 'Indiquez le numéro de téléphone du visiteur (exemple : +224 620 00 00 00).' })
+  @ApiProperty({ example: '625-45-33-44', description: 'Numéro guinéen, avec ou sans +224 ; enregistré « +224 625-45-33-44 »' })
+  @GuineaPhone('Indiquez le téléphone du visiteur : un numéro guinéen à 9 chiffres, par exemple 625-45-33-44 (+224 est ajouté automatiquement).')
   visitorPhone: string;
 
   @ApiProperty({ example: 'Signature du contrat' })
@@ -32,8 +29,7 @@ export class CreateVisitDto extends VisitorFields {
   agencyId: string;
 
   @ApiProperty({ example: 'alpha@exemple.gn', description: 'Obligatoire : la carte (code et QR code) lui est envoyée par e-mail' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : value))
-  @IsEmail({}, { message: 'Indiquez l’e-mail du visiteur (adresse valide) : sa carte de rendez-vous lui est envoyée par e-mail.' })
+  @EmailAddress('Indiquez l’e-mail du visiteur (adresse valide) : sa carte de rendez-vous lui est envoyée par e-mail.')
   visitorEmail: string;
 
   @ApiProperty({ example: '2026-12-29T10:30:00.000Z', description: 'Date et heure du rendez-vous' })

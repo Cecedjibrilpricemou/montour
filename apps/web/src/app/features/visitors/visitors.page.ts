@@ -1,13 +1,25 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { arrivalGap, VISIT_WAIT_MINUTES, type VisitStatus } from '@qms/shared';
+import {
+  arrivalGap,
+  emailError,
+  GUINEA_PHONE_ERROR,
+  normalizeEmail,
+  normalizeGuineaPhone,
+  normalizePersonName,
+  personNameError,
+  VISIT_WAIT_MINUTES,
+  type VisitStatus,
+} from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/api-message';
 import { AuthStore } from '../../core/auth.store';
 import type { Agency, Visit } from '../../core/models';
 import { Toaster } from '../../core/toast';
+import { TouchedFields } from '../../core/touched';
 import { VisitAlerts } from '../../core/visit-alerts';
 import { Icon } from '../../ui/icon';
+import { PhoneField } from '../../ui/phone-field';
 
 /** Libellé et teinte de badge de chaque état d'une visite. */
 export const VISIT_STATUS_LABELS: Record<VisitStatus, { label: string; tone: string }> = {
@@ -33,7 +45,7 @@ const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', 
  */
 @Component({
   selector: 'app-visitors',
-  imports: [Icon],
+  imports: [Icon, PhoneField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './visitors.page.html',
   styleUrl: './visitors.page.scss',
@@ -82,13 +94,19 @@ export class VisitorsPage implements OnInit {
     time: signal(''),
   };
   protected readonly today = localDay(new Date());
+  protected readonly touched = new TouchedFields();
+  protected readonly nameError = computed(() => (this.touched.has('name') ? personNameError(this.form.name()) : null));
+  protected readonly emailErr = computed(() => (this.touched.has('email') ? emailError(this.form.email()) : null));
+  protected readonly phoneError = computed(() =>
+    this.touched.has('phone') && !normalizeGuineaPhone(this.form.phone()) ? GUINEA_PHONE_ERROR : null,
+  );
   protected readonly formReady = computed(() => {
     const f = this.form;
     return (
       (!this.clientLevel() || !!f.agencyId()) &&
-      f.name().trim().length >= 2 &&
-      f.phone().trim().length >= 7 &&
-      /^\S+@\S+\.\S+$/.test(f.email().trim()) &&
+      personNameError(f.name()) === null &&
+      !!normalizeGuineaPhone(f.phone()) &&
+      emailError(f.email()) === null &&
       f.purpose().trim().length >= 2 &&
       !!f.date() &&
       !!f.time()
@@ -147,6 +165,7 @@ export class VisitorsPage implements OnInit {
     const f = this.form;
     for (const s of [f.agencyId, f.name, f.phone, f.email, f.purpose, f.time]) s.set('');
     f.date.set(localDay(new Date()));
+    this.touched.reset();
   }
 
   protected async send(): Promise<void> {
@@ -156,9 +175,9 @@ export class VisitorsPage implements OnInit {
     try {
       const created = await this.api.inviteVisit({
         agencyId: this.clientLevel() ? f.agencyId() : this.auth.user()!.agencyId!,
-        visitorName: f.name().trim(),
-        visitorPhone: f.phone().trim(),
-        visitorEmail: f.email().trim(),
+        visitorName: normalizePersonName(f.name()),
+        visitorPhone: normalizeGuineaPhone(f.phone()) ?? '',
+        visitorEmail: normalizeEmail(f.email()),
         purpose: f.purpose().trim(),
         scheduledAt: new Date(`${f.date()}T${f.time()}:00`).toISOString(),
       });

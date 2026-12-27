@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, Length, MinLength } from 'class-validator';
+import { IsString, MinLength } from 'class-validator';
+import { PersonName } from '../contact-rules.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -27,10 +28,8 @@ export class ProfileDto {
 }
 
 export class UpdateProfileDto {
-  @ApiProperty({ example: 'Mariama Diallo', minLength: 2, maxLength: 120 })
-  @Transform(trim)
-  @IsString()
-  @Length(2, 120, { message: 'Le nom comporte de 2 à 120 caractères' })
+  @ApiProperty({ example: 'Mariama Diallo', description: 'Prénom et nom, 2 lettres au moins chacun' })
+  @PersonName()
   fullName: string;
 }
 

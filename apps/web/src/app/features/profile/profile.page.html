@@ -46,8 +46,10 @@
         </div>
         <form class="panel-body form" (submit)="$event.preventDefault(); saveName()">
           <div class="field">
-            <label for="p-name">Nom complet</label>
-            <input id="p-name" name="fullName" autocomplete="name" maxlength="120" [value]="fullName()" (input)="fullName.set(val($event))" />
+            <label for="p-name">Prénom et nom</label>
+            <input id="p-name" name="fullName" autocomplete="name" maxlength="80" [value]="fullName()" (input)="fullName.set(val($event))"
+              [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'p-name-error' : null" />
+            @if (nameError(); as e) { <span class="field-error" id="p-name-error">{{ e }}</span> }
           </div>
           <div class="field">
             <label for="p-email">E-mail de connexion</label>

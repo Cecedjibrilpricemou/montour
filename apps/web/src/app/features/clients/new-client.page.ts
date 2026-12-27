@@ -1,16 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { DOCUMENT_ACCEPT, formatSize, isHexColor, MAX_DOCUMENT_BYTES, type ClientDocument } from '@qms/shared';
+import {
+  DOCUMENT_ACCEPT,
+  emailError,
+  formatSize,
+  isHexColor,
+  MAX_DOCUMENT_BYTES,
+  normalizeEmail,
+  normalizePersonName,
+  personNameError,
+  type ClientDocument,
+} from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { ClientsStore } from '../../core/clients.store';
 import { documentFileProblem } from '../../core/document-file';
 import { SectorsStore } from '../../core/sectors.store';
+import { TouchedFields } from '../../core/touched';
 import { Toaster } from '../../core/toast';
 import { Icon } from '../../ui/icon';
 import { BrandPicker } from '../../ui/brand-picker';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Création d'un client par l'éditeur : son compte et son secteur (banque, hôpital, école…), les
@@ -49,6 +59,9 @@ export class NewClientPage implements OnInit {
   );
   protected readonly adminName = signal('');
   protected readonly adminEmail = signal('');
+  protected readonly touched = new TouchedFields();
+  protected readonly nameError = computed(() => (this.touched.has('name') ? personNameError(this.adminName()) : null));
+  protected readonly emailErr = computed(() => (this.touched.has('email') ? emailError(this.adminEmail()) : null));
   /** Fichier choisi pour chaque pièce du dossier, par code. */
   protected readonly picked = signal<Record<string, File>>({});
   /** Fichier refusé sur place, par code : la raison, affichée sous la pièce. */
@@ -65,8 +78,8 @@ export class NewClientPage implements OnInit {
     () =>
       this.orgName().trim().length >= 2 &&
       !!this.sector() &&
-      this.adminName().trim().length >= 2 &&
-      EMAIL.test(this.adminEmail().trim()) &&
+      personNameError(this.adminName()) === null &&
+      emailError(this.adminEmail()) === null &&
       !this.colorsBad() &&
       this.missing().length === 0,
   );
@@ -94,7 +107,7 @@ export class NewClientPage implements OnInit {
       const r = await this.api.provisionClient({
         organizationName: this.orgName().trim(),
         sector,
-        admin: { email: this.adminEmail().trim(), fullName: this.adminName().trim() },
+        admin: { email: normalizeEmail(this.adminEmail()), fullName: normalizePersonName(this.adminName()) },
         brandColor: isHexColor(this.brand()) ? this.brand() : null,
         accentColor: isHexColor(this.brand()) && isHexColor(this.accent()) ? this.accent() : null,
         files,

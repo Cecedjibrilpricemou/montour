@@ -90,7 +90,14 @@ describe('Mon profil', () => {
     expect(save().disabled).toBe(true);
     await p.type('#p-name', ' K');
     expect(save().disabled).toBe(true); // trop court
+    expect(p.el.querySelector('#p-name-error')?.textContent).toBe('Indiquez le prénom et le nom, de 2 lettres au moins chacun (par exemple : Mariama Diallo).');
+    await p.type('#p-name', 'Kadiatou');
+    expect(save().disabled).toBe(true); // prénom seul
+    await p.type('#p-name', 'Kadiatou B@rry');
+    expect(p.el.querySelector('#p-name-error')?.textContent).toBe('Le nom ne peut contenir que des lettres, des espaces, des traits d’union et des apostrophes.');
+    expect(save().disabled).toBe(true);
     await p.type('#p-name', '  Kadiatou Barry-Camara ');
+    expect(p.el.querySelector('#p-name-error')).toBeNull();
     expect(save().disabled).toBe(false);
     await p.click('Enregistrer');
     const req = p.http.expectOne((r) => r.method === 'PATCH' && r.url === '/api/me');

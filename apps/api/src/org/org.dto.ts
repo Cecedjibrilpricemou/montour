@@ -2,7 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsDefined,
-  IsEmail,
   IsInt,
   IsOptional,
   IsString,
@@ -14,6 +13,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { UserDto } from '../auth/auth.dto.js';
+import { EmailAddress, PersonName } from '../contact-rules.js';
 
 const HEX = /^#[0-9a-f]{6}$/;
 const lower = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value);
@@ -45,14 +45,11 @@ export class AgencyInputDto {
 
 export class AdminAccountDto {
   @ApiProperty({ example: 'admin@banque.gn' })
-  @IsEmail()
-  @MaxLength(254)
+  @EmailAddress()
   email: string;
 
-  @ApiProperty({ example: 'Mariama Diallo' })
-  @IsString()
-  @MinLength(2)
-  @MaxLength(120)
+  @ApiProperty({ example: 'Mariama Diallo', description: 'Prénom et nom, 2 lettres au moins chacun' })
+  @PersonName()
   fullName: string;
   // Pas de mot de passe : le serveur le génère et l'envoie par e-mail à l'administrateur du client.
 }

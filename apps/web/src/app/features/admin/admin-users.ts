@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import type { Role } from '@qms/shared';
+import { emailError, normalizeEmail, normalizePersonName, personNameError, type Role } from '@qms/shared';
+import { TouchedFields } from '../../core/touched';
 import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
 import { ROLE_LABELS } from '../../core/labels';
@@ -30,10 +31,14 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
     @if (creating()) {
       <form class="panel form" (submit)="$event.preventDefault(); create()">
         <h3 class="wide">Nouveau compte</h3>
-        <div class="field"><label for="u-name">Nom complet</label>
-          <input id="u-name" autocomplete="off" [value]="fullName()" (input)="fullName.set(val($event))" /></div>
+        <div class="field"><label for="u-name">Prénom et nom</label>
+          <input id="u-name" autocomplete="off" maxlength="80" placeholder="Mariama Diallo" [value]="fullName()" (input)="fullName.set(val($event))"
+            (blur)="touched.touch('name')" [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'u-name-error' : null" />
+          @if (nameError(); as e) { <span class="field-error" id="u-name-error">{{ e }}</span> }</div>
         <div class="field"><label for="u-email">E-mail</label>
-          <input id="u-email" type="email" autocomplete="off" [value]="email()" (input)="email.set(val($event))" /></div>
+          <input id="u-email" type="email" autocomplete="off" maxlength="254" placeholder="prenom.nom@banque.gn" [value]="email()" (input)="email.set(val($event))"
+            (blur)="touched.touch('email')" [attr.aria-invalid]="emailErr() ? true : null" [attr.aria-describedby]="emailErr() ? 'u-email-error' : null" />
+          @if (emailErr(); as e) { <span class="field-error" id="u-email-error">{{ e }}</span> }</div>
         <div class="field"><label for="u-scope">Rattachement</label>
           <select id="u-scope" [value]="scope()" (change)="scope.set(val($event) === 'org' ? 'org' : 'agency')">
             <option value="agency">{{ agency().name }}</option>
@@ -134,11 +139,11 @@ export class AdminUsers implements OnInit {
   protected readonly fullName = signal('');
   protected readonly roles = signal<Role[]>([]);
   protected readonly scope = signal<'agency' | 'org'>('agency');
+  protected readonly touched = new TouchedFields();
+  protected readonly nameError = computed(() => (this.touched.has('name') ? personNameError(this.fullName()) : null));
+  protected readonly emailErr = computed(() => (this.touched.has('email') ? emailError(this.email()) : null));
   protected readonly valid = computed(
-    () =>
-      /^\S+@\S+\.\S+$/.test(this.email().trim()) &&
-      this.fullName().trim().length >= 2 &&
-      this.roles().length > 0,
+    () => emailError(this.email()) === null && personNameError(this.fullName()) === null && this.roles().length > 0,
   );
 
   protected readonly resetFor = signal<string | null>(null);
@@ -165,6 +170,7 @@ export class AdminUsers implements OnInit {
   protected startCreate(): void {
     this.email.set('');
     this.fullName.set('');
+    this.touched.reset();
     this.roles.set([]);
     this.scope.set('agency');
     this.creating.set(true);
@@ -189,8 +195,8 @@ export class AdminUsers implements OnInit {
   protected create = () =>
     this.run('Compte non créé', async () => {
       const created = await this.api.createUser({
-        email: this.email().trim(),
-        fullName: this.fullName().trim(),
+        email: normalizeEmail(this.email()),
+        fullName: normalizePersonName(this.fullName()),
         roles: this.roles(),
         ...(this.scope() === 'agency' ? { agencyId: this.agency().id } : {}),
       });
@@ -236,12 +242,12 @@ export class AdminUsers implements OnInit {
   }
 
   private cleanEmail(): string {
-    return this.newEmail().trim().toLowerCase();
+    return normalizeEmail(this.newEmail());
   }
 
   protected emailValid(u: User): boolean {
     const e = this.cleanEmail();
-    return /^\S+@\S+\.\S+$/.test(e) && e !== u.email;
+    return emailError(e) === null && e !== u.email;
   }
 
   protected sendEmail = (u: User) =>

@@ -689,8 +689,22 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   (défilement et curseur dans le premier champ). Compte et données d'essai supprimés ensuite.
 - Tests : web 263/263 (15 nouveaux), partagé 62/62, API visites 22/22.
 - Suite : écran « Accueil des visiteurs » (attendus du jour, arrivée par code, visiteur sans
-  rendez-vous, reparti), page de réponse `/visite/…` ouverte depuis l'e-mail., « Accueil des visiteurs », page
-  de réponse `/visite/…`, parcours de la borne ; relance de l'hôte après 5 min sans réponse.
+  rendez-vous, reparti), page de réponse `/visite/…` ouverte depuis l'e-mail ; relance de l'hôte après 5 min sans réponse.
+
+### Règles de saisie : nom, e-mail, téléphone guinéen (27/12/2026)
+- Demande : prénom et nom avec un minimum, e-mail valide, numéro guinéen au bon format avec ou
+  sans +224 (ajouté par défaut), tirets entre les nombres (625-45-33-44), dans toute l'application.
+- Règles écrites une fois dans `@qms/shared` (`contact.ts`) et utilisées par le serveur (décorateurs
+  de `apps/api/src/contact-rules.ts` sur les comptes, l'administrateur d'un client, le profil, la
+  connexion, les visiteurs et le téléphone du ticket) et par les formulaires (utilisateurs, nouveau
+  client, profil, nouveau rendez-vous). Décision D27.
+- Téléphone : champ `app-phone-field` avec « +224 » devant, tirets placés pendant la saisie, numéro
+  collé avec +224 ou 00224 remis en forme ; enregistré « +224 625-45-33-44 ».
+- Messages sous le champ, une fois quitté (`TouchedFields`), reliés au champ pour les lecteurs
+  d'écran ; le serveur renvoie le même texte au lieu du message générique.
+- Tests : partagé 67/67 (5 nouveaux), API 278/278 (nouvelle suite `regles-de-saisie`, 6 tests ;
+  un test de `clients` ajusté au message précis), web 264/264. Des données d'essai à nom d'un seul
+  mot (« A B », « Xavier ») ont été corrigées dans les tests.
 
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans

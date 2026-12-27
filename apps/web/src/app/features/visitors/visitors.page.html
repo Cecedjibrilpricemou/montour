@@ -80,16 +80,23 @@
               </div>
             }
             <div class="field">
-              <label for="v-name">Nom et prénom du visiteur</label>
-              <input id="v-name" autocomplete="off" maxlength="80" [value]="form.name()" (input)="form.name.set(val($event))" />
+              <label for="v-name">Prénom et nom du visiteur</label>
+              <input id="v-name" autocomplete="off" maxlength="80" placeholder="Mariama Diallo" [value]="form.name()" (input)="form.name.set(val($event))"
+                (blur)="touched.touch('name')" [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'v-name-error' : null" />
+              @if (nameError(); as e) { <span class="field-error" id="v-name-error">{{ e }}</span> }
             </div>
             <div class="field">
               <label for="v-phone">Téléphone</label>
-              <input id="v-phone" type="tel" autocomplete="off" maxlength="20" placeholder="+224 620 00 00 00" [value]="form.phone()" (input)="form.phone.set(val($event))" />
+              <app-phone-field inputId="v-phone" [value]="form.phone()" (valueChange)="form.phone.set($event)" (blurred)="touched.touch('phone')"
+                [invalid]="!!phoneError()" [describedBy]="phoneError() ? 'v-phone-error' : ''" />
+              @if (phoneError(); as e) { <span class="field-error" id="v-phone-error">{{ e }}</span> }
             </div>
             <div class="field span">
               <label for="v-email">E-mail du visiteur</label>
-              <input id="v-email" type="email" autocomplete="off" maxlength="120" aria-describedby="v-email-hint" [value]="form.email()" (input)="form.email.set(val($event))" />
+              <input id="v-email" type="email" autocomplete="off" maxlength="254" placeholder="prenom.nom@exemple.com" [value]="form.email()" (input)="form.email.set(val($event))"
+                (blur)="touched.touch('email')" [attr.aria-invalid]="emailErr() ? true : null"
+                [attr.aria-describedby]="emailErr() ? 'v-email-error v-email-hint' : 'v-email-hint'" />
+              @if (emailErr(); as e) { <span class="field-error" id="v-email-error">{{ e }}</span> }
               <span class="hint" id="v-email-hint">La carte de rendez-vous (code et QR code) est envoyée à cette adresse. Sans e-mail, pas de carte.</span>
             </div>
             <div class="field span">

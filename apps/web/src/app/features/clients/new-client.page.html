@@ -55,12 +55,16 @@
           <fieldset class="panel">
             <legend><span class="step">3</span> Administrateur du client</legend>
             <div class="field">
-              <label for="c-admin-name">Nom complet</label>
-              <input id="c-admin-name" name="adminName" autocomplete="off" [value]="adminName()" (input)="adminName.set(val($event))" />
+              <label for="c-admin-name">Prénom et nom</label>
+              <input id="c-admin-name" name="adminName" autocomplete="off" maxlength="80" placeholder="Mariama Diallo" [value]="adminName()" (input)="adminName.set(val($event))"
+                (blur)="touched.touch('name')" [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'c-admin-name-error' : null" />
+              @if (nameError(); as e) { <span class="field-error" id="c-admin-name-error">{{ e }}</span> }
             </div>
             <div class="field">
               <label for="c-admin-email">E-mail (identifiant de connexion)</label>
-              <input id="c-admin-email" name="adminEmail" type="email" autocomplete="off" [value]="adminEmail()" (input)="adminEmail.set(val($event))" />
+              <input id="c-admin-email" name="adminEmail" type="email" autocomplete="off" maxlength="254" placeholder="prenom.nom@banque.gn" [value]="adminEmail()" (input)="adminEmail.set(val($event))"
+                (blur)="touched.touch('email')" [attr.aria-invalid]="emailErr() ? true : null" [attr.aria-describedby]="emailErr() ? 'c-admin-email-error' : null" />
+              @if (emailErr(); as e) { <span class="field-error" id="c-admin-email-error">{{ e }}</span> }
             </div>
             <p class="hint">Il recevra par e-mail son lien de connexion et un mot de passe généré par la plateforme.
               Il créera ensuite lui-même ses agences et son personnel.</p>

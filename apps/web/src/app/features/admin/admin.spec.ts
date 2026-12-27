@@ -74,14 +74,23 @@ describe('Administration (slides 6 et 11)', () => {
       expect(p.el.querySelector<HTMLInputElement>('#u-email')!.value).toBe('pris@banque.demo');
     });
 
-    it('e-mail invalide ou aucun rôle : création impossible', async () => {
+    it('e-mail invalide, nom incomplet ou aucun rôle : création impossible, message sous le champ', async () => {
       const p = await setup();
       await p.click('Ajouter un utilisateur');
       await p.type('#u-email', 'pas-un-email');
       await p.type('#u-name', 'Xavier');
       await p.check('input[name=role][value=AGENT]', true);
       expect(p.button('Créer le compte')!.disabled).toBe(true);
+      // Les messages n'apparaissent qu'une fois le champ quitté.
+      expect(p.el.querySelector('#u-email-error')).toBeNull();
+      for (const sel of ['#u-email', '#u-name']) p.el.querySelector(sel)!.dispatchEvent(new Event('blur'));
+      await p.flush();
+      expect(p.el.querySelector('#u-email-error')?.textContent).toBe('Indiquez une adresse e-mail valide (par exemple : prenom.nom@banque.gn).');
+      expect(p.el.querySelector('#u-name-error')?.textContent).toBe('Indiquez le prénom et le nom, de 2 lettres au moins chacun (par exemple : Mariama Diallo).');
       await p.type('#u-email', 'x@banque.demo');
+      expect(p.button('Créer le compte')!.disabled).toBe(true);
+      await p.type('#u-name', 'Xavier Camara');
+      expect(p.el.querySelector('#u-name-error')).toBeNull();
       expect(p.button('Créer le compte')!.disabled).toBe(false);
       await p.check('input[name=role][value=AGENT]', false);
       expect(p.button('Créer le compte')!.disabled).toBe(true);
