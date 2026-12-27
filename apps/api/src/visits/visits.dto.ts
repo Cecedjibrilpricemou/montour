@@ -31,11 +31,10 @@ export class CreateVisitDto extends VisitorFields {
   @IsUUID()
   agencyId: string;
 
-  @ApiPropertyOptional({ example: 'alpha@exemple.gn', description: 'Pour lui envoyer sa carte (QR code)' })
-  @IsOptional()
+  @ApiProperty({ example: 'alpha@exemple.gn', description: 'Obligatoire : la carte (code et QR code) lui est envoyée par e-mail' })
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : value))
-  @IsEmail({}, { message: 'L’adresse e-mail du visiteur n’est pas valide.' })
-  visitorEmail?: string;
+  @IsEmail({}, { message: 'Indiquez l’e-mail du visiteur (adresse valide) : sa carte de rendez-vous lui est envoyée par e-mail.' })
+  visitorEmail: string;
 
   @ApiProperty({ example: '2026-12-29T10:30:00.000Z', description: 'Date et heure du rendez-vous' })
   @IsISO8601({}, { message: 'Indiquez la date et l’heure du rendez-vous.' })
@@ -95,9 +94,9 @@ export class VisitDto {
   @ApiPropertyOptional({ nullable: true }) leftAt: Date | null;
 }
 
-export class VisitCardDto extends VisitDto {
-  @ApiProperty({ example: 'K7MP-2QXA', description: 'Donné une seule fois : seule son empreinte est gardée' }) code: string;
-  @ApiProperty({ description: 'Image du QR code (data URL PNG), à imprimer ou transmettre' }) qrPng: string;
+/** Rendez-vous créé : la carte est partie par e-mail ; l'hôte ne voit pas le code. */
+export class InvitedVisitDto extends VisitDto {
+  @ApiProperty({ example: 'alpha@exemple.gn', description: 'Adresse à laquelle la carte a été envoyée' }) cardSentTo: string;
 }
 
 /** Ce que voit le visiteur à la borne : jamais le téléphone ni le motif. */

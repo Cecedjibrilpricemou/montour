@@ -10,6 +10,24 @@ export function visitDateLabel(date: Date, timeZone: string): string {
   return `${day} à ${time}`;
 }
 
+/** « 1 h 05 min », « 25 min ». */
+function duration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
+}
+
+/**
+ * Arrivée par rapport à l'heure prévue, pour que l'hôte décide :
+ * « Prévu à 12:00, arrivé(e) à 10:02 : en avance de 1 h 58 min ». À 10 minutes près : à l'heure.
+ */
+export function arrivalTiming(scheduledAt: Date, arrivedAt: Date, timeZone: string): string {
+  const hm = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' }).format(d);
+  const diff = Math.round((arrivedAt.getTime() - scheduledAt.getTime()) / 60_000);
+  const gap = Math.abs(diff) <= 10 ? 'à l’heure' : diff < 0 ? `en avance de ${duration(-diff)}` : `en retard de ${duration(diff)}`;
+  return `Prévu à ${hm(scheduledAt)}, arrivé(e) à ${hm(arrivedAt)} : ${gap}`;
+}
+
 interface Button {
   label: string;
   url: string;
@@ -56,7 +74,9 @@ export interface InvitationInput {
 /** Carte du visiteur : rendez-vous, code et QR code à présenter à l'accueil (slide 8). */
 export function visitInvitationEmail(i: InvitationInput): MailMessage {
   const subject = `Votre rendez-vous avec ${i.hostName} — ${i.organizationName}`;
-  const intro = `${i.hostName} vous attend. Présentez le QR code joint (ou le code ci-dessous) à l’accueil ou à la borne en arrivant.`;
+  const intro =
+    `${i.hostName} vous attend. En arrivant, à la borne, touchez « J’ai un rendez-vous » puis présentez le QR code joint ` +
+    `ou tapez le code ci-dessous. Vous pouvez aussi le montrer à l’accueil.`;
   const rows: [string, string][] = [
     ['Personne visitée', i.hostName],
     ['Lieu', `${i.organizationName}, ${i.agencyName}`],
@@ -64,7 +84,9 @@ export function visitInvitationEmail(i: InvitationInput): MailMessage {
     ['Motif', i.purpose],
     ['Code', i.code],
   ];
-  const footer = 'Ce code ne sert qu’une fois, le jour prévu. Pour un autre jour, demandez un nouveau rendez-vous à la personne visitée.';
+  const footer =
+    'Ce code ne sert qu’une fois, le jour prévu. Gardez cet e-mail : il n’y a pas de seconde carte. ' +
+    'Carte perdue ou jour manqué : demandez un nouveau rendez-vous à la personne visitée.';
   const text = [`Bonjour ${i.to.name},`, '', intro, '', ...rows.map(([k, v]) => `${k} : ${v}`), '', footer, '', i.sender].join('\n');
   return {
     to: i.to,
@@ -96,6 +118,8 @@ export interface ArrivalInput {
   agencyName: string;
   /** Rendez-vous annoncé, ou visiteur arrivé sans rendez-vous. */
   invited: boolean;
+  /** Écart avec l'heure prévue (rendez-vous seulement), voir `arrivalTiming`. */
+  timing?: string;
   /** Page de réponse (lien personnel) : `…/visite/<jeton>`. */
   answerUrl: string;
   reminder: boolean;
@@ -117,6 +141,7 @@ export function visitArrivalEmail(i: ArrivalInput): MailMessage {
     ['Téléphone', i.visitorPhone],
     ['Motif', i.purpose],
     ['Rendez-vous', i.invited ? 'Oui, annoncé' : 'Non, demande sur place'],
+    ...(i.timing ? ([['Heure', i.timing]] as [string, string][]) : []),
   ];
   const buttons: Button[] = [
     { label: 'Recevoir', url: `${i.answerUrl}?choix=recevoir`, tone: 'primary' },

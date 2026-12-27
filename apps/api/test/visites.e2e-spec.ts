@@ -71,40 +71,52 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
         ...over,
       });
 
+  /** Rendez-vous créé ; son code n'est connu que par l'e-mail du visiteur. */
+  const invited = async (over: Record<string, unknown> = {}, cookie = host) => {
+    const res = await invite(over, cookie).expect(201);
+    return { ...res.body, code: mailedCode(mailbox(app).sent.at(-1)!.text)! } as { id: string; code: string };
+  };
+  const checkInAt = (code: string) =>
+    http.post(`/api/agencies/${bank.agency.id}/visits/check-in`).set('Cookie', reception).send({ code });
+
   describe('rendez-vous annoncé par l’hôte', () => {
-    it('le visiteur reçoit sa carte par e-mail : hôte, date, code et QR code joint', async () => {
+    it('le visiteur reçoit sa carte par e-mail : hôte, date, heure, code et QR code joint', async () => {
       const res = await invite().expect(201);
-      expect(res.body).toMatchObject({ status: 'EXPECTED', kind: 'INVITED', visitorName: 'Alpha Bah', hostName: 'Mariama Diallo' });
-      expect(res.body.code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+      expect(res.body).toMatchObject({
+        status: 'EXPECTED', kind: 'INVITED', visitorName: 'Alpha Bah', hostName: 'Mariama Diallo', cardSentTo: 'alpha@visiteur.test',
+      });
+      // La carte part par e-mail seulement : l'hôte ne voit ni le code ni le QR code.
+      expect(res.body).not.toHaveProperty('code');
+      expect(res.body).not.toHaveProperty('qrPng');
       const mail = mailbox(app).sent.at(-1)!;
       expect(mail.to.email).toBe('alpha@visiteur.test');
       expect(mail.subject).toMatch(/rendez-vous/i);
       expect(mail.text).toContain('Mariama Diallo');
-      expect(mailedCode(mail.text)).toBe(res.body.code);
+      expect(mail.text).toMatch(/15:00/);
+      const code = mailedCode(mail.text)!;
+      expect(code).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
       expect(mail.attachments?.[0]).toMatchObject({ name: expect.stringMatching(/\.png$/) });
       // Le code n'est gardé qu'en empreinte.
       const [row] = await getDb(app).select().from(visits).where(eq(visits.id, res.body.id));
-      expect(JSON.stringify(row)).not.toContain(res.body.code.replace('-', ''));
+      expect(JSON.stringify(row)).not.toContain(code.replace('-', ''));
     });
 
-    it('sans e-mail du visiteur : rendez-vous créé, l’hôte reçoit la carte (code et QR) pour la lui transmettre', async () => {
-      const before = mailbox(app).sent.length;
-      const res = await invite({ visitorEmail: undefined }).expect(201);
-      expect(res.body.code).toBeTruthy();
-      expect(res.body.qrPng).toMatch(/^data:image\/png;base64,/);
-      expect(mailbox(app).sent.length).toBe(before);
+    it('e-mail du visiteur obligatoire : sans lui, pas de rendez-vous', async () => {
+      expect((await invite({ visitorEmail: undefined }).expect(400)).body.message).toMatch(/e-mail du visiteur/i);
+      expect((await invite({ visitorEmail: 'pas-une-adresse' }).expect(400)).body.message).toMatch(/e-mail du visiteur/i);
+      expect((await http.get('/api/visits/mine').set('Cookie', host).expect(200)).body).toEqual([]);
+      expect(mailbox(app).sent).toHaveLength(0);
     });
 
-    it('carte renvoyée : nouveau code, l’ancien ne sert plus ; un collègue ne peut pas la renvoyer', async () => {
-      const { body: v } = await invite().expect(201);
-      await http.post(`/api/visits/${v.id}/card`).set('Cookie', colleague).expect(403);
-      const again = await http.post(`/api/visits/${v.id}/card`).set('Cookie', host).expect(201);
-      expect(again.body.code).not.toBe(v.code);
-      expect(mailedCode(mailbox(app).sent.at(-1)!.text)).toBe(again.body.code);
-      const checkIn = (code: string) =>
-        http.post(`/api/agencies/${bank.agency.id}/visits/check-in`).set('Cookie', reception).send({ code });
-      await checkIn(v.code).expect(404);
-      await checkIn(again.body.code).expect(201);
+    it('carte impossible à envoyer : 502 et le rendez-vous n’est pas créé', async () => {
+      vi.spyOn(mailbox(app), 'send').mockRejectedValueOnce(new Error('Service d’envoi injoignable'));
+      expect((await invite().expect(502)).body.message).toMatch(/e-mail.*visiteur/i);
+      expect((await http.get('/api/visits/mine').set('Cookie', host).expect(200)).body).toEqual([]);
+    });
+
+    it('carte perdue : pas de nouvelle carte, il faut un nouveau rendez-vous', async () => {
+      const v = await invited();
+      await http.post(`/api/visits/${v.id}/card`).set('Cookie', host).expect(404);
     });
 
     it('données invalides ou date passée : refus avec un message clair', async () => {
@@ -115,27 +127,27 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
     });
 
     it('mes visiteurs : l’hôte voit ses rendez-vous, pas ceux des autres', async () => {
-      await invite().expect(201);
-      await invite({ visitorName: 'Autre Visiteur' }, colleague).expect(201);
+      await invited();
+      await invited({ visitorName: 'Autre Visiteur' }, colleague);
       const mine = await http.get('/api/visits/mine').set('Cookie', host).expect(200);
       expect(mine.body.map((v: { visitorName: string }) => v.visitorName)).toEqual(['Alpha Bah']);
     });
 
     it('annulation par l’hôte : le visiteur est prévenu, le code ne sert plus', async () => {
-      const res = await invite().expect(201);
-      await http.post(`/api/visits/${res.body.id}/cancel`).set('Cookie', host).expect(201);
+      const v = await invited();
+      await http.post(`/api/visits/${v.id}/cancel`).set('Cookie', host).expect(201);
       expect(mailbox(app).sent.at(-1)!.subject).toMatch(/annulé/i);
-      await http.post(`/api/agencies/${bank.agency.id}/visits/check-in`).set('Cookie', reception).send({ code: res.body.code }).expect(409);
+      await checkInAt(v.code).expect(409);
     });
   });
 
   describe('arrivée à l’accueil', () => {
     it('code valable : visiteur arrivé, l’hôte prévenu par e-mail, sur la plateforme et en temps réel', async () => {
-      const { body: v } = await invite().expect(201);
+      const v = await invited();
       const res = await http
         .post(`/api/agencies/${bank.agency.id}/visits/check-in`)
         .set('Cookie', reception)
-        .send({ code: v.code.toLowerCase() })
+        .send({ code: v.code.toLowerCase().replace('-', ' ') })
         .expect(201);
       expect(res.body).toMatchObject({ id: v.id, status: 'ARRIVED', visitorName: 'Alpha Bah', hostName: 'Mariama Diallo' });
 
@@ -152,20 +164,41 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
       expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'visit.updated', agencyId: bank.agency.id })]));
     });
 
-    it('code déjà utilisé (409), inconnu (404), ou rendez-vous d’un autre jour (400)', async () => {
-      const { body: v } = await invite().expect(201);
-      const checkIn = (code: string) =>
-        http.post(`/api/agencies/${bank.agency.id}/visits/check-in`).set('Cookie', reception).send({ code });
-      await checkIn(v.code).expect(201);
-      expect((await checkIn(v.code).expect(409)).body.message).toMatch(/déjà été utilisé/i);
-      expect((await checkIn('ZZZZ-ZZZZ').expect(404)).body.message).toMatch(/code inconnu/i);
-      const { body: tomorrow } = await invite({ scheduledAt: at(1) }).expect(201);
-      expect((await checkIn(tomorrow.code).expect(400)).body.message).toMatch(/prévu le/i);
+    it('code déjà utilisé (409) ou inconnu (404)', async () => {
+      const v = await invited();
+      await checkInAt(v.code).expect(201);
+      expect((await checkInAt(v.code).expect(409)).body.message).toMatch(/déjà été utilisé/i);
+      expect((await checkInAt('ZZZZ-ZZZZ').expect(404)).body.message).toMatch(/code inconnu/i);
+    });
+
+    it('la date, c’est la date : un jour à venir ou un jour passé est refusé', async () => {
+      const tomorrow = await invited({ scheduledAt: at(1) });
+      expect((await checkInAt(tomorrow.code).expect(400)).body.message).toMatch(/prévu le.*présentez-vous ce jour-là/i);
+      // Rendez-vous d'hier, jamais honoré.
+      const missed = await invited();
+      const yesterday = new Date(at(-1));
+      await getDb(app).update(visits).set({ scheduledAt: yesterday, visitDay: at(-1).slice(0, 10) }).where(eq(visits.id, missed.id));
+      expect((await checkInAt(missed.code).expect(400)).body.message).toMatch(/n’est plus valable.*nouveau rendez-vous/i);
+    });
+
+    it('en avance ou en retard le bon jour : accepté, l’hôte voit l’écart et décide', async () => {
+      // Créneaux du jour (Africa/Conakry = UTC) : 23:59 est encore à venir, 00:00 est passé.
+      const early = await invited({ scheduledAt: at(0, '23:59') });
+      await checkInAt(early.code).expect(201);
+      const earlyMail = mailbox(app).sent.at(-1)!;
+      expect(earlyMail.text).toMatch(/Prévu à 23:59/);
+      expect(earlyMail.text).toMatch(/en avance de/i);
+      const late = await invited({ scheduledAt: at(0, '00:00') });
+      await checkInAt(late.code).expect(201);
+      expect(mailbox(app).sent.at(-1)!.text).toMatch(/en retard de/i);
+      const inbox = (await http.get('/api/me/notifications').set('Cookie', host).expect(200)).body;
+      expect(inbox[0].body).toMatch(/en retard de/i);
+      expect(inbox[1].body).toMatch(/en avance de/i);
     });
 
     it('accueil : la liste du jour montre les attendus et les arrivés', async () => {
-      const { body: v } = await invite().expect(201);
-      await invite({ visitorName: 'Demain Visiteur', scheduledAt: at(1) }).expect(201);
+      const v = await invited();
+      await invited({ visitorName: 'Demain Visiteur', scheduledAt: at(1) });
       const list = await http.get(`/api/agencies/${bank.agency.id}/visits`).set('Cookie', reception).expect(200);
       expect(list.body.map((x: { visitorName: string }) => x.visitorName)).toEqual(['Alpha Bah']);
       expect(list.body[0]).toMatchObject({ id: v.id, status: 'EXPECTED', hostName: 'Mariama Diallo' });
@@ -174,20 +207,20 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
     });
 
     it('à la borne : le visiteur scanne son QR code ; elle ne montre que le nom de l’hôte', async () => {
-      const { body: v } = await invite().expect(201);
+      const v = await invited();
       const res = await http.post(`/api/agencies/${bank.agency.id}/kiosk/visits/check-in`).send({ code: v.code }).expect(201);
       expect(res.body).toEqual({ visitorName: 'Alpha Bah', hostName: 'Mariama Diallo', status: 'ARRIVED' });
     });
 
     it('visiteur reparti : l’accueil le note', async () => {
-      const { body: v } = await invite().expect(201);
-      await http.post(`/api/agencies/${bank.agency.id}/visits/check-in`).set('Cookie', reception).send({ code: v.code }).expect(201);
+      const v = await invited();
+      await checkInAt(v.code).expect(201);
       const res = await http.post(`/api/visits/${v.id}/leave`).set('Cookie', reception).expect(201);
       expect(res.body.status).toBe('LEFT');
     });
 
     it('journal d’audit : création, arrivée (accueil ou borne) et départ tracés, sans le code', async () => {
-      const { body: v } = await invite().expect(201);
+      const v = await invited();
       await http.post(`/api/agencies/${bank.agency.id}/kiosk/visits/check-in`).send({ code: v.code }).expect(201);
       await http.post(`/api/visits/${v.id}/leave`).set('Cookie', reception).expect(201);
       const logs = await getDb(app).select().from(auditLogs).where(eq(auditLogs.entityId, v.id));
@@ -199,8 +232,8 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
 
   describe('réponse de l’hôte', () => {
     const arrived = async () => {
-      const { body: v } = await invite().expect(201);
-      await http.post(`/api/agencies/${bank.agency.id}/visits/check-in`).set('Cookie', reception).send({ code: v.code }).expect(201);
+      const v = await invited();
+      await checkInAt(v.code).expect(201);
       return v.id as string;
     };
 

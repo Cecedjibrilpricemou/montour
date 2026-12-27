@@ -653,7 +653,12 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   annulation, arrivée avec boutons), pièces jointes Brevo, événements temps réel `visit.alert` et
   `visit.updated`. Dépendance : `qrcode`.
 - Tests écrits avant le code : visites 19/19 (dont le journal d’audit), paquet partagé 61/61 (3 nouveaux) ; suite complète de l’API verte (25 fichiers).
-- Suite : écrans « Mes visiteurs » (messagerie, carte à imprimer), « Accueil des visiteurs », page
+- Précisions du client, appliquées : e-mail du visiteur obligatoire (la carte part par e-mail,
+  pas de SMS) ; pas de carte perdue ni de seconde carte (route de renvoi retirée) ; la date est
+  stricte (jour passé : « n'est plus valable », jour à venir : « présentez-vous ce jour-là ») ;
+  l'heure ne bloque pas, l'hôte reçoit l'écart (en avance, en retard) et décide ; à la borne,
+  « J'ai un rendez-vous » : scanner le QR code ou taper le code. Tests visites 22/22.
+- Suite : écrans « Mes visiteurs » (messagerie), « Accueil des visiteurs », page
   de réponse `/visite/…`, parcours de la borne ; relance de l'hôte après 5 min sans réponse.
 
 ## Prochaines étapes

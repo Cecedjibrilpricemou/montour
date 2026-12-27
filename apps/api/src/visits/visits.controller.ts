@@ -13,10 +13,10 @@ import {
   CheckInDto,
   CreateVisitDto,
   HostDto,
+  InvitedVisitDto,
   KioskVisitDto,
   NotificationDto,
   VisitAnswerPageDto,
-  VisitCardDto,
   VisitDto,
   WalkInDto,
 } from './visits.dto.js';
@@ -43,10 +43,11 @@ export class VisitsController {
   @ApiOperation({
     summary: 'Annoncer un visiteur (rendez-vous)',
     description:
-      'Tout membre du personnel du client. Le visiteur reçoit sa carte par e-mail (QR code joint) s’il a donné son ' +
-      'adresse ; la réponse contient le code et l’image du QR code, donnés une seule fois (seule l’empreinte est gardée).',
+      'Tout membre du personnel du client. L’e-mail du visiteur est obligatoire : sa carte (code et QR code joint) ' +
+      'lui est envoyée et n’est montrée nulle part ailleurs. E-mail non envoyé → 502, rendez-vous non créé. ' +
+      'Pas de seconde carte : carte perdue ou jour manqué, nouveau rendez-vous.',
   })
-  @ApiCreatedResponse({ type: VisitCardDto })
+  @ApiCreatedResponse({ type: InvitedVisitDto })
   invite(@Body() dto: CreateVisitDto, @CurrentUser() u: AuthUser) {
     return this.visits.invite(u, dto);
   }
@@ -56,13 +57,6 @@ export class VisitsController {
   @ApiOkResponse({ type: [VisitDto] })
   mine(@CurrentUser() u: AuthUser) {
     return this.visits.mine(u);
-  }
-
-  @Post('visits/:id/card')
-  @ApiOperation({ summary: 'Renvoyer la carte : nouveau code, l’ancien ne sert plus (hôte seulement)' })
-  @ApiCreatedResponse({ type: VisitCardDto })
-  card(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() u: AuthUser) {
-    return this.visits.reissueCard(u, id);
   }
 
   @Post('visits/:id/cancel')
@@ -99,7 +93,7 @@ export class VisitsController {
   @Roles(...FRONT_DESK)
   @ApiOperation({
     summary: 'Accueil : arrivée d’un visiteur (code de sa carte, lu au lecteur QR ou saisi)',
-    description: 'Code inconnu : 404 ; déjà utilisé ou annulé : 409 ; autre jour ou autre agence : 400. L’hôte est prévenu.',
+    description: 'Code inconnu : 404 ; déjà utilisé ou annulé : 409 ; autre jour (passé ou à venir) ou autre agence : 400. Le bon jour, l’heure ne bloque pas : l’hôte est prévenu avec l’écart (en avance, en retard) et décide.',
   })
   @ApiCreatedResponse({ type: VisitDto })
   async checkIn(@Param('agencyId', ParseUUIDPipe) agencyId: string, @Body() dto: CheckInDto, @CurrentUser() u: AuthUser, @Req() req: Request) {

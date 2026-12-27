@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
@@ -19,7 +19,7 @@ import { InjectDb, type Db } from '../db/db.module.js';
 import { newId } from '../db/ids.js';
 import { agencies, notifications, organizations, users, visits } from '../db/schema.js';
 import { Mailer, type MailMessage } from '../mail/mailer.js';
-import { visitArrivalEmail, visitCancelledEmail, visitDateLabel, visitInvitationEmail } from '../mail/visit-email.js';
+import { arrivalTiming, visitArrivalEmail, visitCancelledEmail, visitDateLabel, visitInvitationEmail } from '../mail/visit-email.js';
 import { QueueEvents, type QueueEvent } from '../queue/queue-events.js';
 import { serviceDayOf } from '../queue/queue.service.js';
 import type { AnswerVisitDto, CreateVisitDto, WalkInDto } from './visits.dto.js';
@@ -166,52 +166,46 @@ export class VisitsService {
       status: 'EXPECTED',
       visitorName: dto.visitorName,
       visitorPhone: dto.visitorPhone,
-      visitorEmail: dto.visitorEmail ?? null,
+      visitorEmail: dto.visitorEmail,
       purpose: dto.purpose,
       scheduledAt: when,
       visitDay: day,
       codeHash: sha(code),
       createdBy: user.sub,
     });
+    // La carte n'existe que dans l'e-mail du visiteur : s'il ne part pas, pas de rendez-vous.
+    try {
+      await this.sendCard(id, code);
+    } catch (e) {
+      await this.db.delete(visits).where(eq(visits.id, id));
+      this.logger.error(`Carte de rendez-vous non envoyée : ${e instanceof Error ? e.message : String(e)}`);
+      throw new BadGatewayException(
+        'L’e-mail du visiteur n’a pas pu être envoyé : vérifiez son adresse, puis réessayez. Le rendez-vous n’a pas été créé.',
+      );
+    }
     await this.audit.log(user, { organizationId: agency.organizationId, action: 'visit.create', entity: 'visit', entityId: id, data: { visitDay: day } });
-    return this.withCard(id, code);
+    return { ...VisitsService.dto(await this.one(id)), cardSentTo: dto.visitorEmail };
   }
 
-  /** Nouvelle carte : nouveau code (l'ancien ne sert plus), renvoyée au visiteur s'il a une adresse. */
-  async reissueCard(user: AuthUser, id: string) {
-    const r = await this.one(id);
-    if (r.v.hostUserId !== user.sub) throw new ForbiddenException('Seule la personne visitée peut renvoyer la carte.');
-    if (r.v.status !== 'EXPECTED') throw new ConflictException(ALREADY[r.v.status] ?? 'Ce rendez-vous n’attend plus le visiteur.');
-    const code = newCode();
-    await this.db.update(visits).set({ codeHash: sha(code), updatedAt: new Date() }).where(eq(visits.id, id));
-    await this.audit.log(user, { organizationId: r.v.organizationId, action: 'visit.card', entity: 'visit', entityId: id });
-    return this.withCard(id, code);
-  }
-
-  /** Carte : code, image du QR code, et e-mail au visiteur s'il a donné son adresse. */
-  private async withCard(id: string, code: string) {
+  /** Carte du visiteur : code et QR code (même contenu), envoyés par e-mail ; jamais renvoyée. */
+  private async sendCard(id: string, code: string) {
     const r = await this.one(id);
     const shown = formatVisitCode(code);
     const qr = await QRCode.toBuffer(shown, { type: 'png', width: 360, margin: 2, errorCorrectionLevel: 'M' });
-    let cardSentTo: string | null = null;
-    if (r.v.visitorEmail) {
-      const [org] = await this.db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, r.v.organizationId));
-      const sent = await this.trySend(
-        visitInvitationEmail({
-          to: { email: r.v.visitorEmail, name: r.v.visitorName },
-          hostName: r.hostName,
-          organizationName: org?.name ?? '',
-          agencyName: r.agencyName,
-          when: visitDateLabel(r.v.scheduledAt ?? new Date(), r.timezone),
-          purpose: r.v.purpose,
-          code: shown,
-          qrPng: qr,
-          sender: this.sender,
-        }),
-      );
-      if (sent) cardSentTo = r.v.visitorEmail;
-    }
-    return { ...VisitsService.dto(r), code: shown, qrPng: `data:image/png;base64,${qr.toString('base64')}`, cardSentTo };
+    const [org] = await this.db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, r.v.organizationId));
+    await this.mailer.send(
+      visitInvitationEmail({
+        to: { email: r.v.visitorEmail!, name: r.v.visitorName },
+        hostName: r.hostName,
+        organizationName: org?.name ?? '',
+        agencyName: r.agencyName,
+        when: visitDateLabel(r.v.scheduledAt ?? new Date(), r.timezone),
+        purpose: r.v.purpose,
+        code: shown,
+        qrPng: qr,
+        sender: this.sender,
+      }),
+    );
   }
 
   async cancel(user: AuthUser, id: string) {
@@ -247,11 +241,14 @@ export class VisitsService {
     if (r.v.agencyId !== agencyId) throw new BadRequestException(`Ce rendez-vous est prévu dans une autre agence : ${r.agencyName}.`);
     if (r.v.status === 'CANCELLED') throw new ConflictException('Ce rendez-vous a été annulé.');
     if (r.v.status !== 'EXPECTED') throw new ConflictException('Ce code a déjà été utilisé.');
+    // La date, c'est la date ; l'heure, elle, ne bloque pas : l'hôte voit l'écart et décide.
     const today = serviceDayOf(new Date(), r.timezone);
-    if (r.v.visitDay !== today)
+    const planned = visitDateLabel(r.v.scheduledAt ?? new Date(), r.timezone);
+    if (r.v.visitDay < today)
       throw new BadRequestException(
-        `Ce rendez-vous est prévu le ${visitDateLabel(r.v.scheduledAt ?? new Date(), r.timezone)} : demandez un nouveau rendez-vous pour aujourd’hui.`,
+        `Ce rendez-vous était prévu le ${planned} : il n’est plus valable. Demandez un nouveau rendez-vous à la personne que vous venez voir.`,
       );
+    if (r.v.visitDay > today) throw new BadRequestException(`Ce rendez-vous est prévu le ${planned} : présentez-vous ce jour-là.`);
     const token = randomBytes(24).toString('base64url');
     const updated = await this.db
       .update(visits)
@@ -311,8 +308,11 @@ export class VisitsService {
   async alertHost(visitId: string, token: string, baseUrl: string, reminder: boolean) {
     const r = await this.one(visitId);
     const title = `${reminder ? 'Rappel : ' : ''}${r.v.visitorName} est à l’accueil`;
+    const timing =
+      r.v.kind === 'INVITED' && r.v.scheduledAt ? arrivalTiming(r.v.scheduledAt, r.v.arrivedAt ?? new Date(), r.timezone) : undefined;
     const body =
       (r.v.kind === 'INVITED' ? `Rendez-vous : ${r.v.purpose}.` : `Sans rendez-vous, motif : ${r.v.purpose}.`) +
+      (timing ? ` ${timing}.` : '') +
       ' Répondez : recevoir, patienter ou refuser.';
     await this.db.insert(notifications).values({ id: newId(), userId: r.v.hostUserId, visitId, kind: reminder ? 'VISIT_REMINDER' : 'VISIT_ARRIVED', title, body });
     await this.trySend(
@@ -323,6 +323,7 @@ export class VisitsService {
         purpose: r.v.purpose,
         agencyName: r.agencyName,
         invited: r.v.kind === 'INVITED',
+        timing,
         answerUrl: `${baseUrl}/visite/${token}`,
         reminder,
         sender: this.sender,

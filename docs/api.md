@@ -338,13 +338,12 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
 
 | Route | Accès | Effet |
 |-------|-------|-------|
-| `POST /api/visits` `{agencyId, visitorName, visitorPhone, purpose, scheduledAt, visitorEmail?}` | tout le personnel du client | Crée le rendez-vous (`EXPECTED`). Réponse : la visite + `code` + `qrPng` (image) + `cardSentTo`. Si l'adresse du visiteur est donnée, la carte lui est envoyée (QR code joint en PNG). Date d'un jour passé → `400` |
+| `POST /api/visits` `{agencyId, visitorName, visitorPhone, visitorEmail, purpose, scheduledAt}` | tout le personnel du client | Crée le rendez-vous (`EXPECTED`). **E-mail du visiteur obligatoire** : sa carte (code + QR code joint en PNG) lui est envoyée et n'est montrée nulle part ailleurs ; réponse : la visite + `cardSentTo`. E-mail non envoyé → `502`, rendez-vous non créé. Date d'un jour passé → `400` |
 | `GET /api/visits/mine` | personnel | Mes visiteurs du jour et à venir |
-| `POST /api/visits/{id}/card` | l'hôte | Nouveau code (carte perdue) ; l'ancien ne sert plus. Seulement avant l'arrivée |
 | `POST /api/visits/{id}/cancel` | l'hôte | Annule ; le visiteur est prévenu par e-mail |
 | `POST /api/visits/{id}/answer` `{answer: ACCEPT\|WAIT\|REFUSE, waitMinutes?, comment?}` | l'hôte seulement (`403` sinon) | Réponse depuis la plateforme ; `WAIT` : 10, 20 ou 30 ; `REFUSE` : motif d'au moins 3 caractères ; déjà reçu ou refusé → `409` |
 | `GET /api/agencies/{id}/visits` | `RECEPTION`, `SUPERVISOR`, `ADMIN`, `MANAGER` | Visites du jour de l'agence |
-| `POST /api/agencies/{id}/visits/check-in` `{code}` | accueil (mêmes rôles) | Arrivée : code lu au lecteur QR ou saisi. Inconnu `404` ; déjà utilisé ou annulé `409` ; autre jour ou autre agence `400` |
+| `POST /api/agencies/{id}/visits/check-in` `{code}` | accueil (mêmes rôles) | Arrivée : code lu au lecteur QR ou saisi. Inconnu `404` ; déjà utilisé ou annulé `409` ; autre agence `400` ; jour passé `400` « n'est plus valable, demandez un nouveau rendez-vous » ; jour à venir `400` « présentez-vous ce jour-là ». Le bon jour, **l'heure ne bloque pas** : l'hôte reçoit l'écart (« Prévu à 12:00, arrivé(e) à 10:02 : en avance de 1 h 58 min », à 10 min près « à l'heure ») et décide |
 | `POST /api/agencies/{id}/visits/walk-in` `{hostUserId, visitorName, visitorPhone, purpose}` | accueil | Visiteur sans rendez-vous : l'hôte est prévenu et répond de la même façon |
 | `POST /api/visits/{id}/leave` | accueil | Le visiteur est reparti (`LEFT`) |
 | `GET /api/me/notifications` · `POST /api/me/notifications/{id}/read` | chacun pour soi | Messagerie de la plateforme : copie de chaque alerte envoyée par e-mail (50 dernières) |
@@ -354,8 +353,9 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
 
 - Statuts : `EXPECTED` (attendu) → `ARRIVED` (à l'accueil) → `WAITING` (patiente) →
   `ACCEPTED` / `REFUSED` ; `LEFT` (reparti), `CANCELLED` (annulé).
+- **Pas de seconde carte** : carte perdue ou jour manqué, il faut un nouveau rendez-vous.
 - Le code et le lien de réponse ne sont **jamais stockés en clair** (empreintes seulement) ; le
-  code n'est montré qu'une fois, à la création ou au renvoi de la carte. La saisie tolère les
+  code n'existe que dans l'e-mail du visiteur, l'hôte ne le voit pas. Pas de SMS pour l'instant. La saisie tolère les
   confusions courantes (`O`/`0`, `I`/`L`/`1`, espaces, tirets).
 - L'e-mail de l'hôte porte des boutons « Recevoir », « Patienter 10 min », « Patienter 30 min »,
   « Refuser » : ils ouvrent la page `/visite/{jeton}` qui fait **confirmer d'un clic** (un simple
@@ -363,7 +363,7 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
 - Temps réel : `visit.alert` `{visitId, title}` sur toutes les sessions de l'hôte ;
   `visit.updated` `{visitId, status}` à l'agence (écran de l'accueil).
 - Un e-mail qui ne part pas n'empêche rien : l'alerte reste dans la messagerie de la plateforme.
-- Journal d'audit : `visit.create`, `visit.card`, `visit.cancel`, `visit.checkin`, `visit.walkin`,
+- Journal d'audit : `visit.create`, `visit.cancel`, `visit.checkin`, `visit.walkin`,
   `visit.answer`, `visit.leave`.
 
 ## Synchronisation avec le serveur central
