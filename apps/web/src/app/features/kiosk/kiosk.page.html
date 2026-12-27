@@ -26,7 +26,7 @@
             <span class="current-lang">{{ languageNames[lang()] }}</span>
           </span>
         </nav>
-        <h1 class="question">Que venez-vous faire ?</h1>
+        <h1 class="question">Choisissez votre service</h1>
         <div class="tiles" [attr.data-density]="layout().density"
           [style.--cols]="layout().cols" [style.--rows]="layout().rows">
           @for (s of pageServices(); track s.id) {

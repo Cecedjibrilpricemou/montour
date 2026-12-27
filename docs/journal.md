@@ -612,6 +612,9 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Vu à l'écran : 5 services (Banque Exemple), 14 et 22 services simulés ; écran du ticket. Borne en
   hauteur non vue (Chrome refuse cette taille de fenêtre ici).
 - Tests : web 240/240 (15 nouveaux).
+- Retour du client : « Que venez-vous faire ? » ne va pas avec une liste de services comme
+  « Accueil » ou « Radiologie ». La borne dit désormais « Choisissez votre service » (titre et
+  voix), valable pour la banque comme pour l'hôpital. Web 241/241.
 
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans

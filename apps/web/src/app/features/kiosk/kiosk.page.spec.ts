@@ -233,6 +233,11 @@ describe('Borne (slides 3, 6 et 12)', () => {
       expect(tiles()).toEqual(NAMES.slice(0, 7));
     });
 
+    it('la question convient à toute liste de services (banque, hôpital)', async () => {
+      await click('Français');
+      expect(el.querySelector('h1.question')!.textContent!.trim()).toBe('Choisissez votre service');
+    });
+
     it('4 services ou moins : pas de pages', async () => {
       fixture.componentInstance['config'].set(CONFIG);
       await flush();

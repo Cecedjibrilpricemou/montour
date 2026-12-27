@@ -8,9 +8,12 @@ function list(items: string[]): string {
 
 const lower = (s: string) => s.charAt(0).toLocaleLowerCase('fr') + s.slice(1);
 
-/** Écran des services : la question, puis les services de la page affichée. */
+/**
+ * Écran des services : la consigne, puis les services de la page affichée. « Choisissez votre
+ * service » convient à toute liste (Caisse à la banque, Radiologie à l'hôpital).
+ */
 export function servicesPhrase(names: string[], more: boolean): string {
-  const base = `Que venez-vous faire ? Touchez votre service : ${list(names)}.`;
+  const base = `Choisissez votre service : ${list(names)}. Touchez celui qui vous concerne.`;
   return more ? `${base} Pour les autres services, touchez : Autres services.` : base;
 }
 

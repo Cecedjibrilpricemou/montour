@@ -3,14 +3,14 @@ import { priorityPhrase, servicesPhrase, ticketPhrase } from './kiosk-voice';
 describe('Voix de la borne (français)', () => {
   it('écran des services : la question puis les services de la page', () => {
     expect(servicesPhrase(['Caisse', 'Ouverture de compte', 'Crédit'], false)).toBe(
-      'Que venez-vous faire ? Touchez votre service : Caisse, Ouverture de compte ou Crédit.',
+      'Choisissez votre service : Caisse, Ouverture de compte ou Crédit. Touchez celui qui vous concerne.',
     );
-    expect(servicesPhrase(['Caisse'], false)).toBe('Que venez-vous faire ? Touchez votre service : Caisse.');
+    expect(servicesPhrase(['Caisse'], false)).toBe('Choisissez votre service : Caisse. Touchez celui qui vous concerne.');
   });
 
   it('plusieurs pages : indique comment voir les autres services', () => {
     expect(servicesPhrase(['Accueil', 'Pharmacie'], true)).toBe(
-      'Que venez-vous faire ? Touchez votre service : Accueil ou Pharmacie. Pour les autres services, touchez : Autres services.',
+      'Choisissez votre service : Accueil ou Pharmacie. Touchez celui qui vous concerne. Pour les autres services, touchez : Autres services.',
     );
   });
 
