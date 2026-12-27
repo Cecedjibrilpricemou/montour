@@ -89,6 +89,15 @@ export class VisitsController {
     return this.visits.forAgency(u, agencyId);
   }
 
+  @Get('agencies/:agencyId/visits/hosts')
+  @Roles(...FRONT_DESK)
+  @ApiOperation({ summary: 'Accueil : personnes de l’agence qu’un visiteur sans rendez-vous peut demander (noms seulement)' })
+  @ApiOkResponse({ type: [HostDto] })
+  async hostsForDesk(@Param('agencyId', ParseUUIDPipe) agencyId: string, @CurrentUser() u: AuthUser) {
+    await this.access.assertAgency(u, agencyId);
+    return this.visits.hosts(agencyId);
+  }
+
   @Post('agencies/:agencyId/visits/check-in')
   @Roles(...FRONT_DESK)
   @ApiOperation({

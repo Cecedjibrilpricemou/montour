@@ -195,6 +195,20 @@ export interface Visit {
   leftAt: string | null;
 }
 
+/** Personne qu'un visiteur sans rendez-vous peut demander. */
+export interface VisitHost {
+  id: string;
+  fullName: string;
+}
+
+/** Visiteur sans rendez-vous, enregistré par l'accueil. */
+export interface NewWalkIn {
+  hostUserId: string;
+  visitorName: string;
+  visitorPhone: string;
+  purpose: string;
+}
+
 export interface NewVisit {
   agencyId: string;
   visitorName: string;

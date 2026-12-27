@@ -44,6 +44,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/visitors/visitors.page').then((m) => m.VisitorsPage),
       },
       {
+        path: 'accueil-visiteurs',
+        title: 'Accueil des visiteurs',
+        canActivate: [roleGuard('RECEPTION', 'SUPERVISOR', 'ADMIN', 'MANAGER')],
+        loadComponent: () => import('./features/reception-visits/reception-visits.page').then((m) => m.ReceptionVisitsPage),
+      },
+      {
         path: 'admin',
         title: 'Administration',
         canActivate: [roleGuard('ADMIN')],

@@ -34,6 +34,7 @@ export const NAV: NavItem[] = [
   { path: '/agent', label: 'Poste agent', icon: 'ticket', roles: ['AGENT'] },
   { path: '/supervision', label: 'Supervision', icon: 'chart', roles: ['SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR'] },
   { path: '/visiteurs', label: 'Mes visiteurs', icon: 'clock', roles: STAFF_ROLES, visitsBadge: true },
+  { path: '/accueil-visiteurs', label: 'Accueil des visiteurs', icon: 'reception', roles: ['RECEPTION', 'SUPERVISOR', 'ADMIN', 'MANAGER'] },
   {
     path: '/admin',
     label: 'Administration',

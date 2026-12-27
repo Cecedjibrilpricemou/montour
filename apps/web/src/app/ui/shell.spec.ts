@@ -59,14 +59,17 @@ const dialog = (el: HTMLElement) => el.querySelector<HTMLElement>('[role=alertdi
 
 describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
   it('le menu ne montre que les espaces permis par le rôle', async () => {
-    expect(navLinks((await setup(['ADMIN'])).el)).toEqual(['/supervision', '/visiteurs', '/admin']);
+    expect(navLinks((await setup(['ADMIN'])).el)).toEqual(['/supervision', '/visiteurs', '/accueil-visiteurs', '/admin']);
     TestBed.resetTestingModule();
     // L'éditeur a son espace : ni supervision ni administration d'une agence.
     expect(navLinks((await setup(['SUPER_ADMIN'])).el)).toEqual(['/editeur', '/clients', '/parametres']);
     TestBed.resetTestingModule();
     expect(navLinks((await setup(['AGENT'])).el)).toEqual(['/agent', '/visiteurs']);
     TestBed.resetTestingModule();
-    expect(navLinks((await setup(['AGENT', 'SUPERVISOR'])).el)).toEqual(['/agent', '/supervision', '/visiteurs']);
+    expect(navLinks((await setup(['AGENT', 'SUPERVISOR'])).el)).toEqual(['/agent', '/supervision', '/visiteurs', '/accueil-visiteurs']);
+    TestBed.resetTestingModule();
+    // L'accueil : la file, ses visiteurs et l'accueil des visiteurs.
+    expect(navLinks((await setup(['RECEPTION'])).el)).toEqual(['/supervision', '/visiteurs', '/accueil-visiteurs']);
   });
 
   it('« Mes visiteurs » : pastille des messages non lus ; un visiteur qui arrive est annoncé sur toute page', async () => {

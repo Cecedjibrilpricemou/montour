@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority, VisitAnswer } from '@qms/shared';
-import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, NewVisit, Visit, VisitNotification, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, NewVisit, NewWalkIn, Visit, VisitHost, VisitNotification, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -33,6 +33,12 @@ export class Api {
     this.post<Visit>(`/api/visits/${id}/answer`, body);
   myNotifications = () => this.get<VisitNotification[]>('/api/me/notifications');
   readNotification = (id: string) => this.post<void>(`/api/me/notifications/${id}/read`);
+  // Accueil des visiteurs (accueil, chef d'agence, administrateur, direction)
+  agencyVisits = (agencyId: string) => this.get<Visit[]>(`/api/agencies/${agencyId}/visits`);
+  deskHosts = (agencyId: string) => this.get<VisitHost[]>(`/api/agencies/${agencyId}/visits/hosts`);
+  deskCheckIn = (agencyId: string, code: string) => this.post<Visit>(`/api/agencies/${agencyId}/visits/check-in`, { code });
+  deskWalkIn = (agencyId: string, body: NewWalkIn) => this.post<Visit>(`/api/agencies/${agencyId}/visits/walk-in`, body);
+  visitLeft = (id: string) => this.post<Visit>(`/api/visits/${id}/leave`);
 
   // Borne et affichages
   kiosk = (agencyId: string) => this.get<KioskConfig>(`/api/agencies/${agencyId}/kiosk`);

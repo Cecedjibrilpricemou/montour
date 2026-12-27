@@ -706,6 +706,34 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   un test de `clients` ajusté au message précis), web 264/264. Des données d'essai à nom d'un seul
   mot (« A B », « Xavier ») ont été corrigées dans les tests.
 
+### Écran « Accueil des visiteurs » (27/12/2026)
+- Route `/accueil-visiteurs` (accueil, chef d'agence, administrateur, direction), entrée de menu
+  « Accueil des visiteurs ». Nouvelle route serveur `GET /api/agencies/{id}/visits/hosts` : la
+  liste des personnes que l'on peut demander, pour l'accueil (noms seulement, agence vérifiée).
+- Le geste principal en tête : un grand champ « Code de la carte » aux couleurs du client, prêt
+  dès l'ouverture ; le lecteur QR USB tape le code puis Entrée ; `O`/`0`, `I`/`L`/`1`, minuscules
+  et tirets sont corrigés. Après l'arrivée, le champ se vide et garde le curseur pour la carte
+  suivante ; un code refusé (autre jour, déjà utilisé, inconnu) affiche la raison du serveur sous
+  le champ et reste à corriger.
+- « À l'accueil » : une consigne par visiteur selon la réponse de l'hôte, d'abord ce qui demande
+  d'agir (refus à transmettre avec le motif, visiteur reçu à accompagner), puis ceux qui attendent
+  (réponse attendue, « patienter jusqu'à… ») ; écart à l'heure prévue ; bouton « Reparti ».
+  Puis « Attendus aujourd'hui » et « Terminés ».
+- Visiteur sans rendez-vous : personne demandée, prénom et nom, téléphone (+224, tirets
+  automatiques), motif ; mêmes règles de saisie que partout (D27).
+- En direct : `visit.updated` recharge la liste (rafales regroupées), `agency.watch` pour
+  l'administrateur du client qui change d'agence, rechargement de secours toutes les 30 s.
+- Vérifié dans le navigateur avec un compte d'accueil temporaire (mot de passe tiré au hasard,
+  jamais affiché ; e-mails coupés) : arrivée par code, code déjà utilisé, visiteur sans
+  rendez-vous enregistré « +224 622-00-00-02 ». Corrigé : bouton aligné sur le champ, « la
+  réponse d'Aminata » (élision), ordre des présents, ancienne erreur effacée à l'ouverture du
+  formulaire. Comptes, visites et messages d'essai supprimés ensuite. À noter : après un
+  changement de `@qms/shared`, vider `apps/web/.angular/cache` si `ng serve` sert l'ancienne
+  version (page blanche, « does not provide an export named … »).
+- Tests : web 275/275 (10 nouveaux pour l'écran, 1 pour la route, menu de l'accueil), API
+  visites 23/23.
+- Suite : page `/visite/{jeton}` ouverte depuis les boutons de l'e-mail de l'hôte.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

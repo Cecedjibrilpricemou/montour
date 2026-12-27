@@ -294,6 +294,15 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
       await http.post(`/api/visits/${res.body.id}/answer`).set('Cookie', host).send({ answer: 'ACCEPT' }).expect(201);
     });
 
+    it('accueil : liste des personnes qu’on peut demander (noms seulement) ; réservée à l’accueil et à l’encadrement', async () => {
+      const hosts = await http.get(`/api/agencies/${bank.agency.id}/visits/hosts`).set('Cookie', reception).expect(200);
+      expect(hosts.body.map((h: { fullName: string }) => h.fullName)).toEqual(['Fanta Accueil', 'Ibrahima Sow', 'Mariama Diallo']);
+      expect(Object.keys(hosts.body[0]).sort()).toEqual(['fullName', 'id']);
+      await http.get(`/api/agencies/${bank.agency.id}/visits/hosts`).set('Cookie', colleague).expect(403);
+      const other = await provisionAgency(app, 'CLINIC', 1);
+      await http.get(`/api/agencies/${other.agency.id}/visits/hosts`).set('Cookie', reception).expect(403);
+    });
+
     it('à la borne : liste des personnes de l’agence (noms seulement), puis demande', async () => {
       const hosts = await http.get(`/api/agencies/${bank.agency.id}/kiosk/hosts`).expect(200);
       expect(hosts.body.map((h: { fullName: string }) => h.fullName)).toEqual(['Fanta Accueil', 'Ibrahima Sow', 'Mariama Diallo']);

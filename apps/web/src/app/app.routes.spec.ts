@@ -69,6 +69,15 @@ describe('Routes et accès par rôle', () => {
     expect(url()).toBe('/supervision');
   });
 
+  it("l'accueil des visiteurs : pour l'accueil et l'encadrement, pas pour un agent", async () => {
+    as(['AGENT']);
+    await harness.navigateByUrl('/accueil-visiteurs');
+    expect(url()).toBe('/agent');
+    as(['RECEPTION']);
+    await harness.navigateByUrl('/accueil-visiteurs');
+    expect(url()).toBe('/accueil-visiteurs');
+  });
+
   it("le chef d'agence n'accède pas à l'administration", async () => {
     as(['SUPERVISOR']);
     await harness.navigateByUrl('/admin');

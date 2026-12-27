@@ -182,6 +182,7 @@ du compte, déconnexion confirmée.
 | `/agent` | Poste agent | Rôle `AGENT` |
 | `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
 | `/visiteurs` | Mes visiteurs : nouveau rendez-vous (carte envoyée au visiteur par e-mail), visiteurs à l'accueil avec l'écart à l'heure prévue et les réponses Recevoir / Patienter 10, 20, 30 min / Refuser (motif), rendez-vous par jour (annulation confirmée), messages (copie des e-mails, « Marquer comme lu ») ; pastille des messages non lus dans le menu, notification d'arrivée sur toutes les pages | Tout le personnel d'un client |
+| `/accueil-visiteurs` | Accueil des visiteurs : arrivée par le code de la carte (lecteur QR USB qui tape le code puis Entrée, ou saisie ; raison du refus sous le champ), visiteur sans rendez-vous (personne demandée, prénom et nom, téléphone +224, motif), présents avec la consigne selon la réponse de l'hôte (accompagner, transmettre le motif du refus, faire patienter jusqu'à…), attendus du jour, terminés ; « Reparti » ; mise à jour en direct (`visit.updated`) | `RECEPTION`, `SUPERVISOR`, `ADMIN`, `MANAGER` |
 | `/admin?section=…` | Utilisateurs (`users`, par défaut), services, guichets (`counters`), motifs de rejet (`reasons`), équipements (`devices`) | Administrateur |
 | `/profil` | Mon profil : photo, nom, mot de passe, appareils connectés (`#securite`) | Toute personne connectée |
 | `/editeur` | Tableau de bord de l'éditeur : clients par secteur (agences, guichets), totaux, dossiers à compléter, derniers clients | Super-administrateur (page d'accueil après connexion) |
@@ -344,6 +345,7 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
 | `POST /api/visits/{id}/cancel` | l'hôte | Annule ; le visiteur est prévenu par e-mail |
 | `POST /api/visits/{id}/answer` `{answer: ACCEPT\|WAIT\|REFUSE, waitMinutes?, comment?}` | l'hôte seulement (`403` sinon) | Réponse depuis la plateforme ; `WAIT` : 10, 20 ou 30 ; `REFUSE` : motif d'au moins 3 caractères ; déjà reçu ou refusé → `409` |
 | `GET /api/agencies/{id}/visits` | `RECEPTION`, `SUPERVISOR`, `ADMIN`, `MANAGER` | Visites du jour de l'agence |
+| `GET /api/agencies/{id}/visits/hosts` | accueil (mêmes rôles), agence du compte | Personnes que l'on peut demander pour un visiteur sans rendez-vous : `{id, fullName}` seulement |
 | `POST /api/agencies/{id}/visits/check-in` `{code}` | accueil (mêmes rôles) | Arrivée : code lu au lecteur QR ou saisi. Inconnu `404` ; déjà utilisé ou annulé `409` ; autre agence `400` ; jour passé `400` « n'est plus valable, demandez un nouveau rendez-vous » ; jour à venir `400` « présentez-vous ce jour-là ». Le bon jour, **l'heure ne bloque pas** : l'hôte reçoit l'écart (« Prévu à 12:00, arrivé(e) à 10:02 : en avance de 1 h 58 min », à 10 min près « à l'heure ») et décide |
 | `POST /api/agencies/{id}/visits/walk-in` `{hostUserId, visitorName, visitorPhone, purpose}` | accueil | Visiteur sans rendez-vous : l'hôte est prévenu et répond de la même façon |
 | `POST /api/visits/{id}/leave` | accueil | Le visiteur est reparti (`LEFT`) |

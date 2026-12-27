@@ -1,0 +1,180 @@
+<header class="context">
+  <div>
+    <h1>Accueil des visiteurs</h1>
+    <p class="lead">Enregistrez l’arrivée avec le code de la carte : la personne attendue est prévenue et répond. Suivez ici sa réponse.</p>
+  </div>
+  <div class="context-side">
+    @if (clientLevel() && agencies().length > 1) {
+      <label class="visually-hidden" for="agency">Agence</label>
+      <select id="agency" name="agency" [value]="agencyId()" (change)="selectAgency(val($event))">
+        @for (a of agencies(); track a.id) { <option [value]="a.id" [selected]="a.id === agencyId()">{{ a.name }}</option> }
+      </select>
+    } @else if (agency(); as a) {
+      <span class="agency"><app-icon name="building" [size]="18" /> {{ a.name }}</span>
+    }
+    @if (!walkIn()) {
+      <button class="btn" type="button" (click)="openWalkIn()"><app-icon name="user" [size]="18" /> Visiteur sans rendez-vous</button>
+    }
+  </div>
+</header>
+
+<div class="page">
+  <section class="checkin" aria-labelledby="checkin-title">
+    <form class="checkin-form" (submit)="$event.preventDefault(); checkIn()">
+      <div class="checkin-field">
+        <label id="checkin-title" for="code">Code de la carte</label>
+        <input
+          #codeInput
+          id="code"
+          name="code"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          maxlength="12"
+          placeholder="K7MP-2QXA"
+          [value]="code()"
+          (input)="setCode(val($event))"
+          (keydown.enter)="$event.preventDefault(); checkIn()"
+          [attr.aria-invalid]="codeError() ? true : null"
+          [attr.aria-describedby]="codeError() ? 'code-error code-hint' : 'code-hint'"
+        />
+      </div>
+      <button class="btn btn-primary btn-lg" type="submit" [disabled]="!codeReady() || checkingIn()">
+        <app-icon name="check" [size]="20" /> Enregistrer l’arrivée
+      </button>
+    </form>
+    <p class="hint" id="code-hint">Passez le QR code de la carte au lecteur, ou tapez son code ({{ codeLength }} caractères).</p>
+    @if (codeError(); as e) {
+      <p class="checkin-error" id="code-error" role="alert"><app-icon name="alert" [size]="18" /> {{ e }}</p>
+    }
+  </section>
+
+  @if (loadError(); as message) {
+    <div class="notice is-alert load-error" role="alert">
+      <app-icon name="alert" [size]="18" />
+      <span>{{ message }}</span>
+      <button class="btn btn-sm" type="button" (click)="load()">Réessayer</button>
+    </div>
+  }
+
+  @if (walkIn()) {
+    <section class="panel" aria-labelledby="walkin-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="walkin-title">Visiteur sans rendez-vous</h2>
+          <p class="sub">La personne demandée est prévenue sur la plateforme et par e-mail ; elle décide de le recevoir ou non.</p>
+        </div>
+      </div>
+      <form class="panel-body form" (submit)="$event.preventDefault(); sendWalkIn()">
+        <div class="field span">
+          <label for="w-host">Personne demandée</label>
+          <select id="w-host" [value]="form.host()" (change)="form.host.set(val($event))" [disabled]="!hosts()">
+            <option value="">{{ hosts() ? 'Choisissez la personne' : 'Chargement…' }}</option>
+            @for (h of hosts() ?? []; track h.id) { <option [value]="h.id" [selected]="h.id === form.host()">{{ h.fullName }}</option> }
+          </select>
+        </div>
+        <div class="field">
+          <label for="w-name">Prénom et nom du visiteur</label>
+          <input id="w-name" autocomplete="off" maxlength="80" placeholder="Mariama Diallo" [value]="form.name()" (input)="form.name.set(val($event))"
+            (blur)="touched.touch('name')" [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'w-name-error' : null" />
+          @if (nameError(); as e) { <span class="field-error" id="w-name-error">{{ e }}</span> }
+        </div>
+        <div class="field">
+          <label for="w-phone">Téléphone</label>
+          <app-phone-field inputId="w-phone" [value]="form.phone()" (valueChange)="form.phone.set($event)" (blurred)="touched.touch('phone')"
+            [invalid]="!!phoneError()" [describedBy]="phoneError() ? 'w-phone-error' : ''" />
+          @if (phoneError(); as e) { <span class="field-error" id="w-phone-error">{{ e }}</span> }
+        </div>
+        <div class="field span">
+          <label for="w-purpose">Motif de la visite</label>
+          <input id="w-purpose" autocomplete="off" maxlength="200" placeholder="Par exemple : dépôt de dossier" [value]="form.purpose()" (input)="form.purpose.set(val($event))" />
+        </div>
+        <div class="actions span">
+          <button class="btn" type="button" (click)="closeWalkIn()">Fermer</button>
+          <button class="btn btn-primary" type="submit" [disabled]="!walkInReady() || sendingWalkIn()">
+            <app-icon name="bell" [size]="18" /> Prévenir la personne demandée
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (present().length) {
+    <section class="present" data-testid="present" aria-labelledby="present-title">
+      <h2 id="present-title">À l’accueil <span class="count">{{ present().length }}</span></h2>
+      <ul class="present-list">
+        @for (p of present(); track p.v.id) {
+          <li class="visitor {{ p.tone }}">
+            <div class="visitor-who">
+              <h3>{{ p.v.visitorName }}</h3>
+              <p class="visitor-instruction">{{ p.instruction }}</p>
+              <p class="visitor-meta">
+                {{ arrival(p.v) }}
+                @if (gap(p.v); as g) { <span class="badge {{ g.tone }}">{{ g.text }}</span> }
+                @if (p.v.kind === 'WALK_IN') { <span class="badge">Sans rendez-vous</span> }
+                @if (p.v.escalatedAt && (p.v.status === 'ARRIVED' || p.v.status === 'WAITING')) {
+                  <span class="badge is-alert">Pas de réponse : appelez {{ p.v.hostName }}</span>
+                }
+              </p>
+              <p class="visitor-what">{{ p.v.purpose }}</p>
+            </div>
+            <button class="btn" type="button" [disabled]="busy() === p.v.id" (click)="left(p.v)">
+              <app-icon name="logout" [size]="18" /> Reparti
+            </button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  <div class="columns">
+    <section class="panel" data-testid="expected" aria-labelledby="expected-title">
+      <div class="panel-head">
+        <h2 id="expected-title">Attendus aujourd’hui</h2>
+        @if (expected().length) { <span class="badge is-info">{{ expected().length }}</span> }
+      </div>
+      @if (visits() === null && !loadError()) {
+        <div class="panel-body"><span class="skeleton" style="height: 3rem"></span></div>
+      } @else if (!expected().length) {
+        <div class="empty">
+          <app-icon name="clock" [size]="32" />
+          <strong>Aucun visiteur attendu aujourd’hui</strong>
+          <p>Les rendez-vous annoncés par le personnel s’affichent ici. Un visiteur sans rendez-vous ? Prévenez la personne qu’il demande.</p>
+        </div>
+      } @else {
+        <ul class="rows">
+          @for (v of expected(); track v.id) {
+            <li class="row">
+              <span class="time">{{ v.scheduledAt ? hm(v.scheduledAt) : '—' }}</span>
+              <span class="who">
+                <strong>{{ v.visitorName }}</strong>
+                <span class="muted">Pour {{ v.hostName }}</span>
+                <span class="muted">{{ v.purpose }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel" data-testid="done" aria-labelledby="done-title">
+      <div class="panel-head"><h2 id="done-title">Terminés</h2></div>
+      @if (!done().length) {
+        <p class="panel-body muted">Les visiteurs repartis et les rendez-vous annulés du jour.</p>
+      } @else {
+        <ul class="rows">
+          @for (v of done(); track v.id) {
+            <li class="row closed">
+              <span class="time">{{ v.leftAt ? hm(v.leftAt) : v.scheduledAt ? hm(v.scheduledAt) : '—' }}</span>
+              <span class="who">
+                <strong>{{ v.visitorName }}</strong>
+                <span class="muted">Pour {{ v.hostName }}</span>
+              </span>
+              <span class="badge {{ statusLabels[v.status].tone }}">{{ statusLabels[v.status].label }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+</div>
