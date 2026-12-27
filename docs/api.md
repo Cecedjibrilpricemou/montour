@@ -183,6 +183,7 @@ du compte, déconnexion confirmée.
 | `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
 | `/visiteurs` | Mes visiteurs : nouveau rendez-vous (carte envoyée au visiteur par e-mail), visiteurs à l'accueil avec l'écart à l'heure prévue et les réponses Recevoir / Patienter 10, 20, 30 min / Refuser (motif), rendez-vous par jour (annulation confirmée), messages (copie des e-mails, « Marquer comme lu ») ; pastille des messages non lus dans le menu, notification d'arrivée sur toutes les pages | Tout le personnel d'un client |
 | `/accueil-visiteurs` | Accueil des visiteurs : arrivée par le code de la carte (lecteur QR USB qui tape le code puis Entrée, ou saisie ; raison du refus sous le champ), visiteur sans rendez-vous (personne demandée, prénom et nom, téléphone +224, motif), présents avec la consigne selon la réponse de l'hôte (accompagner, transmettre le motif du refus, faire patienter jusqu'à…), attendus du jour, terminés ; « Reparti » ; mise à jour en direct (`visit.updated`) | `RECEPTION`, `SUPERVISOR`, `ADMIN`, `MANAGER` |
+| `/visite/{jeton}?choix=recevoir\|patienter-10\|patienter-20\|patienter-30\|refuser` | Réponse de l'hôte depuis les boutons de son e-mail, sans connexion, aux couleurs du client : visiteur, motif, arrivée et écart ; choix présélectionné d'après le bouton, **envoyé seulement après « Confirmer »** ; refus avec motif obligatoire ; après « patienter », les choix restent ouverts ; déjà répondu, annulé, reparti, lien inconnu : la situation est dite | Public (le jeton du lien suffit) |
 | `/admin?section=…` | Utilisateurs (`users`, par défaut), services, guichets (`counters`), motifs de rejet (`reasons`), équipements (`devices`) | Administrateur |
 | `/profil` | Mon profil : photo, nom, mot de passe, appareils connectés (`#securite`) | Toute personne connectée |
 | `/editeur` | Tableau de bord de l'éditeur : clients par secteur (agences, guichets), totaux, dossiers à compléter, derniers clients | Super-administrateur (page d'accueil après connexion) |
@@ -352,7 +353,7 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
 | `GET /api/me/notifications` · `POST /api/me/notifications/{id}/read` | chacun pour soi | Messagerie de la plateforme : copie de chaque alerte envoyée par e-mail (50 dernières) |
 | `GET /api/agencies/{id}/kiosk/hosts` | borne (public, jeton d'appairage si l'agence est verrouillée) | Personnes que l'on peut demander : `{id, fullName}` seulement |
 | `POST /api/agencies/{id}/kiosk/visits/check-in` · `…/kiosk/visits/walk-in` | borne | Comme à l'accueil ; réponse réduite à `{visitorName, hostName, status}` |
-| `GET /api/visits/by-token/{token}` · `POST /api/visits/by-token/{token}/answer` | lien de l'e-mail (public) | Voir la visite (sans le téléphone du visiteur) et répondre sans se connecter |
+| `GET /api/visits/by-token/{token}` · `POST /api/visits/by-token/{token}/answer` | lien de l'e-mail (public) | Voir la visite (sans le téléphone du visiteur : nom, motif, agence, heure prévue et d'arrivée, état) et répondre sans se connecter |
 
 - Statuts : `EXPECTED` (attendu) → `ARRIVED` (à l'accueil) → `WAITING` (patiente) →
   `ACCEPTED` / `REFUSED` ; `LEFT` (reparti), `CANCELLED` (annulé).

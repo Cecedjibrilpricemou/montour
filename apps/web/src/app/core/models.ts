@@ -195,6 +195,21 @@ export interface Visit {
   leftAt: string | null;
 }
 
+/** Page de réponse ouverte depuis l'e-mail de l'hôte (sans le téléphone du visiteur). */
+export interface VisitAnswerPage {
+  visitorName: string;
+  purpose: string;
+  kind: 'INVITED' | 'WALK_IN';
+  status: VisitStatus;
+  hostName: string;
+  agencyId: string;
+  agencyName: string;
+  scheduledAt: string | null;
+  arrivedAt: string | null;
+  waitUntil: string | null;
+  answerComment: string | null;
+}
+
 /** Personne qu'un visiteur sans rendez-vous peut demander. */
 export interface VisitHost {
   id: string;

@@ -734,6 +734,27 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   visites 23/23.
 - Suite : page `/visite/{jeton}` ouverte depuis les boutons de l'e-mail de l'hôte.
 
+### Page de réponse `/visite/…` (27/12/2026)
+- Les boutons de l'e-mail de l'hôte (Recevoir, Patienter 10 / 30 min, Refuser) ouvrent
+  `/visite/<jeton>?choix=…`, page publique : le jeton du lien suffit, pas de connexion.
+- Le choix du bouton est présélectionné, mais **rien n'est envoyé sans « Confirmer »** : un
+  antivirus de messagerie qui ouvre le lien ne répond jamais à la place de l'hôte. Les cinq
+  réponses sont proposées (Recevoir, Patienter 10, 20 ou 30 min, Refuser) ; le refus demande un
+  motif, que l'accueil transmet ; bouton de refus rouge plein.
+- La page montre le visiteur, le motif, l'heure d'arrivée et l'écart avec l'heure prévue ; elle
+  prend les couleurs du client de l'agence. Serveur : la réponse du lien donne maintenant
+  `scheduledAt` et `agencyId` (toujours sans le téléphone du visiteur).
+- Après « patienter », les choix restent ouverts (« Vous pouvez encore répondre ») ; déjà
+  répondu, annulé, reparti, pas encore arrivé : la situation est dite, sans choix ; lien inconnu :
+  « Ce lien n'est plus valable » avec un lien vers la connexion. Réponse donnée entre-temps
+  ailleurs : message du serveur et état réel rechargé.
+- Production : l'adresse `/visite/…` ouverte directement renvoie bien l'application (test ajouté).
+- Vérifié dans le navigateur (visites d'essai, hôte temporaire sans connexion, e-mails coupés) :
+  patienter 20 min puis recevoir, lien rouvert après la réponse, refus avec motif, lien inconnu.
+  Corrigé : bouton de refus désactivé illisible, « Visite d'Alpha Bah » (élision). Données
+  d'essai supprimées ensuite.
+- Tests : web 284/284 (8 nouveaux pour la page, 1 pour la route), API 279/279.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

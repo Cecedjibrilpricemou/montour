@@ -1,0 +1,86 @@
+<main class="sheet">
+  @if (notFound(); as message) {
+    <header class="band">
+      <span class="brand-mark"><app-icon name="clock" [size]="18" /> Visite</span>
+    </header>
+    <div class="body">
+      <h1>Ce lien n’est plus valable</h1>
+      <p class="muted">{{ message }}</p>
+      <p>Retrouvez vos visiteurs et répondez depuis « Mes visiteurs », sur la plateforme.</p>
+      <a class="btn btn-primary" href="/connexion">Se connecter</a>
+    </div>
+  } @else if (visit(); as v) {
+    <header class="band">
+      <span class="brand-mark"><app-icon name="building" [size]="18" /> {{ v.agencyName }}</span>
+      <span class="for">Pour {{ v.hostName }}</span>
+    </header>
+
+    <div class="body">
+      <h1>
+        @if (v.status === 'ARRIVED' || v.status === 'WAITING') { {{ v.visitorName }} est à l’accueil }
+        @else { Visite {{ of(v.visitorName) }} }
+      </h1>
+      <dl class="facts">
+        <div><dt>Motif</dt><dd>{{ v.purpose }}</dd></div>
+        @if (arrival(); as a) {
+          <div>
+            <dt>Arrivée</dt>
+            <dd>
+              {{ a }}
+              @if (gap(); as g) { <span class="badge {{ g.tone }}">{{ g.text }}</span> }
+              @if (v.kind === 'WALK_IN') { <span class="badge">Sans rendez-vous</span> }
+            </dd>
+          </div>
+        }
+      </dl>
+
+      @if (status(); as s) {
+        <p class="status" [class.done]="!!sent()" [class.closed]="!open()" role="status">
+          <app-icon [name]="sent() ? 'check' : 'info'" [size]="20" /> <span>{{ s }}</span>
+        </p>
+      }
+
+      @if (error(); as e) {
+        <p class="answer-error" role="alert"><app-icon name="alert" [size]="18" /> {{ e }}</p>
+      }
+
+      @if (open()) {
+        <form class="answer" (submit)="$event.preventDefault(); confirm()">
+          <fieldset>
+            <legend>{{ v.status === 'WAITING' ? 'Vous pouvez encore répondre' : 'Votre réponse' }}</legend>
+            <div class="choices">
+              @for (o of options; track o.value) {
+                <label class="choice" [class.is-refuse]="o.value === 'refuser'" [class.is-wait]="o.value.startsWith('patienter')">
+                  <input type="radio" name="answer" [value]="o.value" [checked]="choice() === o.value" (change)="pick(o.value)" />
+                  <span class="choice-text">
+                    <strong>{{ o.label }}</strong>
+                    @if (o.hint) { <small>{{ o.hint }}</small> }
+                  </span>
+                </label>
+              }
+            </div>
+          </fieldset>
+
+          @if (choice() === 'refuser') {
+            <div class="field">
+              <label for="motif">Motif, pour le visiteur</label>
+              <textarea id="motif" rows="3" maxlength="300" aria-describedby="motif-hint" placeholder="Par exemple : en réunion toute la journée, revenez jeudi."
+                [value]="motif()" (input)="motif.set(val($event))"></textarea>
+              <span class="hint" id="motif-hint">L’accueil le lui transmettra. 3 caractères au moins.</span>
+            </div>
+          }
+
+          <button class="btn btn-lg confirm" type="submit" [class.btn-primary]="choice() !== 'refuser'" [class.btn-danger]="choice() === 'refuser'" [disabled]="!ready()">
+            {{ confirmLabel() }}
+          </button>
+          <p class="hint center">Rien n’est envoyé tant que vous ne confirmez pas.</p>
+        </form>
+      }
+    </div>
+  } @else {
+    <div class="body" aria-busy="true">
+      <span class="skeleton" style="height: 2rem; width: 70%"></span>
+      <span class="skeleton" style="height: 8rem"></span>
+    </div>
+  }
+</main>

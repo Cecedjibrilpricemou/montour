@@ -51,6 +51,11 @@ describe('Routes et accès par rôle', () => {
     expect(url()).toBe('/ecran/a1/guichet/c1');
   });
 
+  it('la page de réponse de l’e-mail est publique : le jeton du lien suffit', async () => {
+    await harness.navigateByUrl('/visite/jeton-de-reponse-0123456789abcdef?choix=recevoir');
+    expect(url()).toBe('/visite/jeton-de-reponse-0123456789abcdef?choix=recevoir');
+  });
+
   it('un agent connecté va au poste agent', async () => {
     as(['AGENT']);
     await harness.navigateByUrl('/agent');

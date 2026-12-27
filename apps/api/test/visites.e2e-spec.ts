@@ -266,6 +266,12 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
       const page = await http.get(`/api/visits/by-token/${token}`).expect(200);
       expect(page.body).toMatchObject({ visitorName: 'Alpha Bah', purpose: 'Signature du contrat', status: 'ARRIVED' });
       expect(page.body).not.toHaveProperty('visitorPhone');
+      // Heure prévue et heure d'arrivée : l'hôte voit l'avance ou le retard avant de décider.
+      expect(page.body.scheduledAt).toBeTruthy();
+      expect(page.body.arrivedAt).toBeTruthy();
+      expect(page.body.kind).toBe('INVITED');
+      // L'agence, pour habiller la page aux couleurs du client.
+      expect(page.body.agencyId).toBe(bank.agency.id);
       await http.post(`/api/visits/by-token/${token}/answer`).send({ answer: 'WAIT', waitMinutes: 20 }).expect(201);
       await http.post(`/api/visits/by-token/${token}/answer`).send({ answer: 'ACCEPT' }).expect(201);
       expect((await http.post(`/api/visits/by-token/${token}/answer`).send({ answer: 'REFUSE', comment: 'x' }).expect(409)).body.message).toMatch(/déjà répondu/i);

@@ -36,7 +36,7 @@ describe("Application web servie par le serveur local", () => {
   });
 
   it('adresses de l’application (borne, écran, poste) : la page d’accueil, jamais mise en cache', async () => {
-    for (const path of ['/', '/borne/01a2b1aa-6cfd-753c-8d04-982dfeee7ddd', '/ecran/x/guichet/y', '/agent']) {
+    for (const path of ['/', '/borne/01a2b1aa-6cfd-753c-8d04-982dfeee7ddd', '/ecran/x/guichet/y', '/agent', '/visite/jeton-0123456789abcdefghij?choix=recevoir']) {
       const res = await http.get(path).set('Accept', 'text/html').expect(200);
       expect(res.text).toContain('<app-root>');
       expect(res.headers['cache-control']).toBe('no-cache');
