@@ -668,7 +668,28 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   bas (650 px) : en-tête resserré, touches de 118 × 55 px, message d'erreur sous le viseur pour ne
   pas écraser le clavier. Rendez-vous d'essai supprimés de la base ensuite ; aucun e-mail envoyé.
 - Tests : web 248/248 (7 nouveaux), borne Windows 38/38 (4 nouveaux).
-- Suite : écrans « Mes visiteurs » (messagerie), « Accueil des visiteurs », page
+### Écran « Mes visiteurs » (27/12/2026)
+- Menu « Mes visiteurs » pour tout le personnel d'un client (pas l'éditeur), avec la pastille des
+  messages non lus. Un visiteur qui arrive est annoncé par une notification sur toutes les pages
+  (poste agent, supervision…), grâce à une seule connexion temps réel pour l'application.
+- En tête de page, « À l'accueil maintenant » : nom, heure d'arrivée et heure prévue, l'écart dans
+  une pastille (« en retard de 1 h 26 min »), motif, téléphone, puis Recevoir, Patienter 10, 20 ou
+  30 min, Refuser (motif obligatoire, transmis par l'accueil). Réponse déjà donnée depuis l'e-mail :
+  message du serveur et liste rechargée.
+- Nouveau rendez-vous : nom, téléphone, e-mail obligatoire (« Sans e-mail, pas de carte »), motif,
+  date, heure ; l'administrateur du client choisit l'agence. Rendez-vous par jour (Aujourd'hui,
+  Demain, puis la date) ; annulation confirmée (« … sera prévenu par e-mail »).
+- Messages : copie des e-mails d'arrivée, non lus en évidence, « Marquer comme lu » ; répondre
+  marque aussi le message comme lu. À la déconnexion, connexion et messages sont oubliés.
+- « en avance / en retard » calculé par une seule fonction partagée (`arrivalGap`), pour l'e-mail
+  comme pour l'écran.
+- Vérifié dans le navigateur avec un compte d'essai temporaire (mot de passe jamais affiché) :
+  patienter, recevoir, refus d'envoi quand l'e-mail ne part pas (rendez-vous non créé). Corrigé :
+  écart coupé en deux lignes (boutons placés sous les informations), formulaire ouvert hors écran
+  (défilement et curseur dans le premier champ). Compte et données d'essai supprimés ensuite.
+- Tests : web 263/263 (15 nouveaux), partagé 62/62, API visites 22/22.
+- Suite : écran « Accueil des visiteurs » (attendus du jour, arrivée par code, visiteur sans
+  rendez-vous, reparti), page de réponse `/visite/…` ouverte depuis l'e-mail., « Accueil des visiteurs », page
   de réponse `/visite/…`, parcours de la borne ; relance de l'hôte après 5 min sans réponse.
 
 ## Prochaines étapes

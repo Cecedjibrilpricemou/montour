@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { ShellState } from '../core/shell-state';
-import type { Client, Profile, Sector } from '../core/models';
+import type { Client, Profile, Sector, VisitNotification } from '../core/models';
 import { ECOLE, sectorsFixture } from '../../testing/sectors';
 import { renderPage } from '../../testing/render-page';
 import { Shell } from './shell';
@@ -34,13 +34,22 @@ const client = (id: string, sector: Client['sector']): Client => ({
   id, name: id, sector, brandColor: null, accentColor: null, createdAt: '2026-12-20T09:00:00Z', admins: 1, agencies: [], documents: [],
 });
 
-async function setup(roles: Profile['roles'] = ['ADMIN'], profile: Partial<Profile> = {}, clients: Client[] = [], sectors: Sector[] = sectorsFixture()) {
+async function setup(
+  roles: Profile['roles'] = ['ADMIN'],
+  profile: Partial<Profile> = {},
+  clients: Client[] = [],
+  sectors: Sector[] = sectorsFixture(),
+  notifications: VisitNotification[] = [],
+) {
   const p = await renderPage(Shell, { roles, providers: [ROUTES] });
   p.http.expectOne('/api/me').flush({ ...PROFILE, roles, ...profile });
   // L'éditeur : le menu compte ses clients par secteur.
   if (roles.includes('SUPER_ADMIN')) {
     p.http.expectOne('/api/sectors').flush(sectors);
     p.http.expectOne('/api/organizations').flush(clients);
+  } else {
+    // Le personnel : ses messages de visite (pastille de « Mes visiteurs »).
+    p.http.expectOne('/api/me/notifications').flush(notifications);
   }
   await p.flush();
   return p;
@@ -50,14 +59,30 @@ const dialog = (el: HTMLElement) => el.querySelector<HTMLElement>('[role=alertdi
 
 describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
   it('le menu ne montre que les espaces permis par le rôle', async () => {
-    expect(navLinks((await setup(['ADMIN'])).el)).toEqual(['/supervision', '/admin']);
+    expect(navLinks((await setup(['ADMIN'])).el)).toEqual(['/supervision', '/visiteurs', '/admin']);
     TestBed.resetTestingModule();
     // L'éditeur a son espace : ni supervision ni administration d'une agence.
     expect(navLinks((await setup(['SUPER_ADMIN'])).el)).toEqual(['/editeur', '/clients', '/parametres']);
     TestBed.resetTestingModule();
-    expect(navLinks((await setup(['AGENT'])).el)).toEqual(['/agent']);
+    expect(navLinks((await setup(['AGENT'])).el)).toEqual(['/agent', '/visiteurs']);
     TestBed.resetTestingModule();
-    expect(navLinks((await setup(['AGENT', 'SUPERVISOR'])).el)).toEqual(['/agent', '/supervision']);
+    expect(navLinks((await setup(['AGENT', 'SUPERVISOR'])).el)).toEqual(['/agent', '/supervision', '/visiteurs']);
+  });
+
+  it('« Mes visiteurs » : pastille des messages non lus ; un visiteur qui arrive est annoncé sur toute page', async () => {
+    const msg = (id: string, readAt: string | null): VisitNotification => ({
+      id, kind: 'VISIT_ARRIVED', title: 'Alpha Bah est à l’accueil', body: '…', visitId: 'v1', createdAt: '2026-12-27T10:00:00Z', readAt,
+    });
+    const p = await setup(['AGENT'], {}, [], sectorsFixture(), [msg('n1', null), msg('n2', '2026-12-27T09:00:00Z')]);
+    const link = () => p.el.querySelector('.nav a[href="/visiteurs"]')!;
+    expect(link().querySelector('.count')?.textContent?.trim()).toBe('1');
+    const socket = p.sockets.find((s) => s.auth && 'staff' in s.auth)!;
+    socket.serverEmit('visit.alert', { visitId: 'v2', title: 'Fanta Camara est à l’accueil' });
+    await p.flush();
+    expect(p.toasts('info')).toEqual(['Fanta Camara est à l’accueil — Répondez depuis « Mes visiteurs » : recevoir, patienter ou refuser.']);
+    p.http.expectOne('/api/me/notifications').flush([msg('n3', null), msg('n1', null), msg('n2', '2026-12-27T09:00:00Z')]);
+    await p.flush();
+    expect(link().querySelector('.count')?.textContent?.trim()).toBe('2');
   });
 
   it('éditeur : « Clients » se déplie sur les secteurs, avec le nombre de clients de chacun', async () => {

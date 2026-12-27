@@ -181,6 +181,7 @@ du compte, déconnexion confirmée.
 | `/connexion` | Connexion du personnel | — |
 | `/agent` | Poste agent | Rôle `AGENT` |
 | `/supervision` | Supervision en direct, rapports | Chef d'agence, administrateur, audit ; l'accueil voit la file seulement |
+| `/visiteurs` | Mes visiteurs : nouveau rendez-vous (carte envoyée au visiteur par e-mail), visiteurs à l'accueil avec l'écart à l'heure prévue et les réponses Recevoir / Patienter 10, 20, 30 min / Refuser (motif), rendez-vous par jour (annulation confirmée), messages (copie des e-mails, « Marquer comme lu ») ; pastille des messages non lus dans le menu, notification d'arrivée sur toutes les pages | Tout le personnel d'un client |
 | `/admin?section=…` | Utilisateurs (`users`, par défaut), services, guichets (`counters`), motifs de rejet (`reasons`), équipements (`devices`) | Administrateur |
 | `/profil` | Mon profil : photo, nom, mot de passe, appareils connectés (`#securite`) | Toute personne connectée |
 | `/editeur` | Tableau de bord de l'éditeur : clients par secteur (agences, guichets), totaux, dossiers à compléter, derniers clients | Super-administrateur (page d'accueil après connexion) |

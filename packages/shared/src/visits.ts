@@ -44,3 +44,21 @@ export function normalizeVisitCode(raw: string): string {
 export function formatVisitCode(code: string): string {
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code;
 }
+
+/** « 1 h 05 min », « 25 min ». */
+function duration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
+}
+
+/**
+ * Arrivée du visiteur par rapport à l'heure du rendez-vous, pour que l'hôte décide (l'heure ne
+ * bloque jamais) : « à l'heure » à 10 minutes près, sinon « en avance de 1 h 58 min » ou
+ * « en retard de 25 min ».
+ */
+export function arrivalGap(scheduledAt: Date, arrivedAt: Date): string {
+  const diff = Math.round((arrivedAt.getTime() - scheduledAt.getTime()) / 60_000);
+  if (Math.abs(diff) <= 10) return 'à l’heure';
+  return diff < 0 ? `en avance de ${duration(-diff)}` : `en retard de ${duration(diff)}`;
+}

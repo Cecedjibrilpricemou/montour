@@ -10,6 +10,7 @@ import { ShellState } from '../core/shell-state';
 import { ClientsStore } from '../core/clients.store';
 import { SectorsStore } from '../core/sectors.store';
 import { BrandTheme } from '../core/brand-theme';
+import { VisitAlerts } from '../core/visit-alerts';
 import { Icon } from './icon';
 
 interface NavItem {
@@ -21,12 +22,18 @@ interface NavItem {
   sections?: { id: string; label: string; icon: string; clientOnly?: boolean }[];
   /** Menu dépliant des clients de l'éditeur, par secteur. */
   clientsMenu?: true;
+  /** Pastille du nombre de messages de visite non lus. */
+  visitsBadge?: true;
 }
+
+/** Tout le personnel d'un client peut recevoir des visiteurs (slides 7 et 8). */
+export const STAFF_ROLES: Role[] = ['AGENT', 'SUPERVISOR', 'ADMIN', 'RECEPTION', 'MANAGER', 'CUSTOMER_EXPERIENCE', 'AUDITOR'];
 
 /** Les espaces du personnel, dans l'ordre du travail : servir, piloter, paramétrer, déployer. */
 export const NAV: NavItem[] = [
   { path: '/agent', label: 'Poste agent', icon: 'ticket', roles: ['AGENT'] },
   { path: '/supervision', label: 'Supervision', icon: 'chart', roles: ['SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR'] },
+  { path: '/visiteurs', label: 'Mes visiteurs', icon: 'clock', roles: STAFF_ROLES, visitsBadge: true },
   {
     path: '/admin',
     label: 'Administration',
@@ -104,6 +111,9 @@ const RAIL_KEY = 'qms.menu.reduit';
             <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.aria-current]="isActive(item.path) && !item.sections ? 'page' : null" [attr.title]="rail() ? item.label : null" (click)="drawer.set(false)">
               <app-icon [name]="item.icon" [size]="20" />
               <span class="label">{{ item.label }}</span>
+              @if (item.visitsBadge && alerts.unread()) {
+                <span class="count" [attr.aria-label]="alerts.unread() + (alerts.unread() > 1 ? ' messages non lus' : ' message non lu')">{{ alerts.unread() }}</span>
+              }
             </a>
           }
           @if (item.sections && isActive(item.path)) {
@@ -254,6 +264,11 @@ const RAIL_KEY = 'qms.menu.reduit';
     .side-foot { display: grid; gap: 0.15rem; padding-top: 0.75rem; border-top: 1px solid color-mix(in srgb, var(--brand-ink) 10%, transparent); }
     .group { position: relative; }
     .group .item { padding-right: 2.75rem; }
+    .count {
+      margin-left: auto; min-width: 1.4rem; height: 1.4rem; padding: 0 0.4rem; display: inline-grid; place-items: center;
+      border-radius: 999px; background: var(--signal); color: var(--signal-ink); font-size: var(--t-2); font-weight: 800;
+    }
+    :host(.rail) .count { position: absolute; top: 4px; right: 4px; margin: 0; }
     .toggle {
       position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%); display: grid; place-items: center;
       width: 36px; height: 36px; border: 0; border-radius: var(--r-s); background: transparent; color: color-mix(in srgb, var(--brand-ink) 70%, transparent);
@@ -367,6 +382,7 @@ export class Shell {
   private readonly clients = inject(ClientsStore);
   private readonly sectors = inject(SectorsStore);
   private readonly theme = inject(BrandTheme);
+  protected readonly alerts = inject(VisitAlerts);
   protected readonly counts = this.clients.counts;
   protected readonly sectorList = this.sectors.shown;
   /** Menu des clients déplié. */
@@ -399,6 +415,15 @@ export class Shell {
         untracked(() => {
           void this.sectors.load().catch(() => undefined);
           void this.clients.load().catch(() => undefined);
+        });
+    });
+    // Le personnel d'un client est prévenu de l'arrivée de ses visiteurs, sur toutes ses pages.
+    effect(() => {
+      const roles = this.auth.user()?.roles ?? [];
+      if (roles.some((r) => STAFF_ROLES.includes(r)))
+        untracked(() => {
+          this.alerts.start();
+          void this.alerts.refresh();
         });
     });
     // Le personnel d'un client travaille aux couleurs de son client ; l'éditeur, à celles de la plateforme.

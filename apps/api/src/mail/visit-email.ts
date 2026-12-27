@@ -1,3 +1,4 @@
+import { arrivalGap } from '@qms/shared';
 import type { MailMessage } from './mailer.js';
 
 const esc = (s: string) =>
@@ -10,22 +11,9 @@ export function visitDateLabel(date: Date, timeZone: string): string {
   return `${day} à ${time}`;
 }
 
-/** « 1 h 05 min », « 25 min ». */
-function duration(minutes: number): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
-}
-
-/**
- * Arrivée par rapport à l'heure prévue, pour que l'hôte décide :
- * « Prévu à 12:00, arrivé(e) à 10:02 : en avance de 1 h 58 min ». À 10 minutes près : à l'heure.
- */
 export function arrivalTiming(scheduledAt: Date, arrivedAt: Date, timeZone: string): string {
   const hm = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone, hour: '2-digit', minute: '2-digit' }).format(d);
-  const diff = Math.round((arrivedAt.getTime() - scheduledAt.getTime()) / 60_000);
-  const gap = Math.abs(diff) <= 10 ? 'à l’heure' : diff < 0 ? `en avance de ${duration(-diff)}` : `en retard de ${duration(diff)}`;
-  return `Prévu à ${hm(scheduledAt)}, arrivé(e) à ${hm(arrivedAt)} : ${gap}`;
+  return `Prévu à ${hm(scheduledAt)}, arrivé(e) à ${hm(arrivedAt)} : ${arrivalGap(scheduledAt, arrivedAt)}`;
 }
 
 interface Button {

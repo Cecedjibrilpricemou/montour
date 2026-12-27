@@ -1,8 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import type { Language, RejectOutcome, TicketPriority } from '@qms/shared';
-import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { Language, RejectOutcome, TicketPriority, VisitAnswer } from '@qms/shared';
+import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, NewVisit, Visit, VisitNotification, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -23,6 +23,16 @@ export class Api {
   mySessions = () => this.get<SessionInfo[]>('/api/me/sessions');
   closeSession = (id: string) => this.del<void>(`/api/me/sessions/${id}`);
   closeOtherSessions = () => this.del<{ closed: number }>('/api/me/sessions');
+
+  // Mes visiteurs (slides 7 et 8)
+  myVisits = () => this.get<Visit[]>('/api/visits/mine');
+  /** La carte (code et QR code) part à l'e-mail du visiteur ; e-mail non parti : 502, rien n'est créé. */
+  inviteVisit = (body: NewVisit) => this.post<Visit & { cardSentTo: string }>('/api/visits', body);
+  cancelVisit = (id: string) => this.post<Visit>(`/api/visits/${id}/cancel`);
+  answerVisit = (id: string, body: { answer: VisitAnswer; waitMinutes?: number; comment?: string }) =>
+    this.post<Visit>(`/api/visits/${id}/answer`, body);
+  myNotifications = () => this.get<VisitNotification[]>('/api/me/notifications');
+  readNotification = (id: string) => this.post<void>(`/api/me/notifications/${id}/read`);
 
   // Borne et affichages
   kiosk = (agencyId: string) => this.get<KioskConfig>(`/api/agencies/${agencyId}/kiosk`);

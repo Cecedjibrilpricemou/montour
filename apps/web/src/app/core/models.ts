@@ -1,5 +1,5 @@
 /** Types des réponses de l'API (voir Swagger : /api/docs). */
-import type { I18nText, Language, Role, TicketPriority, TicketStatus } from '@qms/shared';
+import type { I18nText, Language, Role, TicketPriority, TicketStatus, VisitStatus } from '@qms/shared';
 
 export interface User {
   id: string;
@@ -169,6 +169,51 @@ export interface KioskService {
   name: I18nText;
   icon: string;
   color: string;
+}
+
+/** Visite (slides 7 et 8) : rendez-vous annoncé par l'hôte, ou visiteur venu sans rendez-vous. */
+export interface Visit {
+  id: string;
+  kind: 'INVITED' | 'WALK_IN';
+  status: VisitStatus;
+  visitorName: string;
+  visitorPhone: string;
+  visitorEmail: string | null;
+  purpose: string;
+  scheduledAt: string | null;
+  /** Jour du rendez-vous, AAAA-MM-JJ. */
+  visitDay: string;
+  agencyId: string;
+  agencyName: string;
+  hostUserId: string;
+  hostName: string;
+  arrivedAt: string | null;
+  waitUntil: string | null;
+  answeredAt: string | null;
+  answerComment: string | null;
+  escalatedAt: string | null;
+  leftAt: string | null;
+}
+
+export interface NewVisit {
+  agencyId: string;
+  visitorName: string;
+  visitorPhone: string;
+  visitorEmail: string;
+  purpose: string;
+  /** Date et heure, ISO 8601. */
+  scheduledAt: string;
+}
+
+/** Message de la plateforme : copie de l'alerte envoyée par e-mail. */
+export interface VisitNotification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  visitId: string | null;
+  createdAt: string;
+  readAt: string | null;
 }
 
 /** Rendez-vous reconnu à la borne : jamais le téléphone ni le motif. */
