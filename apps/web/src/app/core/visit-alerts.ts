@@ -37,8 +37,10 @@ export class VisitAlerts {
   start(): void {
     if (this.conn) return;
     this.conn = this.realtime.connect({ staff: true });
-    this.conn.on<{ visitId: string; title: string }>(RealtimeEvent.VISIT_ALERT).subscribe((a) => {
-      this.toast.info(a.title, 'Répondez depuis « Mes visiteurs » : recevoir, patienter ou refuser.');
+    this.conn.on<{ visitId: string; title: string; reminder?: boolean }>(RealtimeEvent.VISIT_ALERT).subscribe((a) => {
+      // Rappel (pas de réponse après quelques minutes) : avertissement, plus visible.
+      if (a.reminder) this.toast.warning(a.title, 'Votre visiteur attend toujours votre réponse : recevoir, patienter ou refuser, depuis « Mes visiteurs ».');
+      else this.toast.info(a.title, 'Répondez depuis « Mes visiteurs » : recevoir, patienter ou refuser.');
       void this.refresh();
       this.arrivals$.next(a);
     });

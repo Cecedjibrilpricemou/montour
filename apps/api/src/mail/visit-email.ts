@@ -111,6 +111,8 @@ export interface ArrivalInput {
   /** Page de réponse (lien personnel) : `…/visite/<jeton>`. */
   answerUrl: string;
   reminder: boolean;
+  /** Rappel : pourquoi on relance (« attend depuis 5 min », « délai de patience écoulé »). */
+  reminderNote?: string;
   sender: string;
 }
 
@@ -121,9 +123,10 @@ export interface ArrivalInput {
  */
 export function visitArrivalEmail(i: ArrivalInput): MailMessage {
   const subject = `${i.reminder ? 'Rappel : ' : ''}${i.visitorName} est à l’accueil`;
-  const intro = i.invited
+  const first = i.invited
     ? `${i.visitorName} est arrivé(e) pour son rendez-vous avec vous (${i.agencyName}). Dites à l’accueil si vous le recevez.`
     : `${i.visitorName} est à l’accueil (${i.agencyName}) et demande à vous voir, sans rendez-vous. Acceptez-vous de le recevoir ?`;
+  const intro = i.reminderNote ? `${i.reminderNote} ${first}` : first;
   const rows: [string, string][] = [
     ['Visiteur', i.visitorName],
     ['Téléphone', i.visitorPhone],

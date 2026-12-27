@@ -148,7 +148,7 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
         case 'visit.alert':
           this.server
             .to(`agent:${e.userId}`)
-            .emit(RealtimeEvent.VISIT_ALERT, { visitId: e.visitId, title: e.title });
+            .emit(RealtimeEvent.VISIT_ALERT, { visitId: e.visitId, title: e.title, reminder: e.reminder });
           break;
         case 'visit.updated':
           this.server

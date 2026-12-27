@@ -211,6 +211,30 @@ describe('Accueil des visiteurs', () => {
     p.http.verify();
   });
 
+  it('hôte sans réponse (10 min) : signalé en direct, passé en tête ; l’accueil est invité à l’appeler', async () => {
+    const waiting = visit({ id: 'a1v', status: 'ARRIVED', arrivedAt: at('14:30') });
+    const other = visit({ id: 'a2v', status: 'ARRIVED', visitorName: 'Moussa Keita', hostName: 'Ibrahima Sow', arrivedAt: at('14:20') });
+    const p = await setup([other, waiting]);
+    expect(p.toasts('warning')).toEqual([]);
+    p.sockets.at(-1)!.serverEmit('visit.updated', { visitId: 'a1v', status: 'ARRIVED' });
+    await new Promise((r) => setTimeout(r, 400));
+    await reload(p, [other, { ...waiting, escalatedAt: at('14:40') }]);
+    expect(p.toasts('warning')).toEqual(['Pas de réponse de Mariama Diallo — Appelez Mariama Diallo : Alpha Bah attend à l’accueil.']);
+    expect([...section(p, 'present')!.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Alpha Bah', 'Moussa Keita']);
+    expect(section(p, 'present')!.textContent).toContain('Pas de réponse : appelez Mariama Diallo');
+    // Déjà signalé : pas de nouveau message au rechargement suivant.
+    p.sockets.at(-1)!.serverEmit('visit.updated', { visitId: 'a2v', status: 'ARRIVED' });
+    await new Promise((r) => setTimeout(r, 400));
+    await reload(p, [other, { ...waiting, escalatedAt: at('14:40') }]);
+    expect(p.toasts('warning')).toHaveLength(1);
+  });
+
+  it('visiteur déjà signalé à l’ouverture de l’écran : le badge suffit, pas de message', async () => {
+    const p = await setup([visit({ status: 'ARRIVED', arrivedAt: at('14:30'), escalatedAt: at('14:40') })]);
+    expect(p.toasts('warning')).toEqual([]);
+    expect(section(p, 'present')!.textContent).toContain('Pas de réponse : appelez Mariama Diallo');
+  });
+
   it('administrateur du client : il choisit l’agence, la liste et le suivi suivent', async () => {
     const p = await setup([], { agencyId: null });
     const select = p.el.querySelector<HTMLSelectElement>('#agency')!;

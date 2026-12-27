@@ -765,6 +765,25 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   (`?choix=patienter-N`). Aperçu vérifié : cinq boutons sur deux lignes, lisibles.
 - Tests : API visites 23/23.
 
+### Relance de l'hôte qui ne répond pas (27/12/2026)
+- Règles (`VISIT_FOLLOW_UP`, `@qms/shared`) : visiteur arrivé sans réponse → rappel à l'hôte après
+  5 min, accueil prévenu après 10 min ; après « patienter », rappel dès la fin du délai demandé,
+  accueil 5 min plus tard. Décision D28.
+- Serveur : `VisitsService.followUp()` et la tâche `VisitFollowUpScheduler` (toutes les 30 s,
+  coupée en test et sur le serveur central). Rappel : e-mail « Rappel : X est à l'accueil » qui
+  dit pourquoi (« attend depuis 7 min », « délai de patience écoulé »), avec **son propre lien**
+  (le lien du premier e-mail reste valable), message dans la messagerie, alerte temps réel marquée
+  `reminder`. Accueil : `escalatedAt` et `visit.updated`. Journal d'audit `visit.remind`,
+  `visit.escalate`. Migration `0011_relance_hote` (`reminder_token_hash`, `link_base_url`),
+  appliquée à la base de développement.
+- Web : chez l'hôte, un rappel s'affiche en avertissement sur toute page ; à l'accueil, l'hôte
+  signalé fait apparaître « Pas de réponse de X — Appelez X : Y attend à l'accueil. », le
+  visiteur passe en tête (après refus et reçus) avec une bordure d'alerte.
+- Vérifié avec la vraie tâche (horloge réelle, e-mails coupés) : visiteur arrivé depuis 6 min →
+  rappel seul ; depuis 11 min → rappel et accueil prévenu. Données d'essai et lignes d'audit de
+  l'essai supprimées ensuite.
+- Tests : API 283/283 (4 nouveaux), web 286/286 (3 nouveaux), partagé 67/67.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

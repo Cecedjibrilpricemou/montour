@@ -86,6 +86,12 @@ describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
     p.http.expectOne('/api/me/notifications').flush([msg('n3', null), msg('n1', null), msg('n2', '2026-12-27T09:00:00Z')]);
     await p.flush();
     expect(link().querySelector('.count')?.textContent?.trim()).toBe('2');
+    // Rappel (l'hôte n'a pas répondu) : un avertissement, plus visible que l'alerte d'arrivée.
+    socket.serverEmit('visit.alert', { visitId: 'v2', title: 'Rappel : Fanta Camara est à l’accueil', reminder: true });
+    await p.flush();
+    expect(p.toasts('warning')).toEqual(['Rappel : Fanta Camara est à l’accueil — Votre visiteur attend toujours votre réponse : recevoir, patienter ou refuser, depuis « Mes visiteurs ».']);
+    p.http.expectOne('/api/me/notifications').flush([]);
+    await p.flush();
   });
 
   it('éditeur : « Clients » se déplie sur les secteurs, avec le nombre de clients de chacun', async () => {

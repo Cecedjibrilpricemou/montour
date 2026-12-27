@@ -1,6 +1,6 @@
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import QRCode from 'qrcode';
 import {
@@ -8,6 +8,7 @@ import {
   normalizeVisitCode,
   VISIT_CODE_ALPHABET,
   VISIT_CODE_LENGTH,
+  VISIT_FOLLOW_UP,
   VISIT_OPEN_FOR_ANSWER,
   visitWaitAllowed,
   type VisitStatus,
@@ -68,7 +69,7 @@ export class VisitsService {
   // ── Lecture ──────────────────────────────────────────────────────────
 
   /** Visite avec le nom de l'hôte et de l'agence. */
-  private async view(where: ReturnType<typeof eq> | ReturnType<typeof and>) {
+  private async view(where: ReturnType<typeof eq> | ReturnType<typeof and> | ReturnType<typeof or>) {
     const rows = await this.db
       .select({ v: visits, hostName: users.fullName, hostEmail: users.email, agencyName: agencies.name, timezone: agencies.timezone })
       .from(visits)
@@ -252,7 +253,7 @@ export class VisitsService {
     const token = randomBytes(24).toString('base64url');
     const updated = await this.db
       .update(visits)
-      .set({ status: 'ARRIVED', arrivedAt: new Date(), answerTokenHash: sha(token), updatedAt: new Date() })
+      .set({ status: 'ARRIVED', arrivedAt: new Date(), answerTokenHash: sha(token), linkBaseUrl: baseUrl, updatedAt: new Date() })
       .where(and(eq(visits.id, r.v.id), eq(visits.status, 'EXPECTED')))
       .returning({ id: visits.id });
     if (!updated.length) throw new ConflictException('Ce code a déjà été utilisé.');
@@ -286,6 +287,7 @@ export class VisitsService {
       visitDay: serviceDayOf(now, agency.timezone),
       arrivedAt: now,
       answerTokenHash: sha(token),
+      linkBaseUrl: baseUrl,
       createdBy: actor?.sub ?? null,
     });
     await this.audit.log(actor, { organizationId: agency.organizationId, action: 'visit.walkin', entity: 'visit', entityId: id, data: { via: actor ? 'accueil' : 'borne' } });
@@ -305,7 +307,7 @@ export class VisitsService {
   }
 
   /** Alerte à l'hôte : e-mail (avec son lien de réponse), messagerie de la plateforme, temps réel. */
-  async alertHost(visitId: string, token: string, baseUrl: string, reminder: boolean) {
+  async alertHost(visitId: string, token: string, baseUrl: string, reminder: boolean, reminderNote?: string) {
     const r = await this.one(visitId);
     const title = `${reminder ? 'Rappel : ' : ''}${r.v.visitorName} est à l’accueil`;
     const timing =
@@ -314,7 +316,8 @@ export class VisitsService {
       (r.v.kind === 'INVITED' ? `Rendez-vous : ${r.v.purpose}.` : `Sans rendez-vous, motif : ${r.v.purpose}.`) +
       (timing ? ` ${timing}.` : '') +
       ' Répondez : recevoir, patienter ou refuser.';
-    await this.db.insert(notifications).values({ id: newId(), userId: r.v.hostUserId, visitId, kind: reminder ? 'VISIT_REMINDER' : 'VISIT_ARRIVED', title, body });
+    const fullBody = reminderNote ? `${reminderNote} ${body}` : body;
+    await this.db.insert(notifications).values({ id: newId(), userId: r.v.hostUserId, visitId, kind: reminder ? 'VISIT_REMINDER' : 'VISIT_ARRIVED', title, body: fullBody });
     await this.trySend(
       visitArrivalEmail({
         to: { email: r.hostEmail, name: r.hostName },
@@ -326,13 +329,71 @@ export class VisitsService {
         timing,
         answerUrl: `${baseUrl}/visite/${token}`,
         reminder,
+        reminderNote,
         sender: this.sender,
       }),
     );
     this.events.emit([
-      { type: 'visit.alert', userId: r.v.hostUserId, visitId, title },
+      { type: 'visit.alert', userId: r.v.hostUserId, visitId, title, reminder },
       { type: 'visit.updated', agencyId: r.v.agencyId, visitId, status: r.v.status },
     ]);
+  }
+
+  // ── Relance de l'hôte qui ne répond pas ─────────────────────────────
+
+  /**
+   * Passe périodique (voir `VisitFollowUpScheduler`) : rappel à l'hôte qui n'a pas répondu, puis
+   * accueil prévenu (`escalatedAt`, temps réel), selon `VISIT_FOLLOW_UP`. Chaque relance n'a lieu
+   * qu'une fois (mise à jour conditionnelle) ; « patienter » remet les compteurs à zéro.
+   */
+  async followUp(now = new Date()): Promise<{ reminded: number; escalated: number }> {
+    const due = await this.db
+      .select()
+      .from(visits)
+      .where(and(inArray(visits.status, ['ARRIVED', 'WAITING']), or(isNull(visits.reminderSentAt), isNull(visits.escalatedAt))));
+    let reminded = 0;
+    let escalated = 0;
+    for (const v of due) {
+      const status = v.status as 'ARRIVED' | 'WAITING';
+      const base = status === 'WAITING' ? v.waitUntil : v.arrivedAt;
+      if (!base) continue;
+      const elapsed = (now.getTime() - base.getTime()) / 60_000;
+      const rule = VISIT_FOLLOW_UP[status];
+      if (!v.reminderSentAt && elapsed >= rule.remind && (await this.remind(v, status, now))) reminded++;
+      if (!v.escalatedAt && elapsed >= rule.escalate && (await this.escalate(v, status, now))) escalated++;
+    }
+    return { reminded, escalated };
+  }
+
+  private async remind(v: VisitRow, status: 'ARRIVED' | 'WAITING', now: Date): Promise<boolean> {
+    const token = randomBytes(24).toString('base64url');
+    const updated = await this.db
+      .update(visits)
+      .set({ reminderSentAt: now, reminderTokenHash: sha(token) })
+      .where(and(eq(visits.id, v.id), eq(visits.status, status), isNull(visits.reminderSentAt)))
+      .returning({ id: visits.id });
+    if (!updated.length) return false;
+    const minutes = Math.max(1, Math.round((now.getTime() - (v.arrivedAt ?? now).getTime()) / 60_000));
+    const note =
+      status === 'WAITING'
+        ? `Le délai de patience que vous avez demandé est écoulé : ${v.visitorName} attend toujours à l’accueil.`
+        : `${v.visitorName} attend à l’accueil depuis ${minutes} min, sans réponse de votre part.`;
+    const base = this.config.get<string>('PUBLIC_URL') ?? v.linkBaseUrl ?? '';
+    await this.alertHost(v.id, token, base.replace(/\/+$/, ''), true, note);
+    await this.audit.log(null, { organizationId: v.organizationId, action: 'visit.remind', entity: 'visit', entityId: v.id, data: { status } });
+    return true;
+  }
+
+  private async escalate(v: VisitRow, status: 'ARRIVED' | 'WAITING', now: Date): Promise<boolean> {
+    const updated = await this.db
+      .update(visits)
+      .set({ escalatedAt: now })
+      .where(and(eq(visits.id, v.id), eq(visits.status, status), isNull(visits.escalatedAt)))
+      .returning({ id: visits.id });
+    if (!updated.length) return false;
+    this.events.emit([{ type: 'visit.updated', agencyId: v.agencyId, visitId: v.id, status }]);
+    await this.audit.log(null, { organizationId: v.organizationId, action: 'visit.escalate', entity: 'visit', entityId: v.id, data: { status } });
+    return true;
   }
 
   // ── Réponse de l'hôte ────────────────────────────────────────────────
@@ -371,7 +432,8 @@ export class VisitsService {
 
   private async tokenVisit(token: string) {
     if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) throw new NotFoundException('Lien inconnu ou expiré.');
-    const [r] = await this.view(eq(visits.answerTokenHash, sha(token)));
+    const h = sha(token);
+    const [r] = await this.view(or(eq(visits.answerTokenHash, h), eq(visits.reminderTokenHash, h)));
     if (!r) throw new NotFoundException('Lien inconnu ou expiré.');
     return r;
   }
@@ -383,7 +445,8 @@ export class VisitsService {
     if (dto.answer === 'WAIT') {
       if (!dto.waitMinutes || !visitWaitAllowed(dto.waitMinutes))
         throw new BadRequestException('Choisissez un délai de 10, 20 ou 30 minutes.');
-      patch = { status: 'WAITING', waitUntil: new Date(now.getTime() + dto.waitMinutes * 60_000) };
+      // Le délai repart : rappel à sa fin s'il n'y a pas d'autre réponse (VISIT_FOLLOW_UP).
+      patch = { status: 'WAITING', waitUntil: new Date(now.getTime() + dto.waitMinutes * 60_000), reminderSentAt: null, escalatedAt: null };
     } else if (dto.answer === 'REFUSE') {
       if (!dto.comment || dto.comment.length < 3)
         throw new BadRequestException('Indiquez un motif pour le visiteur : l’accueil le lui transmettra.');

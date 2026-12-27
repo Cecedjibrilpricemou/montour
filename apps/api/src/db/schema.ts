@@ -475,6 +475,10 @@ export const visits = pgTable(
     visitDay: date('visit_day', { mode: 'string' }).notNull(),
     codeHash: text('code_hash'),
     answerTokenHash: text('answer_token_hash'),
+    /** Lien du rappel envoyé à l'hôte : le lien du premier e-mail reste valable. */
+    reminderTokenHash: text('reminder_token_hash'),
+    /** Adresse de la plateforme vue à l'arrivée, pour les liens du rappel (sans `PUBLIC_URL`). */
+    linkBaseUrl: text('link_base_url'),
     arrivedAt: ts('arrived_at'),
     waitUntil: ts('wait_until'),
     answeredAt: ts('answered_at'),
@@ -489,6 +493,7 @@ export const visits = pgTable(
   (t) => [
     uniqueIndex('visits_code_uq').on(t.codeHash),
     uniqueIndex('visits_answer_token_uq').on(t.answerTokenHash),
+    uniqueIndex('visits_reminder_token_uq').on(t.reminderTokenHash),
     index('visits_agency_day_idx').on(t.agencyId, t.visitDay),
     index('visits_host_idx').on(t.hostUserId, t.visitDay),
   ],

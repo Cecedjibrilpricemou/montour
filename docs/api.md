@@ -365,11 +365,16 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
   dans l'application (`VISIT_WAIT_MINUTES` de `@qms/shared`, aujourd'hui 10, 20 et 30 min : les
   mêmes que sur la plateforme et la page de réponse), « Refuser » : ils ouvrent la page `/visite/{jeton}` qui fait **confirmer d'un clic** (un simple
   passage du lien, par exemple par un antivirus de messagerie, ne répond jamais à la place de l'hôte).
-- Temps réel : `visit.alert` `{visitId, title}` sur toutes les sessions de l'hôte ;
+- Temps réel : `visit.alert` `{visitId, title, reminder}` sur toutes les sessions de l'hôte ;
   `visit.updated` `{visitId, status}` à l'agence (écran de l'accueil).
+- **Relance** (`VISIT_FOLLOW_UP`, passe toutes les 30 s) : visiteur arrivé sans réponse → rappel à
+  l'hôte après 5 min (e-mail « Rappel : … » avec son propre lien, le premier restant valable ;
+  message `VISIT_REMINDER` ; `visit.alert` avec `reminder: true`), puis accueil prévenu après
+  10 min (`escalatedAt` renseigné, `visit.updated`). Après « patienter », rappel à la fin du délai
+  et accueil 5 min plus tard. Chaque relance n'a lieu qu'une fois.
 - Un e-mail qui ne part pas n'empêche rien : l'alerte reste dans la messagerie de la plateforme.
 - Journal d'audit : `visit.create`, `visit.cancel`, `visit.checkin`, `visit.walkin`,
-  `visit.answer`, `visit.leave`.
+  `visit.answer`, `visit.leave`, `visit.remind` et `visit.escalate` (relances, sans auteur).
 
 ## Synchronisation avec le serveur central
 

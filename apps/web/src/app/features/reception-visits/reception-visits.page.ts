@@ -41,9 +41,14 @@ const FALLBACK_REFRESH_MS = 30_000;
 
 /**
  * Ordre des présents : d'abord ce que l'accueil doit faire tout de suite (transmettre un refus,
- * accompagner un visiteur reçu), puis ceux qui attendent la réponse ; à égalité, arrivés d'abord.
+ * accompagner un visiteur reçu, appeler un hôte qui ne répond pas), puis ceux qui attendent la
+ * réponse ; à égalité, arrivés d'abord.
  */
-const PRESENT_ORDER: Partial<Record<Visit['status'], number>> = { REFUSED: 0, ACCEPTED: 1, ARRIVED: 2, WAITING: 3 };
+const PRESENT_ORDER: Partial<Record<Visit['status'], number>> = { REFUSED: 0, ACCEPTED: 1, ARRIVED: 3, WAITING: 4 };
+const ESCALATED_RANK = 2;
+/** Hôte relancé sans réponse : l'accueil doit l'appeler. */
+const unanswered = (v: Visit) => !!v.escalatedAt && (v.status === 'ARRIVED' || v.status === 'WAITING');
+const rank = (v: Visit) => (unanswered(v) ? ESCALATED_RANK : PRESENT_ORDER[v.status]!);
 
 const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
@@ -92,7 +97,7 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
   protected readonly present = computed<Present[]>(() =>
     (this.visits() ?? [])
       .filter((v) => v.status in PRESENT_ORDER)
-      .sort((a, b) => PRESENT_ORDER[a.status]! - PRESENT_ORDER[b.status]! || (a.arrivedAt ?? '').localeCompare(b.arrivedAt ?? ''))
+      .sort((a, b) => rank(a) - rank(b) || (a.arrivedAt ?? '').localeCompare(b.arrivedAt ?? ''))
       .map((v) => this.describe(v)),
   );
   protected readonly expected = computed(() => (this.visits() ?? []).filter((v) => v.status === 'EXPECTED'));
@@ -162,10 +167,24 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
     try {
       const list = await this.api.agencyVisits(id);
       if (id !== this.agencyId()) return;
+      this.announceUnanswered(this.visits(), list);
       this.visits.set(list);
       this.loadError.set(null);
     } catch (e) {
       this.loadError.set(apiMessage(e));
+    }
+  }
+
+  /**
+   * Un hôte vient d'être signalé sans réponse (relance du serveur) : message à l'accueil. Pas au
+   * premier chargement, ni pour un visiteur déjà signalé : le badge suffit alors.
+   */
+  private announceUnanswered(before: Visit[] | null, after: Visit[]): void {
+    if (!before) return;
+    const known = new Set(before.filter(unanswered).map((v) => v.id));
+    for (const v of after.filter(unanswered)) {
+      if (known.has(v.id)) continue;
+      this.toast.warning(`Pas de réponse de ${v.hostName}`, `Appelez ${v.hostName} : ${v.visitorName} attend à l’accueil.`);
     }
   }
 
@@ -296,6 +315,12 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
   // ── Affichage ──────────────────────────────────────────────────────
 
   private describe(v: Visit): Present {
+    const p = this.describeAnswer(v);
+    // Hôte relancé sans réponse : bordure d'alerte, l'accueil l'appelle (badge sous le nom).
+    return unanswered(v) ? { ...p, tone: 'is-alert' } : p;
+  }
+
+  private describeAnswer(v: Visit): Present {
     const host = v.hostName;
     switch (v.status) {
       case 'WAITING':

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { createTestApp, getDb, mailbox, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
+import { VisitsService } from '../src/visits/visits.service.js';
 import { QueueEvents, type QueueEvent } from '../src/queue/queue-events.js';
 import { auditLogs, visits } from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -169,7 +170,7 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
       expect(inbox.body[0]).toMatchObject({ visitId: v.id, readAt: null });
       expect(inbox.body[0].title).toMatch(/Alpha Bah/);
 
-      expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'visit.alert', userId: hostId })]));
+      expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'visit.alert', userId: hostId, reminder: false })]));
       expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'visit.updated', agencyId: bank.agency.id })]));
     });
 
@@ -294,6 +295,81 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
       const [after] = (await http.get('/api/me/notifications').set('Cookie', host).expect(200)).body;
       expect(after.readAt).not.toBeNull();
       await http.post(`/api/me/notifications/${n.id}/read`).set('Cookie', colleague).expect(404);
+    });
+  });
+
+  describe('relance de l’hôte sans réponse', () => {
+    const MIN = 60_000;
+    const later = (minutes: number) => new Date(Date.now() + minutes * MIN + 1_000);
+    const followUp = (minutes: number) => app.get(VisitsService).followUp(later(minutes));
+    const arrived = async () => {
+      const v = await invited();
+      await checkInAt(v.code).expect(201);
+      return v.id as string;
+    };
+    const sentCount = () => mailbox(app).sent.length;
+
+    it('5 min sans réponse : rappel à l’hôte (e-mail avec un lien qui marche, messagerie, temps réel), une seule fois', async () => {
+      const id = await arrived();
+      const first = answerLink(mailbox(app).sent.at(-1)!.text)!;
+      const before = sentCount();
+      expect(await followUp(4)).toEqual({ reminded: 0, escalated: 0 });
+      expect(sentCount()).toBe(before);
+
+      events.length = 0;
+      expect(await followUp(5)).toEqual({ reminded: 1, escalated: 0 });
+      const mail = mailbox(app).sent.at(-1)!;
+      expect(mail.to.email).toBe('mariama@banque.test');
+      expect(mail.subject).toBe('Rappel : Alpha Bah est à l’accueil');
+      expect(mail.text).toContain('attend à l’accueil depuis 5 min');
+      // Le lien du rappel répond, celui du premier e-mail aussi.
+      const second = answerLink(mail.text)!;
+      expect(second).not.toBe(first);
+      await http.get(`/api/visits/by-token/${second}`).expect(200);
+      await http.get(`/api/visits/by-token/${first}`).expect(200);
+
+      const inbox = (await http.get('/api/me/notifications').set('Cookie', host).expect(200)).body;
+      expect(inbox[0]).toMatchObject({ kind: 'VISIT_REMINDER', visitId: id, title: 'Rappel : Alpha Bah est à l’accueil' });
+      expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'visit.alert', userId: hostId, visitId: id, reminder: true })]));
+
+      // Pas de second rappel.
+      expect(await followUp(7)).toEqual({ reminded: 0, escalated: 0 });
+      expect(sentCount()).toBe(before + 1);
+    });
+
+    it('10 min sans réponse : l’accueil est prévenu en direct ; l’hôte peut toujours répondre', async () => {
+      const id = await arrived();
+      await followUp(5);
+      events.length = 0;
+      expect(await followUp(10)).toEqual({ reminded: 0, escalated: 1 });
+      expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'visit.updated', agencyId: bank.agency.id, visitId: id })]));
+      const desk = (await http.get(`/api/agencies/${bank.agency.id}/visits`).set('Cookie', reception).expect(200)).body;
+      expect(desk.find((v: { id: string }) => v.id === id).escalatedAt).toBeTruthy();
+      const logs = await getDb(app).select().from(auditLogs).where(eq(auditLogs.entityId, id));
+      expect(logs.map((l) => l.action)).toEqual(expect.arrayContaining(['visit.remind', 'visit.escalate']));
+      expect(await followUp(12)).toEqual({ reminded: 0, escalated: 0 });
+      await http.post(`/api/visits/${id}/answer`).set('Cookie', host).send({ answer: 'ACCEPT' }).expect(201);
+    });
+
+    it('réponse donnée, visiteur reparti : plus aucune relance', async () => {
+      const accepted = await arrived();
+      await http.post(`/api/visits/${accepted}/answer`).set('Cookie', host).send({ answer: 'ACCEPT' }).expect(201);
+      const before = sentCount();
+      expect(await followUp(30)).toEqual({ reminded: 0, escalated: 0 });
+      expect(sentCount()).toBe(before);
+    });
+
+    it('« patienter » : le délai repart ; à sa fin sans réponse, rappel ; 5 min après, l’accueil', async () => {
+      const id = await arrived();
+      await followUp(5);
+      await http.post(`/api/visits/${id}/answer`).set('Cookie', host).send({ answer: 'WAIT', waitMinutes: 10 }).expect(201);
+      // Pendant le délai demandé : rien.
+      expect(await followUp(9)).toEqual({ reminded: 0, escalated: 0 });
+      expect(await followUp(10)).toEqual({ reminded: 1, escalated: 0 });
+      const mail = mailbox(app).sent.at(-1)!;
+      expect(mail.subject).toBe('Rappel : Alpha Bah est à l’accueil');
+      expect(mail.text).toContain('Le délai de patience que vous avez demandé est écoulé');
+      expect(await followUp(15)).toEqual({ reminded: 0, escalated: 1 });
     });
   });
 

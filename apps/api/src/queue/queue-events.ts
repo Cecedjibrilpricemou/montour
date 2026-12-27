@@ -24,7 +24,7 @@ export type QueueEvent =
     }
   | { type: 'queue.changed'; agencyId: string }
   /** Visites (slides 7 et 8) : alerte à l'hôte (salle `agent:<userId>`) ; changement pour l'accueil. */
-  | { type: 'visit.alert'; userId: string; visitId: string; title: string }
+  | { type: 'visit.alert'; userId: string; visitId: string; title: string; reminder: boolean }
   | { type: 'visit.updated'; agencyId: string; visitId: string; status: VisitStatus }
   | {
       type: 'device.alert';

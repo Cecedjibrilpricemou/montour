@@ -24,6 +24,16 @@ export type VisitAnswer = (typeof VISIT_ANSWERS)[number];
 export const VISIT_WAIT_MINUTES = [10, 20, 30] as const;
 export const visitWaitAllowed = (n: number) => (VISIT_WAIT_MINUTES as readonly number[]).includes(n);
 
+/**
+ * Relance de l'hôte qui ne répond pas (minutes). Visiteur arrivé : rappel à l'hôte après 5 min,
+ * accueil prévenu après 10 min. Visiteur qu'on fait patienter : rappel dès la fin du délai
+ * demandé, accueil prévenu 5 min plus tard.
+ */
+export const VISIT_FOLLOW_UP = {
+  ARRIVED: { remind: 5, escalate: 10 },
+  WAITING: { remind: 0, escalate: 5 },
+} as const;
+
 /** États où l'hôte peut encore répondre. */
 export const VISIT_OPEN_FOR_ANSWER: readonly VisitStatus[] = ['ARRIVED', 'WAITING'];
 
