@@ -597,6 +597,22 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   pause » (plus d'espace avant la virgule, singulier) ; message de désactivation neutre.
 - Tests : API accès par e-mail 19/19 (4 nouveaux), admin, sessions, code 46/46 ; web 225/225.
 
+### Borne : tous les services et voix en français (27/12/2026)
+- Demande : l'écran des services doit s'adapter, les services diffèrent de l'hôpital à la banque.
+  Avant, au-delà de 6 à 8 services, les tuiles sortaient de l'écran (une borne ne défile pas).
+- Grille calculée (`kiosk-layout.ts`) : grandes tuiles jusqu'à 6, moyennes jusqu'à 9, compactes
+  jusqu'à 12 (pictogramme à gauche du nom), puis pages équilibrées : 14 → 7 + 7, 22 → 11 + 11.
+  Boutons « Autres services » / « Services précédents », « Page 1 sur 2 ». Borne en hauteur :
+  colonnes et lignes échangées. Écran bas : pictogrammes réduits, l'accueil tient aussi.
+- Voix (`core/kiosk-voice.ts`) : en français, après le choix « Français » ; lit la question et les
+  services de la page, les situations prioritaires, puis le numéro (dit deux fois), le service et
+  les personnes devant ; invite à retenir le numéro si l'impression échoue. Bouton « Réécouter ».
+  Muette dans les autres langues (voix natives en phase 3) et sans voix française installée.
+  Vérifié dans Chrome sous Windows : voix « Microsoft Hortense » (fr-FR) choisie.
+- Vu à l'écran : 5 services (Banque Exemple), 14 et 22 services simulés ; écran du ticket. Borne en
+  hauteur non vue (Chrome refuse cette taille de fenêtre ici).
+- Tests : web 240/240 (15 nouveaux).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

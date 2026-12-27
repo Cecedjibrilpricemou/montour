@@ -1,6 +1,12 @@
 import { Injectable } from '@angular/core';
 import type { Call } from './models';
 
+/** « C-045 » se dit « C 45 ». */
+export function spokenNumber(number: string): string {
+  const [letter, digits] = number.split('-');
+  return digits === undefined ? number : `${letter} ${Number(digits)}`;
+}
+
 /**
  * Annonce sonore d'un appel au grand écran (slide 3) : carillon, puis annonce vocale en
  * français si le poste dispose d'une voix française. Les annonces enregistrées par des voix
@@ -23,8 +29,7 @@ export class Announcer {
 
   /** « C-045 » se dit « C 45 ». */
   static spoken(call: Pick<Call, 'number' | 'counterLabel'>): string {
-    const [letter, digits] = call.number.split('-');
-    return `Numéro ${letter} ${Number(digits)}, ${call.counterLabel}`;
+    return `Numéro ${spokenNumber(call.number)}, ${call.counterLabel}`;
   }
 
   private chime(): void {

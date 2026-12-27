@@ -21,26 +21,46 @@
       @case ('service') {
         <nav class="bar">
           <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
-          <span class="current-lang">{{ languageNames[lang()] }}</span>
+          <span class="bar-end">
+            @if (speaks()) { <ng-container *ngTemplateOutlet="listen" /> }
+            <span class="current-lang">{{ languageNames[lang()] }}</span>
+          </span>
         </nav>
         <h1 class="question">Que venez-vous faire ?</h1>
-        <div class="tiles">
-          @for (s of cfg.services; track s.id) {
+        <div class="tiles" [attr.data-density]="layout().density"
+          [style.--cols]="layout().cols" [style.--rows]="layout().rows">
+          @for (s of pageServices(); track s.id) {
             <button type="button" class="tile" [style.--tile]="s.color" (click)="chooseService(s)">
-              <span class="pictogram"><app-icon [name]="s.icon" [size]="88" [stroke]="1.75" /></span>
-              <span class="tile-name">{{ tr(s.name, lang()) }}</span>
-              @if (tr(s.name, lang()) !== s.name.fr) {
-                <span class="tile-fr">{{ s.name.fr }}</span>
-              }
+              <span class="pictogram"><app-icon [name]="s.icon" [size]="iconSize()" [stroke]="1.75" /></span>
+              <span class="tile-text">
+                <span class="tile-name">{{ tr(s.name, lang()) }}</span>
+                @if (tr(s.name, lang()) !== s.name.fr) {
+                  <span class="tile-fr">{{ s.name.fr }}</span>
+                }
+              </span>
             </button>
           }
         </div>
+        @if (layout().pages > 1) {
+          <nav class="pager" aria-label="Pages des services">
+            <button type="button" class="pager-btn" [disabled]="page() === 0" (click)="goToPage(-1)">
+              <app-icon name="back" [size]="32" /> Services précédents
+            </button>
+            <span class="pager-count" aria-live="polite">Page {{ page() + 1 }} sur {{ layout().pages }}</span>
+            <button type="button" class="pager-btn next" [disabled]="page() === layout().pages - 1" (click)="goToPage(1)">
+              Autres services <app-icon name="back" [size]="32" class="flip" />
+            </button>
+          </nav>
+        }
       }
 
       @case ('priority') {
         <nav class="bar">
           <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
-          <span class="current-lang">{{ tr(service()!.name, lang()) }}</span>
+          <span class="bar-end">
+            @if (speaks()) { <ng-container *ngTemplateOutlet="listen" /> }
+            <span class="current-lang">{{ tr(service()!.name, lang()) }}</span>
+          </span>
         </nav>
         <h1 class="question">Êtes-vous dans l’une de ces situations ?</h1>
         <div class="priorities">
@@ -83,7 +103,10 @@
             } @else {
               <p class="hint"><app-icon name="printer" [size]="28" /> Prenez votre ticket. Votre numéro sera appelé à l’écran.</p>
             }
-            <button type="button" class="done" (click)="home()"><app-icon name="check" [size]="32" /> Terminé</button>
+            <div class="ticket-actions">
+              @if (speaks()) { <ng-container *ngTemplateOutlet="listen" /> }
+              <button type="button" class="done" (click)="home()"><app-icon name="check" [size]="32" /> Terminé</button>
+            </div>
           </section>
         }
       }
@@ -105,3 +128,7 @@
     <p>{{ unavailable() ? 'Borne momentanément indisponible. Adressez-vous à l’accueil.' : 'Chargement…' }}</p>
   </main>
 }
+
+<ng-template #listen>
+  <button type="button" class="listen" (click)="replay()"><app-icon name="speaker" [size]="32" /> Réécouter</button>
+</ng-template>

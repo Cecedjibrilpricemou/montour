@@ -3,7 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { KioskPage } from './kiosk.page';
 import { TicketPrinter } from '../../core/ticket-printer';
-import type { KioskConfig, TicketReceipt } from '../../core/models';
+import type { KioskConfig, KioskService, TicketReceipt } from '../../core/models';
+import { KioskVoice, priorityPhrase, servicesPhrase, ticketPhrase } from '../../core/kiosk-voice';
 
 const CONFIG: KioskConfig = {
   agencyId: 'a1',
@@ -32,6 +33,7 @@ describe('Borne (slides 3, 6 et 12)', () => {
   let http: HttpTestingController;
   let el: HTMLElement;
   const printer = { print: vi.fn().mockResolvedValue(undefined) };
+  const voice = { speak: vi.fn(), stop: vi.fn() };
 
   const flush = async () => {
     await Promise.resolve();
@@ -50,8 +52,10 @@ describe('Borne (slides 3, 6 et 12)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     printer.print.mockClear();
+    voice.speak.mockClear();
+    voice.stop.mockClear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: TicketPrinter, useValue: printer }],
+      providers: [provideHttpClient(), provideHttpClientTesting(), { provide: TicketPrinter, useValue: printer }, { provide: KioskVoice, useValue: voice }],
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(KioskPage);
@@ -184,5 +188,94 @@ describe('Borne (slides 3, 6 et 12)', () => {
     http.expectOne('/api/agencies/a1/tickets').flush(RECEIPT);
     await flush();
     expect(el.textContent).toContain('C-045');
+  });
+
+  describe('beaucoup de services (hôpital)', () => {
+    const NAMES = ['Accueil', 'Consultation', 'Laboratoire', 'Pharmacie', 'Caisse', 'Radiologie', 'Maternité',
+      'Pédiatrie', 'Dentiste', 'Ophtalmologie', 'Cardiologie', 'Vaccination', 'Kinésithérapie', 'Résultats d’analyses'];
+    const services: KioskService[] = NAMES.map((n, i) => ({
+      id: `s${i}`, prefix: String.fromCharCode(65 + i), name: { fr: n }, icon: 'info', color: '#1f6feb',
+    }));
+    const tiles = () => [...el.querySelectorAll<HTMLElement>('.tiles .tile')].map((t) => t.querySelector('.tile-name')!.textContent!.trim());
+
+    beforeEach(async () => {
+      fixture.componentInstance['config'].set({ ...CONFIG, services });
+      await flush();
+    });
+
+    it('14 services : deux pages de 7 qui tiennent à l’écran, « Autres services » et retour', async () => {
+      await click('Français');
+      expect(tiles()).toEqual(NAMES.slice(0, 7));
+      expect(el.querySelector('.tiles')!.getAttribute('data-density')).toBe('medium');
+      expect(el.querySelector('.pager')!.textContent).toContain('Page 1 sur 2');
+      expect([...el.querySelectorAll<HTMLButtonElement>('.pager button')].find((b) => b.textContent!.includes('Services précédents'))!.disabled).toBe(true);
+
+      await click('Autres services');
+      expect(tiles()).toEqual(NAMES.slice(7));
+      expect(el.querySelector('.pager')!.textContent).toContain('Page 2 sur 2');
+      expect(voice.speak).toHaveBeenLastCalledWith(servicesPhrase(NAMES.slice(7), true));
+
+      await click('Services précédents');
+      expect(tiles()).toEqual(NAMES.slice(0, 7));
+    });
+
+    it('le service choisi sur la page 2 est bien celui transmis ; la borne revient ensuite à la page 1', async () => {
+      await click('Français');
+      await click('Autres services');
+      await click('Résultats d’analyses');
+      await click('Non, prendre mon ticket');
+      const req = http.expectOne('/api/agencies/a1/tickets');
+      expect(req.request.body.serviceId).toBe('s13');
+      req.flush(RECEIPT);
+      await flush();
+      await click('Terminé');
+      await click('Français');
+      expect(tiles()).toEqual(NAMES.slice(0, 7));
+    });
+
+    it('4 services ou moins : pas de pages', async () => {
+      fixture.componentInstance['config'].set(CONFIG);
+      await flush();
+      await click('Français');
+      expect(el.querySelector('.pager')).toBeNull();
+      expect(el.querySelector('.tiles')!.getAttribute('data-density')).toBe('large');
+    });
+  });
+
+  describe('voix en français (slide 6 : pictogrammes avec audio)', () => {
+    it('lit les services, les situations, puis le numéro ; « Réécouter » répète', async () => {
+      await click('Français');
+      expect(voice.speak).toHaveBeenLastCalledWith(servicesPhrase(['Caisse', 'Crédit'], false));
+      voice.speak.mockClear();
+      await click('Réécouter');
+      expect(voice.speak).toHaveBeenCalledWith(servicesPhrase(['Caisse', 'Crédit'], false));
+
+      await click('Caisse');
+      expect(voice.speak).toHaveBeenLastCalledWith(priorityPhrase(['Personne âgée', 'Femme enceinte']));
+
+      await click('Non, prendre mon ticket');
+      http.expectOne('/api/agencies/a1/tickets').flush(RECEIPT);
+      await flush();
+      expect(voice.speak).toHaveBeenLastCalledWith(ticketPhrase(RECEIPT, true));
+
+      await click('Terminé');
+      expect(voice.stop).toHaveBeenCalled();
+    });
+
+    it('ticket non imprimé : la voix invite à retenir le numéro', async () => {
+      printer.print.mockRejectedValueOnce(new Error('Imprimante injoignable'));
+      await click('Français');
+      await click('Caisse');
+      await click('Non, prendre mon ticket');
+      http.expectOne('/api/agencies/a1/tickets').flush(RECEIPT);
+      await flush();
+      expect(voice.speak).toHaveBeenLastCalledWith(ticketPhrase(RECEIPT, false));
+    });
+
+    it('autre langue : pas de voix française (voix natives à venir), pas de bouton « Réécouter »', async () => {
+      await click('Sosoxui');
+      expect(voice.speak).not.toHaveBeenCalled();
+      expect([...el.querySelectorAll('button')].some((b) => b.textContent!.includes('Réécouter'))).toBe(false);
+    });
   });
 });

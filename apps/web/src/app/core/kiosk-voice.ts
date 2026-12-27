@@ -1,0 +1,76 @@
+import { Injectable } from '@angular/core';
+import { spokenNumber } from './announcer';
+
+/** « A, B ou C » */
+function list(items: string[]): string {
+  return items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ou ${items.at(-1)}`;
+}
+
+const lower = (s: string) => s.charAt(0).toLocaleLowerCase('fr') + s.slice(1);
+
+/** Écran des services : la question, puis les services de la page affichée. */
+export function servicesPhrase(names: string[], more: boolean): string {
+  const base = `Que venez-vous faire ? Touchez votre service : ${list(names)}.`;
+  return more ? `${base} Pour les autres services, touchez : Autres services.` : base;
+}
+
+/** Écran des situations prioritaires. */
+export function priorityPhrase(labels: string[]): string {
+  return (
+    `Êtes-vous dans l’une de ces situations : ${list(labels.map(lower))} ? ` +
+    'Sinon, touchez le grand bouton : Non, prendre mon ticket.'
+  );
+}
+
+/** Ticket : le numéro est dit deux fois, pour qu'on le retienne sans lire. */
+export function ticketPhrase(r: { number: string; serviceName: string; peopleAhead: number }, printed: boolean): string {
+  const n = spokenNumber(r.number);
+  const ahead =
+    r.peopleAhead === 0 ? 'Vous êtes le prochain.' : r.peopleAhead === 1 ? '1 personne devant vous.' : `${r.peopleAhead} personnes devant vous.`;
+  const end = printed
+    ? 'Prenez votre ticket : votre numéro sera appelé à l’écran.'
+    : `Le ticket n’a pas pu être imprimé : retenez votre numéro, ${n}. Il sera appelé à l’écran.`;
+  return `Votre numéro est ${n}, pour ${r.serviceName}. Je répète : ${n}. ${ahead} ${end}`;
+}
+
+/**
+ * Voix de la borne (slide 6 : pictogrammes avec audio), en français avec la voix du poste.
+ * Sans voix française installée, la borne reste muette plutôt que de parler avec un accent
+ * étranger. Les voix natives en soussou, maninka et poular viendront en phase 3 (slide 15).
+ * Sur la borne, lancer Chromium avec `--autoplay-policy=no-user-gesture-required`.
+ */
+@Injectable({ providedIn: 'root' })
+export class KioskVoice {
+  private voice: SpeechSynthesisVoice | null = null;
+
+  constructor() {
+    const synth = globalThis.speechSynthesis;
+    if (!synth) return;
+    // Les voix arrivent après le chargement de la page dans Chrome.
+    const pick = () => (this.voice = KioskVoice.french(synth.getVoices()));
+    pick();
+    synth.addEventListener?.('voiceschanged', pick);
+  }
+
+  /** fr-FR d'abord, puis tout autre français ; une voix du poste avant une voix en ligne. */
+  static french(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+    const fr = voices.filter((v) => v.lang.toLowerCase().startsWith('fr'));
+    const rank = (v: SpeechSynthesisVoice) => (v.lang.toLowerCase() === 'fr-fr' ? 0 : 2) + (v.localService ? 0 : 1);
+    return fr.sort((a, b) => rank(a) - rank(b))[0] ?? null;
+  }
+
+  speak(text: string): void {
+    const synth = globalThis.speechSynthesis;
+    if (!synth || !this.voice) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = this.voice;
+    u.lang = this.voice.lang;
+    u.rate = 0.92;
+    synth.speak(u);
+  }
+
+  stop(): void {
+    globalThis.speechSynthesis?.cancel();
+  }
+}

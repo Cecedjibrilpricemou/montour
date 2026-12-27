@@ -9,6 +9,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import type { Language, TicketPriority } from '@qms/shared';
 import { Api } from '../../core/api';
 import { BrandTheme } from '../../core/brand-theme';
@@ -17,6 +18,8 @@ import { DeviceStore } from '../../core/device.store';
 import { LANGUAGE_NAMES, PRIORITY_LABELS, SELF_SERVICE_PRIORITIES, tr } from '../../core/labels';
 import type { KioskConfig, KioskService, TicketReceipt } from '../../core/models';
 import { TicketPrinter } from '../../core/ticket-printer';
+import { KioskVoice, priorityPhrase, servicesPhrase, ticketPhrase } from '../../core/kiosk-voice';
+import { serviceLayout } from './kiosk-layout';
 import { Icon } from '../../ui/icon';
 
 type Step = 'language' | 'service' | 'priority' | 'ticket' | 'error';
@@ -32,13 +35,17 @@ const PRIORITY_ICONS: Partial<Record<TicketPriority, string>> = {
   EMERGENCY: 'emergency',
 };
 
+/** Taille des pictogrammes selon la densité de la grille. */
+const ICON_SIZE = { large: 88, medium: 68, compact: 52 } as const;
+
 /**
  * Borne tactile : langue → service → priorité éventuelle → ticket imprimé.
- * Grandes tuiles et pictogrammes ; retour à l'accueil après 30 s sans action.
+ * Grandes tuiles et pictogrammes, quel que soit le nombre de services (pages au-delà de 12) ;
+ * voix en français ; retour à l'accueil après 30 s sans action.
  */
 @Component({
   selector: 'app-kiosk',
-  imports: [Icon],
+  imports: [Icon, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './kiosk.page.html',
   styleUrl: './kiosk.page.scss',
@@ -55,6 +62,7 @@ export class KioskPage implements OnInit, OnDestroy {
   private readonly printer = inject(TicketPrinter);
   protected readonly printFailed = signal(false);
   private readonly device = inject(DeviceStore);
+  private readonly voice = inject(KioskVoice);
 
   protected readonly config = signal<KioskConfig | null>(null);
   protected readonly step = signal<Step>('language');
@@ -70,6 +78,17 @@ export class KioskPage implements OnInit, OnDestroy {
   protected readonly priorityLabels = PRIORITY_LABELS;
   protected readonly priorityIcons = PRIORITY_ICONS;
   protected readonly tr = tr;
+
+  /** Page des services affichée (0 = première). */
+  protected readonly page = signal(0);
+  protected readonly layout = computed(() => serviceLayout(this.config()?.services.length ?? 0));
+  protected readonly pageServices = computed(() => {
+    const { perPage } = this.layout();
+    return (this.config()?.services ?? []).slice(this.page() * perPage, (this.page() + 1) * perPage);
+  });
+  protected readonly iconSize = computed(() => ICON_SIZE[this.layout().density]);
+  /** La voix parle français ; les autres langues attendent leurs voix natives (phase 3). */
+  protected readonly speaks = computed(() => this.lang() === 'fr');
 
   protected readonly priorities = computed<TicketPriority[]>(() =>
     (this.config()?.priorities ?? []).filter((p) => SELF_SERVICE_PRIORITIES.includes(p)),
@@ -105,6 +124,8 @@ export class KioskPage implements OnInit, OnDestroy {
   }
 
   protected home(): void {
+    this.voice.stop();
+    this.page.set(0);
     this.step.set('language');
     this.service.set(null);
     this.priority.set('NORMAL');
@@ -114,17 +135,46 @@ export class KioskPage implements OnInit, OnDestroy {
 
   protected chooseLanguage(l: Language): void {
     this.lang.set(l);
+    this.page.set(0);
     this.step.set('service');
+    this.replay();
   }
 
   protected chooseService(s: KioskService): void {
     this.service.set(s);
-    if (this.priorities().length) this.step.set('priority');
-    else void this.take('NORMAL');
+    if (this.priorities().length) {
+      this.step.set('priority');
+      this.replay();
+    } else void this.take('NORMAL');
+  }
+
+  protected goToPage(delta: number): void {
+    const next = this.page() + delta;
+    if (next < 0 || next >= this.layout().pages) return;
+    this.page.set(next);
+    this.replay();
   }
 
   protected back(): void {
-    this.step.set(this.step() === 'priority' ? 'service' : 'language');
+    if (this.step() === 'priority') {
+      this.step.set('service');
+      this.replay();
+    } else this.home();
+  }
+
+  /** Dit (ou redit) la consigne de l'écran affiché. */
+  protected replay(): void {
+    if (!this.speaks()) return;
+    const step = this.step();
+    if (step === 'service') {
+      const names = this.pageServices().map((s) => tr(s.name, this.lang()));
+      this.voice.speak(servicesPhrase(names, this.layout().pages > 1));
+    } else if (step === 'priority') {
+      this.voice.speak(priorityPhrase(this.priorities().map((p) => PRIORITY_LABELS[p])));
+    } else if (step === 'ticket') {
+      const r = this.receipt();
+      if (r) this.voice.speak(ticketPhrase(r, !this.printFailed()));
+    }
   }
 
   protected async take(priority: TicketPriority): Promise<void> {
@@ -142,6 +192,8 @@ export class KioskPage implements OnInit, OnDestroy {
       // Panne d'imprimante : le ticket reste valable, le visiteur note son numéro ;
       // la supervision est alertée par le signe de vie de la borne.
       await this.printer.print(r, cfg.agencyName).catch(() => this.printFailed.set(true));
+      // Le visiteur a pu toucher « Terminé » pendant l'impression : on ne parle plus.
+      if (this.step() === 'ticket' && this.receipt() === r) this.replay();
     } catch (e) {
       this.error.set(apiMessage(e, 'La borne ne joint plus le serveur. Adressez-vous à l’accueil.'));
       this.step.set('error');
