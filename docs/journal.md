@@ -735,7 +735,7 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Suite : page `/visite/{jeton}` ouverte depuis les boutons de l'e-mail de l'hôte.
 
 ### Page de réponse `/visite/…` (27/12/2026)
-- Les boutons de l'e-mail de l'hôte (Recevoir, Patienter 10 / 30 min, Refuser) ouvrent
+- Les boutons de l'e-mail de l'hôte (Recevoir, Patienter …, Refuser) ouvrent
   `/visite/<jeton>?choix=…`, page publique : le jeton du lien suffit, pas de connexion.
 - Le choix du bouton est présélectionné, mais **rien n'est envoyé sans « Confirmer »** : un
   antivirus de messagerie qui ouvre le lien ne répond jamais à la place de l'hôte. Les cinq
@@ -754,6 +754,16 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   Corrigé : bouton de refus désactivé illisible, « Visite d'Alpha Bah » (élision). Données
   d'essai supprimées ensuite.
 - Tests : web 284/284 (8 nouveaux pour la page, 1 pour la route), API 279/279.
+
+### E-mail de l'hôte : les délais définis dans l'application (27/12/2026)
+- Demande : l'e-mail doit reprendre le nombre de minutes défini. Les boutons « Patienter » étaient
+  écrits en dur (10 et 30 min) alors que la plateforme et la page de réponse proposent 10, 20 et
+  30 min. Ils sont maintenant produits à partir de `VISIT_WAIT_MINUTES` (`@qms/shared`), comme le
+  texte brut de l'e-mail (« patienter 10, 20, 30 min ») : changer cette liste change partout les
+  choix proposés et les délais acceptés par le serveur.
+- Test : l'e-mail d'arrivée porte exactement un bouton par délai défini, avec le bon lien
+  (`?choix=patienter-N`). Aperçu vérifié : cinq boutons sur deux lignes, lisibles.
+- Tests : API visites 23/23.
 
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans

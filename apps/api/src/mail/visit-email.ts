@@ -1,4 +1,4 @@
-import { arrivalGap } from '@qms/shared';
+import { arrivalGap, VISIT_WAIT_MINUTES } from '@qms/shared';
 import type { MailMessage } from './mailer.js';
 
 const esc = (s: string) =>
@@ -133,8 +133,8 @@ export function visitArrivalEmail(i: ArrivalInput): MailMessage {
   ];
   const buttons: Button[] = [
     { label: 'Recevoir', url: `${i.answerUrl}?choix=recevoir`, tone: 'primary' },
-    { label: 'Patienter 10 min', url: `${i.answerUrl}?choix=patienter-10` },
-    { label: 'Patienter 30 min', url: `${i.answerUrl}?choix=patienter-30` },
+    // Les délais définis dans l'application (les mêmes que sur la page de réponse et la plateforme).
+    ...VISIT_WAIT_MINUTES.map((m) => ({ label: `Patienter ${m} min`, url: `${i.answerUrl}?choix=patienter-${m}` })),
     { label: 'Refuser', url: `${i.answerUrl}?choix=refuser`, tone: 'danger' },
   ];
   const footer = 'Vous pouvez aussi répondre depuis « Mes visiteurs » sur la plateforme. Ce lien est personnel : ne le transférez pas.';
@@ -145,7 +145,7 @@ export function visitArrivalEmail(i: ArrivalInput): MailMessage {
     '',
     ...rows.map(([k, v]) => `${k} : ${v}`),
     '',
-    `Répondre (recevoir, patienter ou refuser) : ${i.answerUrl}`,
+    `Répondre (recevoir, patienter ${VISIT_WAIT_MINUTES.join(', ')} min, ou refuser) : ${i.answerUrl}`,
     '',
     footer,
     '',

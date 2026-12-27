@@ -361,8 +361,9 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
 - Le code et le lien de réponse ne sont **jamais stockés en clair** (empreintes seulement) ; le
   code n'existe que dans l'e-mail du visiteur, l'hôte ne le voit pas. Pas de SMS pour l'instant. La saisie tolère les
   confusions courantes (`O`/`0`, `I`/`L`/`1`, espaces, tirets).
-- L'e-mail de l'hôte porte des boutons « Recevoir », « Patienter 10 min », « Patienter 30 min »,
-  « Refuser » : ils ouvrent la page `/visite/{jeton}` qui fait **confirmer d'un clic** (un simple
+- L'e-mail de l'hôte porte des boutons « Recevoir », un « Patienter N min » par délai défini
+  dans l'application (`VISIT_WAIT_MINUTES` de `@qms/shared`, aujourd'hui 10, 20 et 30 min : les
+  mêmes que sur la plateforme et la page de réponse), « Refuser » : ils ouvrent la page `/visite/{jeton}` qui fait **confirmer d'un clic** (un simple
   passage du lien, par exemple par un antivirus de messagerie, ne répond jamais à la place de l'hôte).
 - Temps réel : `visit.alert` `{visitId, title}` sur toutes les sessions de l'hôte ;
   `visit.updated` `{visitId, status}` à l'agence (écran de l'accueil).

@@ -6,6 +6,7 @@ import { UsersService } from '../src/auth/users.service.js';
 import { QueueEvents, type QueueEvent } from '../src/queue/queue-events.js';
 import { auditLogs, visits } from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
+import { VISIT_WAIT_MINUTES } from '@qms/shared';
 
 const PWD = 'MotDePasse#2026';
 
@@ -155,6 +156,14 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
       expect(mail.to.email).toBe('mariama@banque.test');
       expect(mail.subject).toMatch(/Alpha Bah.*accueil/i);
       expect(answerLink(mail.text)).toBeTruthy();
+      // Un bouton « Patienter » par délai défini dans l'application (VISIT_WAIT_MINUTES), comme
+      // sur la page de réponse et dans « Mes visiteurs ».
+      for (const m of VISIT_WAIT_MINUTES) {
+        expect(mail.html).toContain(`Patienter ${m} min`);
+        expect(mail.html).toContain(`?choix=patienter-${m}`);
+      }
+      expect(mail.html.match(/\?choix=patienter-\d+/g)).toHaveLength(VISIT_WAIT_MINUTES.length);
+      expect(mail.text).toContain(`patienter ${VISIT_WAIT_MINUTES.join(', ')} min`);
 
       const inbox = await http.get('/api/me/notifications').set('Cookie', host).expect(200);
       expect(inbox.body[0]).toMatchObject({ visitId: v.id, readAt: null });
