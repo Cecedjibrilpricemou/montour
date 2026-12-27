@@ -629,6 +629,20 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Tests : paquet partagé 58/58 (1 nouveau), API secteurs, organisations, clients, file 62/62,
   web 241/241.
 
+### Essai de déploiement Dokploy en local (27/12/2026)
+- Image construite depuis `deploy/agence/Dockerfile` (498 Mo), lancée comme dans
+  `deploy/dokploy/docker-compose.yml` (base neuve, réglages imposés sur Internet), valeurs factices,
+  sans e-mail.
+- Résultats : 10 migrations appliquées ; premier compte créé depuis `SUPER_ADMIN_*`, son mot de
+  passe absent du journal ; secteurs banque 4, hôpital 5, clinique 3 services ; pages servies
+  (accueil, connexion, borne) ; connexion 201 avec cookie `HttpOnly; Secure; SameSite=Strict`,
+  rôle super-administrateur ; mauvais mot de passe 401 ; requête d'une autre origine 403 ;
+  borne non appairée 401 (verrouillage imposé). Conteneurs et image d'essai supprimés ensuite.
+- Corrigé : filtre « cloud en lecture seule » déclaré avec `{*path}` au lieu de `*` (avertissement
+  de Nest, refusé par sa prochaine version). Tests sync et http 32/32.
+- Reste pour la mise en ligne : un dépôt Git que Dokploy peut lire, le domaine, la clé Brevo
+  (domaine d'envoi authentifié).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

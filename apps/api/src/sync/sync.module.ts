@@ -12,6 +12,6 @@ import { SyncService } from './sync.service.js';
 })
 export class SyncModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(CloudReadOnlyMiddleware).forRoutes('*');
+    consumer.apply(CloudReadOnlyMiddleware).forRoutes('{*path}');
   }
 }
