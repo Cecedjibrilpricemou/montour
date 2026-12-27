@@ -571,6 +571,18 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Lettre d'un service : texte blanc ou foncé selon sa couleur (W sur jaune illisible en blanc).
 - Tests : borne 0 échec, web 217/217.
 
+### Démonstration Banque Exemple : deux défauts corrigés au guichet (27/12/2026)
+- Cycle complet joué en direct avec les comptes du client : ticket C-004 (personne âgée) proposé
+  avant C-003, C-002 transféré vers « Transfert d'argent » (qui remplace « Western Union », nom
+  incompris), rapport du chef par service et par agent.
+- Défaut 1 (serveur) : un ticket laissé passer 30 s n'était plus jamais reproposé au même agent.
+  Avec un seul agent au guichet, il attendait sans fin. Désormais, si personne d'autre ne peut le
+  prendre, il revient à cet agent ; un ticket rejeté ou transféré par lui ne lui revient pas.
+- Défaut 2 (poste agent) : quand le client suivant était proposé (temps réel) avant la réponse de
+  « Terminer » ou « Transférer », cette réponse effaçait la proposition. Elle reste affichée.
+- Les statistiques « aujourd'hui » et les rapports comptent un ticket au jour où il a été émis.
+- Tests : API file d'attente 27/27 (3 nouveaux), temps réel, rapports, guichets 57/57 ; web 219/219.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

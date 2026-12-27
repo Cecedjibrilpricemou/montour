@@ -258,6 +258,41 @@ describe('Poste agent (slides 3 et 6)', () => {
     expect(toasts('success')).toEqual(['C-045 terminé — Le client suivant vous sera proposé dès qu’il y en a un.']);
   });
 
+  it('client suivant proposé avant la réponse de « Terminer » : la proposition reste affichée', async () => {
+    await setup(
+      [{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }],
+      ticket({ status: 'SERVING', callCount: 1, agentId: ME, offeredToUserId: null }),
+    );
+    await click('Terminer');
+    const close = http.expectOne('/api/tickets/t1/close');
+    // Le serveur propose déjà le suivant (temps réel) avant que la réponse HTTP n'arrive
+    await offer(ticket({ id: 't2', number: 'C-046', priority: 'ELDERLY' }));
+    close.flush(ticket({ status: 'DONE' }));
+    await flush();
+    expect(el.textContent).toContain('C-046');
+    expect(button('Accepter')).toBeTruthy();
+    expect(toasts('success')).toEqual(['C-045 terminé — Le client suivant vous sera proposé dès qu’il y en a un.']);
+  });
+
+  it('client suivant proposé avant la réponse de « Transférer » : la proposition reste affichée', async () => {
+    await setup(
+      [{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }],
+      ticket({ status: 'SERVING', callCount: 1, agentId: ME, offeredToUserId: null }),
+    );
+    await click('Transférer');
+    const select = el.querySelector<HTMLSelectElement>('select')!;
+    select.value = select.options[1]!.value;
+    select.dispatchEvent(new Event('change'));
+    await flush();
+    await click('Confirmer le transfert');
+    const req = http.expectOne((r) => r.url === '/api/tickets/t1/transfer');
+    await offer(ticket({ id: 't2', number: 'C-046' }));
+    req.flush(ticket({ status: 'WAITING', agentId: null, offeredToUserId: null }));
+    await flush();
+    expect(el.textContent).toContain('C-046');
+    expect(button('Accepter')).toBeTruthy();
+  });
+
   it('proposition reprise par le serveur (30 s sans réponse) : la carte disparaît', async () => {
     await setup([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }]);
     await offer();

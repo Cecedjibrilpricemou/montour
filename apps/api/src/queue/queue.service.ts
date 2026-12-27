@@ -153,15 +153,13 @@ export class QueueService {
         })
         .returning();
 
-      await tx
-        .insert(ticketSteps)
-        .values({
-          id: newId(),
-          ticketId: t.id,
-          serviceId: service.id,
-          stepOrder: 1,
-          enteredAt: now,
-        });
+      await tx.insert(ticketSteps).values({
+        id: newId(),
+        ticketId: t.id,
+        serviceId: service.id,
+        stepOrder: 1,
+        enteredAt: now,
+      });
       await this.record(tx, t, 'CREATE', null, {});
       out.push(
         { type: 'ticket.updated', agencyId: t.agencyId, ticket: t },
@@ -272,7 +270,10 @@ export class QueueService {
 
   private readonly dispatching = new Map<
     string,
-    { running: Promise<TicketRow[]> | null; queued: Promise<TicketRow[]> | null }
+    {
+      running: Promise<TicketRow[]> | null;
+      queued: Promise<TicketRow[]> | null;
+    }
   >();
 
   private async runDispatch(agencyId: string): Promise<TicketRow[]> {
@@ -311,17 +312,28 @@ export class QueueService {
       const busyAgents = new Set(
         busy.flatMap((b) => [b.offeredTo, b.agent]).filter(Boolean) as string[],
       );
-      const free = openCounters.filter((c) => !busyAgents.has(c.currentAgentId!));
+      const free = openCounters.filter(
+        (c) => !busyAgents.has(c.currentAgentId!),
+      );
       if (!free.length) return [];
 
       // Services de chaque guichet libre, en une requête.
       const links = await tx
-        .select({ counterId: counterServices.counterId, serviceId: counterServices.serviceId })
+        .select({
+          counterId: counterServices.counterId,
+          serviceId: counterServices.serviceId,
+        })
         .from(counterServices)
-        .where(inArray(counterServices.counterId, free.map((c) => c.id)));
+        .where(
+          inArray(
+            counterServices.counterId,
+            free.map((c) => c.id),
+          ),
+        );
       const servicesOf = new Map<string, Set<string>>();
       for (const l of links) {
-        if (!servicesOf.has(l.counterId)) servicesOf.set(l.counterId, new Set());
+        if (!servicesOf.has(l.counterId))
+          servicesOf.set(l.counterId, new Set());
         servicesOf.get(l.counterId)!.add(l.serviceId);
       }
       const wanted = [...new Set(links.map((l) => l.serviceId))];
@@ -344,37 +356,74 @@ export class QueueService {
       );
       const taken = new Set<string>();
 
-      const result: TicketRow[] = [];
-      for (const counter of free) {
-        const agentId = counter.currentAgentId!;
-        if (busyAgents.has(agentId)) continue;
-        const svc = servicesOf.get(counter.id);
-        if (!svc) continue;
-        const next = queue.find(
-          (t) => !taken.has(t.id) && svc.has(t.serviceId) && !(t.declinedBy ?? []).includes(agentId),
-        );
-        if (!next) continue;
-        taken.add(next.id);
-
-        const row = await this.transition(
-          tx,
-          next,
-          TicketAction.OFFER,
-          {
-            offeredToUserId: agentId,
-            counterId: counter.id,
-            offerExpiresAt: new Date(
-              now.getTime() + rules.offerTimeoutSeconds * 1000,
+      // Second passage, rare : tickets que l'agent a laissé passer (30 s sans réponse) mais n'a pas
+      // rejetés ni transférés. Sans autre agent pour les prendre, ils lui reviennent au lieu d'attendre sans fin.
+      const rejectedBy = async (agentId: string, ids: string[]) => {
+        if (!ids.length) return new Set<string>();
+        const rows = await tx
+          .select({ ticketId: ticketEvents.ticketId })
+          .from(ticketEvents)
+          .where(
+            and(
+              inArray(ticketEvents.ticketId, ids),
+              inArray(ticketEvents.type, ['REJECT', 'TRANSFER']),
+              eq(ticketEvents.actorUserId, agentId),
             ),
-          },
-          { counterId: counter.id, payload: { agentId } },
-        );
-        busyAgents.add(agentId);
-        result.push(row);
-        out.push(
-          { type: 'ticket.offered', agencyId, ticket: row, agentId },
-          { type: 'ticket.updated', agencyId, ticket: row },
-        );
+          );
+        return new Set(rows.map((r) => r.ticketId));
+      };
+
+      const result: TicketRow[] = [];
+      for (const pass of ['first', 'ignored'] as const) {
+        for (const counter of free) {
+          const agentId = counter.currentAgentId!;
+          if (busyAgents.has(agentId)) continue;
+          const svc = servicesOf.get(counter.id);
+          if (!svc) continue;
+          let next: TicketRow | undefined;
+          if (pass === 'first') {
+            next = queue.find(
+              (t) =>
+                !taken.has(t.id) &&
+                svc.has(t.serviceId) &&
+                !(t.declinedBy ?? []).includes(agentId),
+            );
+          } else {
+            const ignored = queue.filter(
+              (t) =>
+                !taken.has(t.id) &&
+                svc.has(t.serviceId) &&
+                (t.declinedBy ?? []).includes(agentId),
+            );
+            const rejected = await rejectedBy(
+              agentId,
+              ignored.map((t) => t.id),
+            );
+            next = ignored.find((t) => !rejected.has(t.id));
+          }
+          if (!next) continue;
+          taken.add(next.id);
+
+          const row = await this.transition(
+            tx,
+            next,
+            TicketAction.OFFER,
+            {
+              offeredToUserId: agentId,
+              counterId: counter.id,
+              offerExpiresAt: new Date(
+                now.getTime() + rules.offerTimeoutSeconds * 1000,
+              ),
+            },
+            { counterId: counter.id, payload: { agentId } },
+          );
+          busyAgents.add(agentId);
+          result.push(row);
+          out.push(
+            { type: 'ticket.offered', agencyId, ticket: row, agentId },
+            { type: 'ticket.updated', agencyId, ticket: row },
+          );
+        }
       }
       if (result.length) out.push({ type: 'queue.changed', agencyId });
       return result;
@@ -720,9 +769,14 @@ export class QueueService {
 
   /** Configuration de la borne : services actifs, priorités du secteur, langues. */
   /** Couleurs du client de l'agence (borne, écrans) ; nulles : celles de la plateforme. */
-  async agencyBrand(agencyId: string): Promise<{ color: string | null; accent: string | null }> {
+  async agencyBrand(
+    agencyId: string,
+  ): Promise<{ color: string | null; accent: string | null }> {
     const [row] = await this.db
-      .select({ color: organizations.brandColor, accent: organizations.accentColor })
+      .select({
+        color: organizations.brandColor,
+        accent: organizations.accentColor,
+      })
       .from(agencies)
       .innerJoin(organizations, eq(organizations.id, agencies.organizationId))
       .where(eq(agencies.id, agencyId));
@@ -802,13 +856,24 @@ export class QueueService {
       })
       .from(tickets)
       .innerJoin(services, eq(services.id, tickets.serviceId))
-      .where(and(eq(tickets.counterId, counterId), inArray(tickets.status, ['CALLED', 'SERVING'])))
+      .where(
+        and(
+          eq(tickets.counterId, counterId),
+          inArray(tickets.status, ['CALLED', 'SERVING']),
+        ),
+      )
       .orderBy(desc(tickets.calledAt))
       .limit(1);
     return {
       label: counter.label,
       status: counter.status,
-      current: cur ? { ...cur, counterLabel: counter.label, serviceName: cur.serviceName.fr } : null,
+      current: cur
+        ? {
+            ...cur,
+            counterLabel: counter.label,
+            serviceName: cur.serviceName.fr,
+          }
+        : null,
       agent: await this.counterAgent(agencyId, counter, mode),
     };
   }
@@ -819,7 +884,12 @@ export class QueueService {
     counter: typeof counters.$inferSelect,
     mode: 'NONE' | 'NAME' | 'NAME_PHOTO',
   ): Promise<{ name: string; photoUrl: string | null } | null> {
-    if (mode === 'NONE' || counter.status === 'CLOSED' || !counter.currentAgentId) return null;
+    if (
+      mode === 'NONE' ||
+      counter.status === 'CLOSED' ||
+      !counter.currentAgentId
+    )
+      return null;
     const [a] = await this.db
       .select({ fullName: users.fullName, photoAt: userPhotos.updatedAt })
       .from(users)
@@ -834,7 +904,10 @@ export class QueueService {
   }
 
   /** Photo de l'agent présent au guichet (mode « nom et photo » seulement). */
-  async counterAgentPhoto(agencyId: string, counterId: string): Promise<{ mime: string; data: Buffer }> {
+  async counterAgentPhoto(
+    agencyId: string,
+    counterId: string,
+  ): Promise<{ mime: string; data: Buffer }> {
     const [row] = await this.db
       .select({ mime: userPhotos.mime, data: userPhotos.data })
       .from(counters)

@@ -90,7 +90,8 @@ Agent        POST /api/tickets/{id}/start                    → client au guich
 
 Rejet : `POST /api/tickets/{id}/reject` avec `comment` obligatoire et `outcome` = `REQUEUE`,
 `TRANSFER` (+ `targetServiceId`) ou `CANCEL`. Sans réponse en 30 s, le ticket est proposé à un
-autre agent. Au-delà de 3 appels : `no-show` ou `hold`.
+autre agent ; si aucun autre agent ne peut le prendre, il revient à celui qui l'a laissé passer
+(mais jamais à l'agent qui l'a rejeté ou transféré). Au-delà de 3 appels : `no-show` ou `hold`.
 
 ## Plateforme hébergée sur Internet
 

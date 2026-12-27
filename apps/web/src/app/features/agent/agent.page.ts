@@ -278,9 +278,10 @@ export class AgentPage implements OnInit, OnDestroy {
   // Ticket
   /** Action sur le ticket en cours ; `done` reçoit le numéro pour la notification de réussite. */
   private act = (failure: string, fn: (id: string) => Promise<Ticket>, done?: (number: string) => void) => {
-    const number = this.ticket()!.number;
-    return this.run(`${number} : ${failure}`, () => fn(this.ticket()!.id), (t) => {
-      this.apply(t);
+    const { id, number } = this.ticket()!;
+    return this.run(`${number} : ${failure}`, () => fn(id), (t) => {
+      // Le client suivant a pu être proposé (temps réel) avant cette réponse : on ne l'efface pas.
+      if (this.ticket()?.id === id) this.apply(t);
       done?.(number);
     });
   };

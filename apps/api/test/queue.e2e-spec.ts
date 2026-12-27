@@ -144,6 +144,36 @@ describe("File d'attente (slide 3)", () => {
       expect(row.status).toBe('OFFERED');
       expect(row.offeredToUserId).toBe(a2);
     });
+
+    it('agent seul : le ticket laissé sans réponse lui est reproposé (sinon il attendrait sans fin)', async () => {
+      await countersSvc.open(bank.counters[0].id, a1);
+      const { ticket: t } = await take();
+      expect(await queue.expireOffers(new Date(Date.now() + 31_000))).toBe(1);
+      const row = await ticket(t.id);
+      expect(row.status).toBe('OFFERED');
+      expect(row.offeredToUserId).toBe(a1);
+    });
+
+    it('un collègue libre passe avant l’agent qui a laissé passer le ticket', async () => {
+      await countersSvc.open(bank.counters[0].id, a1);
+      const { ticket: first } = await take();
+      const { ticket: second } = await take();
+      await countersSvc.open(bank.counters[1].id, a2);
+      // a1 a « first » en proposition, a2 a « second »
+      expect((await ticket(second.id)).offeredToUserId).toBe(a2);
+      await queue.expireOffers(new Date(Date.now() + 31_000));
+      // Les deux propositions expirent : chacun reçoit le ticket qu'il n'a pas laissé passer
+      expect((await ticket(first.id)).offeredToUserId).toBe(a2);
+      expect((await ticket(second.id)).offeredToUserId).toBe(a1);
+    });
+
+    it('agent seul qui a rejeté le ticket (retour en file) : il ne lui est pas reproposé', async () => {
+      await countersSvc.open(bank.counters[0].id, a1);
+      const { ticket: t } = await take();
+      await queue.reject(t.id, a1, { comment: 'Dossier incomplet' });
+      expect((await ticket(t.id)).status).toBe('WAITING');
+      expect(await queue.dispatch(bank.agency.id)).toEqual([]);
+    });
   });
 
   describe("Décision de l'agent", () => {
