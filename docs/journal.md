@@ -586,8 +586,8 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 ### Corrections demandées pendant la démonstration (27/12/2026)
 - Code de connexion : six cases, un chiffre par case (passage automatique à la suivante, retour
   arrière, code collé réparti, flèches). La case « Ne plus demander de code sur ce poste… » est
-  retirée : le code est demandé à chaque connexion. Le serveur d'agence (réseau local, sans
-  Internet) reste en `OTP_MODE=off` ; voir D24. Sans `autocomplete="one-time-code"` : Chrome
+  retirée : le code est demandé à chaque connexion. Décision du client : on développe d'abord la
+  plateforme web, les agences ont Internet chaque jour (D24). Sans `autocomplete="one-time-code"` : Chrome
   grisait la première case.
 - Adresse e-mail corrigée par l'administrateur : `POST /api/users/{id}/email`, bouton « Corriger
   l'e-mail » dans Utilisateurs. Le nouvel accès part à la bonne adresse seulement ; plus besoin de

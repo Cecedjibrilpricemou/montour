@@ -24,9 +24,10 @@ Le code est demandé **à chaque connexion** : l'écran ne propose plus « Ne pl
 ce poste » (décision D24). L'API garde la fonction « poste de confiance » (`trustDevice`, cookie
 `qms_trusted`, `OTP_TRUST_DAYS`) mais l'écran ne l'envoie plus.
 
-**Sans Internet** : l'e-mail ne peut pas partir (`503`, message clair). Le serveur d'agence, qui
-doit fonctionner sur le réseau local seul, tourne donc en `OTP_MODE=off` (mot de passe seul) ; le
-code par e-mail est pour la plateforme hébergée sur Internet.
+**Internet** : la plateforme est hébergée sur le web et les clients ont Internet chaque jour
+(décision du 27/12/2026) ; le code par e-mail est le mode normal. Si l'e-mail ne peut pas partir,
+la connexion est refusée avec un message clair (`503`). Un serveur d'agence installé sans Internet
+devrait tourner en `OTP_MODE=off` (mot de passe seul) : ce cas est mis de côté pour l'instant.
 
 Changer le mot de passe d'un agent ou désactiver son compte ferme ses sessions **et** retire la
 confiance de tous ses postes.
