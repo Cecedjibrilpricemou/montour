@@ -71,6 +71,13 @@
       "when": 1798391860538,
       "tag": "0009_sans_service_accueil",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798394191380,
+      "tag": "0010_visites",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { DbModule } from './db/db.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { PlatformModule } from './platform/platform.module.js';
+import { VisitsModule } from './visits/visits.module.js';
 import { SectorsModule } from './sectors/sectors.module.js';
 import { HealthController } from './health/health.controller.js';
 import { OrgModule } from './org/org.module.js';
@@ -34,6 +35,7 @@ import { SyncModule } from './sync/sync.module.js';
     SyncModule,
     PlatformModule,
     SectorsModule,
+    VisitsModule,
   ],
   controllers: [HealthController],
 })

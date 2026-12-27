@@ -67,6 +67,7 @@ Branche : `lot2/frontend`
 | 2.17 | Services ajoutés et retirés par l'administrateur du client (lettre proposée, guichets choisis) ; borne : « Non, prendre mon ticket » en premier quand le visiteur n'est dans aucune situation prioritaire | 6, 12 | ✅ 7 + 6 tests |
 | 2.18 | Corrections de la démonstration : code de connexion en six cases sans case « poste de confiance » ; adresse e-mail corrigée par l'administrateur (nouvel accès envoyé à la bonne adresse) ; notifications en bas de l'écran (ne cachent plus les boutons) ; « 1 guichet ouvert, 1 en pause » ; textes neutres | 11, 14 | ✅ 4 + 6 tests |
 | 2.19 | Borne : grille adaptée au nombre de services (banque, hôpital : jusqu'à 26, pages équilibrées, « Autres services »), écran bas ou en hauteur ; voix en français (services, situations, numéro) et bouton « Réécouter » | 6, 12, 15 | ✅ 9 + 5 + 4 tests |
+| 2.20 | Visites et rendez-vous, partie serveur : rendez-vous annoncé par l'hôte, carte QR envoyée au visiteur, arrivée à la borne ou à l'accueil, hôte prévenu (plateforme + e-mail à boutons), réponse recevoir / patienter / refuser, visiteurs sans rendez-vous | 7, 8 | ✅ 19 + 3 tests (écrans à suivre) |
 | 2.11 | Tableau de bord du personnel : menu de gauche selon le rôle, menu du compte, déconnexion confirmée ; « Mon profil » (photo, nom, mot de passe, appareils connectés) | — | ✅ 9 + 27 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

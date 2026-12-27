@@ -26,6 +26,9 @@ export class BrevoMailer extends Mailer {
           subject: m.subject,
           textContent: m.text,
           htmlContent: m.html,
+          ...(m.attachments?.length
+            ? { attachment: m.attachments.map((a) => ({ name: a.name, content: a.contentBase64 })) }
+            : {}),
         }),
         signal: AbortSignal.timeout(this.opts.timeoutMs ?? 10_000),
       });

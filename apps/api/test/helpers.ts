@@ -64,7 +64,7 @@ export function getDb(app: INestApplication): Db {
 /** Vide toutes les tables entre deux tests. */
 export async function resetDb(db: Db): Promise<void> {
   await db.execute(sql`
-    TRUNCATE sessions, login_challenges, trusted_devices, sync_credentials, outbox, audit_logs, devices, ticket_events, ticket_steps, tickets, daily_sequences,
+    TRUNCATE notifications, visits, sessions, login_challenges, trusted_devices, sync_credentials, outbox, audit_logs, devices, ticket_events, ticket_steps, tickets, daily_sequences,
       reject_reasons, counter_services, counters, users, services, agencies, organizations, sectors
     RESTART IDENTITY CASCADE`);
   await seedDefaultSectors(db);

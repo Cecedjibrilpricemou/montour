@@ -329,6 +329,43 @@ Aucun mot de passe n'est saisi par un administrateur ni affiché à l'écran.
   `SUPER_ADMIN_NAME`, `SUPER_ADMIN_PASSWORD`, par exemple dans Dokploy) et créé au démarrage s'il
   n'existe pas. Rien n'est affiché ; un compte existant n'est jamais modifié.
 
+## Visites et rendez-vous (slides 7 et 8)
+
+Pour éviter les visites imprévues : la personne visitée (**l'hôte**, tout membre du personnel)
+annonce son visiteur ; celui-ci reçoit une **carte avec QR code** (code de 8 caractères, par
+exemple `K7MP-2QXA`) ; à son arrivée, l'hôte est prévenu **sur la plateforme et par e-mail** et
+choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un motif).
+
+| Route | Accès | Effet |
+|-------|-------|-------|
+| `POST /api/visits` `{agencyId, visitorName, visitorPhone, purpose, scheduledAt, visitorEmail?}` | tout le personnel du client | Crée le rendez-vous (`EXPECTED`). Réponse : la visite + `code` + `qrPng` (image) + `cardSentTo`. Si l'adresse du visiteur est donnée, la carte lui est envoyée (QR code joint en PNG). Date d'un jour passé → `400` |
+| `GET /api/visits/mine` | personnel | Mes visiteurs du jour et à venir |
+| `POST /api/visits/{id}/card` | l'hôte | Nouveau code (carte perdue) ; l'ancien ne sert plus. Seulement avant l'arrivée |
+| `POST /api/visits/{id}/cancel` | l'hôte | Annule ; le visiteur est prévenu par e-mail |
+| `POST /api/visits/{id}/answer` `{answer: ACCEPT\|WAIT\|REFUSE, waitMinutes?, comment?}` | l'hôte seulement (`403` sinon) | Réponse depuis la plateforme ; `WAIT` : 10, 20 ou 30 ; `REFUSE` : motif d'au moins 3 caractères ; déjà reçu ou refusé → `409` |
+| `GET /api/agencies/{id}/visits` | `RECEPTION`, `SUPERVISOR`, `ADMIN`, `MANAGER` | Visites du jour de l'agence |
+| `POST /api/agencies/{id}/visits/check-in` `{code}` | accueil (mêmes rôles) | Arrivée : code lu au lecteur QR ou saisi. Inconnu `404` ; déjà utilisé ou annulé `409` ; autre jour ou autre agence `400` |
+| `POST /api/agencies/{id}/visits/walk-in` `{hostUserId, visitorName, visitorPhone, purpose}` | accueil | Visiteur sans rendez-vous : l'hôte est prévenu et répond de la même façon |
+| `POST /api/visits/{id}/leave` | accueil | Le visiteur est reparti (`LEFT`) |
+| `GET /api/me/notifications` · `POST /api/me/notifications/{id}/read` | chacun pour soi | Messagerie de la plateforme : copie de chaque alerte envoyée par e-mail (50 dernières) |
+| `GET /api/agencies/{id}/kiosk/hosts` | borne (public, jeton d'appairage si l'agence est verrouillée) | Personnes que l'on peut demander : `{id, fullName}` seulement |
+| `POST /api/agencies/{id}/kiosk/visits/check-in` · `…/kiosk/visits/walk-in` | borne | Comme à l'accueil ; réponse réduite à `{visitorName, hostName, status}` |
+| `GET /api/visits/by-token/{token}` · `POST /api/visits/by-token/{token}/answer` | lien de l'e-mail (public) | Voir la visite (sans le téléphone du visiteur) et répondre sans se connecter |
+
+- Statuts : `EXPECTED` (attendu) → `ARRIVED` (à l'accueil) → `WAITING` (patiente) →
+  `ACCEPTED` / `REFUSED` ; `LEFT` (reparti), `CANCELLED` (annulé).
+- Le code et le lien de réponse ne sont **jamais stockés en clair** (empreintes seulement) ; le
+  code n'est montré qu'une fois, à la création ou au renvoi de la carte. La saisie tolère les
+  confusions courantes (`O`/`0`, `I`/`L`/`1`, espaces, tirets).
+- L'e-mail de l'hôte porte des boutons « Recevoir », « Patienter 10 min », « Patienter 30 min »,
+  « Refuser » : ils ouvrent la page `/visite/{jeton}` qui fait **confirmer d'un clic** (un simple
+  passage du lien, par exemple par un antivirus de messagerie, ne répond jamais à la place de l'hôte).
+- Temps réel : `visit.alert` `{visitId, title}` sur toutes les sessions de l'hôte ;
+  `visit.updated` `{visitId, status}` à l'agence (écran de l'accueil).
+- Un e-mail qui ne part pas n'empêche rien : l'alerte reste dans la messagerie de la plateforme.
+- Journal d'audit : `visit.create`, `visit.card`, `visit.cancel`, `visit.checkin`, `visit.walkin`,
+  `visit.answer`, `visit.leave`.
+
 ## Synchronisation avec le serveur central
 
 Le même programme tourne en agence (`APP_MODE=agency`) et dans le cloud (`APP_MODE=cloud`).

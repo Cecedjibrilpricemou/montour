@@ -32,6 +32,8 @@ import type {
   SectorRules,
   TicketPriority,
   TicketStatus,
+  VisitKind,
+  VisitStatus,
 } from '@qms/shared';
 
 const ts = (name: string) =>
@@ -441,4 +443,74 @@ export const clientDocuments = pgTable(
     uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.code] })],
+);
+
+/**
+ * Visites (slides 7 et 8) : rendez-vous annoncé par un membre du personnel (l'hôte), ou visiteur
+ * arrivé sans rendez-vous. Le code de la carte (QR) et le jeton du lien de réponse envoyé à l'hôte
+ * ne sont gardés qu'en empreinte SHA-256.
+ */
+export const visits = pgTable(
+  'visits',
+  {
+    id: uuid('id').primaryKey(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id),
+    agencyId: uuid('agency_id')
+      .notNull()
+      .references(() => agencies.id),
+    hostUserId: uuid('host_user_id')
+      .notNull()
+      .references(() => users.id),
+    kind: text('kind').$type<VisitKind>().notNull(),
+    status: text('status').$type<VisitStatus>().notNull().default('EXPECTED'),
+    visitorName: text('visitor_name').notNull(),
+    visitorPhone: text('visitor_phone').notNull(),
+    visitorEmail: text('visitor_email'),
+    purpose: text('purpose').notNull(),
+    /** Heure prévue (rendez-vous annoncé) ; nulle pour un visiteur sans rendez-vous. */
+    scheduledAt: ts('scheduled_at'),
+    /** Jour de la visite dans le fuseau de l'agence : le code n'est valable que ce jour-là. */
+    visitDay: date('visit_day', { mode: 'string' }).notNull(),
+    codeHash: text('code_hash'),
+    answerTokenHash: text('answer_token_hash'),
+    arrivedAt: ts('arrived_at'),
+    waitUntil: ts('wait_until'),
+    answeredAt: ts('answered_at'),
+    answerComment: text('answer_comment'),
+    reminderSentAt: ts('reminder_sent_at'),
+    escalatedAt: ts('escalated_at'),
+    leftAt: ts('left_at'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('visits_code_uq').on(t.codeHash),
+    uniqueIndex('visits_answer_token_uq').on(t.answerTokenHash),
+    index('visits_agency_day_idx').on(t.agencyId, t.visitDay),
+    index('visits_host_idx').on(t.hostUserId, t.visitDay),
+  ],
+);
+
+/**
+ * Messagerie du personnel sur la plateforme : copie des alertes envoyées par e-mail (visiteur à
+ * l'accueil, relance…), avec la visite concernée pour répondre directement.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    visitId: uuid('visit_id').references(() => visits.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+    readAt: ts('read_at'),
+  },
+  (t) => [index('notifications_user_idx').on(t.userId, t.createdAt)],
 );

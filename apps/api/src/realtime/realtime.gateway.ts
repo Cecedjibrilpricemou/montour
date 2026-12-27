@@ -144,6 +144,17 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
             .to([`agency:${e.agencyId}`, `display:${e.agencyId}`])
             .emit(RealtimeEvent.QUEUE_CHANGED, { agencyId: e.agencyId });
           break;
+        // Visites : l'hôte est alerté sur toutes ses sessions ; l'accueil voit les statuts bouger.
+        case 'visit.alert':
+          this.server
+            .to(`agent:${e.userId}`)
+            .emit(RealtimeEvent.VISIT_ALERT, { visitId: e.visitId, title: e.title });
+          break;
+        case 'visit.updated':
+          this.server
+            .to(`agency:${e.agencyId}`)
+            .emit(RealtimeEvent.VISIT_UPDATED, { visitId: e.visitId, status: e.status });
+          break;
       }
     });
   }

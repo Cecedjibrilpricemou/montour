@@ -4,6 +4,8 @@ export interface MailMessage {
   subject: string;
   text: string;
   html: string;
+  /** Pièces jointes (carte de visite avec son QR code…), contenu en base64. */
+  attachments?: { name: string; contentBase64: string }[];
 }
 
 /** Envoi d'e-mails ; l'implémentation dépend de `MAIL_TRANSPORT` (voir MailModule). */

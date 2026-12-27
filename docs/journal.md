@@ -643,6 +643,19 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Reste pour la mise en ligne : un dépôt Git que Dokploy peut lire, le domaine, la clé Brevo
   (domaine d'envoi authentifié).
 
+### Visites et rendez-vous : partie serveur (27/12/2026)
+- Demande du client : la personne visitée donne rendez-vous, le visiteur présente une carte à QR
+  code, la personne est prévenue dès l'arrivée et choisit recevoir, patienter ou refuser, depuis la
+  plateforme ou sa boîte mail. Choix validés : tout le personnel peut recevoir ; boutons dans
+  l'e-mail ; arrivée à la borne et à l'accueil ; visiteurs sans rendez-vous sur demande (D26).
+- Ajouté : tables `visits` et `notifications` (migration `0010_visites`, appliquée à la base de
+  développement), module `visits` (13 routes), e-mails (carte avec QR code en pièce jointe,
+  annulation, arrivée avec boutons), pièces jointes Brevo, événements temps réel `visit.alert` et
+  `visit.updated`. Dépendance : `qrcode`.
+- Tests écrits avant le code : visites 19/19 (dont le journal d’audit), paquet partagé 61/61 (3 nouveaux) ; suite complète de l’API verte (25 fichiers).
+- Suite : écrans « Mes visiteurs » (messagerie, carte à imprimer), « Accueil des visiteurs », page
+  de réponse `/visite/…`, parcours de la borne ; relance de l'hôte après 5 min sans réponse.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

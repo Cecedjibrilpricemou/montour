@@ -1,0 +1,136 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsEmail, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
+import { VISIT_ANSWERS, VISIT_STATUSES, type VisitAnswer, type VisitKind, type VisitStatus } from '@qms/shared';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const PHONE = /^\+?[0-9][0-9 .-]{6,18}$/;
+
+/** Ce que le visiteur donne : nom, téléphone, motif (slides 7 et 8). */
+class VisitorFields {
+  @ApiProperty({ example: 'Alpha Bah' })
+  @Transform(trim)
+  @IsString()
+  @Length(2, 80, { message: 'Indiquez le nom du visiteur (2 à 80 caractères).' })
+  visitorName: string;
+
+  @ApiProperty({ example: '+224 620 00 00 01' })
+  @Transform(trim)
+  @Matches(PHONE, { message: 'Indiquez le numéro de téléphone du visiteur (exemple : +224 620 00 00 00).' })
+  visitorPhone: string;
+
+  @ApiProperty({ example: 'Signature du contrat' })
+  @Transform(trim)
+  @IsString()
+  @Length(2, 200, { message: 'Indiquez le motif de la visite (2 à 200 caractères).' })
+  purpose: string;
+}
+
+export class CreateVisitDto extends VisitorFields {
+  @ApiProperty({ format: 'uuid', description: 'Agence où le visiteur viendra' })
+  @IsUUID()
+  agencyId: string;
+
+  @ApiPropertyOptional({ example: 'alpha@exemple.gn', description: 'Pour lui envoyer sa carte (QR code)' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || undefined : value))
+  @IsEmail({}, { message: 'L’adresse e-mail du visiteur n’est pas valide.' })
+  visitorEmail?: string;
+
+  @ApiProperty({ example: '2026-12-29T10:30:00.000Z', description: 'Date et heure du rendez-vous' })
+  @IsISO8601({}, { message: 'Indiquez la date et l’heure du rendez-vous.' })
+  scheduledAt: string;
+}
+
+export class WalkInDto extends VisitorFields {
+  @ApiProperty({ format: 'uuid', description: 'Personne demandée' })
+  @IsUUID('all', { message: 'Choisissez la personne à rencontrer.' })
+  hostUserId: string;
+}
+
+export class CheckInDto {
+  @ApiProperty({ example: 'K7MP-2QXA', description: 'Code de la carte, lu par le lecteur QR ou saisi' })
+  @IsString()
+  @MaxLength(32)
+  code: string;
+}
+
+export class AnswerVisitDto {
+  @ApiProperty({ enum: VISIT_ANSWERS })
+  @IsIn(VISIT_ANSWERS as unknown as string[], { message: 'Réponse attendue : recevoir, patienter ou refuser.' })
+  answer: VisitAnswer;
+
+  @ApiPropertyOptional({ enum: [10, 20, 30], description: 'Pour « patienter »' })
+  @IsOptional()
+  @IsInt()
+  waitMinutes?: number;
+
+  @ApiPropertyOptional({ description: 'Motif, obligatoire pour « refuser » ; transmis par l’accueil' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(300)
+  comment?: string;
+}
+
+export class VisitDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ enum: ['INVITED', 'WALK_IN'] }) kind: VisitKind;
+  @ApiProperty({ enum: VISIT_STATUSES }) status: VisitStatus;
+  @ApiProperty() visitorName: string;
+  @ApiProperty() visitorPhone: string;
+  @ApiPropertyOptional({ nullable: true }) visitorEmail: string | null;
+  @ApiProperty() purpose: string;
+  @ApiPropertyOptional({ nullable: true }) scheduledAt: Date | null;
+  @ApiProperty() visitDay: string;
+  @ApiProperty({ format: 'uuid' }) agencyId: string;
+  @ApiProperty() agencyName: string;
+  @ApiProperty({ format: 'uuid' }) hostUserId: string;
+  @ApiProperty() hostName: string;
+  @ApiPropertyOptional({ nullable: true }) arrivedAt: Date | null;
+  @ApiPropertyOptional({ nullable: true }) waitUntil: Date | null;
+  @ApiPropertyOptional({ nullable: true }) answeredAt: Date | null;
+  @ApiPropertyOptional({ nullable: true }) answerComment: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'L’hôte n’a pas répondu : l’accueil a été prévenu' }) escalatedAt: Date | null;
+  @ApiPropertyOptional({ nullable: true }) leftAt: Date | null;
+}
+
+export class VisitCardDto extends VisitDto {
+  @ApiProperty({ example: 'K7MP-2QXA', description: 'Donné une seule fois : seule son empreinte est gardée' }) code: string;
+  @ApiProperty({ description: 'Image du QR code (data URL PNG), à imprimer ou transmettre' }) qrPng: string;
+}
+
+/** Ce que voit le visiteur à la borne : jamais le téléphone ni le motif. */
+export class KioskVisitDto {
+  @ApiProperty() visitorName: string;
+  @ApiProperty() hostName: string;
+  @ApiProperty({ enum: VISIT_STATUSES }) status: VisitStatus;
+}
+
+/** Page de réponse ouverte depuis l'e-mail de l'hôte : sans le téléphone du visiteur. */
+export class VisitAnswerPageDto {
+  @ApiProperty() visitorName: string;
+  @ApiProperty() purpose: string;
+  @ApiProperty({ enum: ['INVITED', 'WALK_IN'] }) kind: VisitKind;
+  @ApiProperty({ enum: VISIT_STATUSES }) status: VisitStatus;
+  @ApiProperty() hostName: string;
+  @ApiProperty() agencyName: string;
+  @ApiPropertyOptional({ nullable: true }) arrivedAt: Date | null;
+  @ApiPropertyOptional({ nullable: true }) waitUntil: Date | null;
+  @ApiPropertyOptional({ nullable: true }) answerComment: string | null;
+}
+
+export class HostDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() fullName: string;
+}
+
+export class NotificationDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() kind: string;
+  @ApiProperty() title: string;
+  @ApiProperty() body: string;
+  @ApiPropertyOptional({ format: 'uuid', nullable: true }) visitId: string | null;
+  @ApiProperty() createdAt: Date;
+  @ApiPropertyOptional({ nullable: true }) readAt: Date | null;
+}
