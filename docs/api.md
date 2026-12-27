@@ -316,6 +316,7 @@ Aucun mot de passe n'est saisi par un administrateur ni affiché à l'écran.
 | Route | Effet |
 |-------|-------|
 | `POST /api/users` `{email, fullName, roles, agencyId?}` | Crée le compte ; le serveur génère le mot de passe (16 caractères, sans caractères ambigus) et l'envoie avec le lien de connexion. Réponse : le compte et `accessSentTo`. E-mail non envoyé → `502`, compte non créé |
+| `POST /api/users/{id}/email` `{ email }` | Corrige l'adresse d'un compte (adresse mal saisie) : un nouveau mot de passe est envoyé **à la nouvelle adresse seulement**, puis l'adresse et le mot de passe sont enregistrés ; l'ancienne adresse ne connecte plus, les sessions sont fermées. Réponse : le compte + `accessSentTo`. Même adresse → `400` ; adresse prise → `409` ; son propre compte → `403` ; e-mail non envoyé → `502`, rien ne change. Journal : `user.email` `{ from, to }` |
 | `POST /api/users/{id}/reset-password` (corps vide) | Génère un nouveau mot de passe, l'envoie, puis le remplace et ferme les sessions de la personne. Réponse `{ ok, accessSentTo }`. E-mail non envoyé → `502`, l'ancien mot de passe reste valable |
 
 - Le lien de l'e-mail vient de `PUBLIC_URL` (par exemple `https://file.mondomaine.com`) ; à défaut,

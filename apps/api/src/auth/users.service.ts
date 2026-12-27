@@ -82,6 +82,17 @@ export class UsersService {
     await this.sessions.revokeUser(id);
   }
 
+  /** Adresse corrigée et nouveau mot de passe ensemble ; les sessions ouvertes sont fermées. */
+  async setEmailAndPassword(id: string, email: string, password: string): Promise<PublicUser> {
+    const [u] = await this.db
+      .update(users)
+      .set({ email, passwordHash: await argon2.hash(password, { type: argon2.argon2id }) })
+      .where(eq(users.id, id))
+      .returning();
+    await this.sessions.revokeUser(id);
+    return toPublicUser(u);
+  }
+
   async listByOrganization(organizationId: string | null) {
     const q = this.db.select().from(users);
     const rows = await (

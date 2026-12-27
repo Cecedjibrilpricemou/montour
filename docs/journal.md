@@ -583,6 +583,20 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Les statistiques « aujourd'hui » et les rapports comptent un ticket au jour où il a été émis.
 - Tests : API file d'attente 27/27 (3 nouveaux), temps réel, rapports, guichets 57/57 ; web 219/219.
 
+### Corrections demandées pendant la démonstration (27/12/2026)
+- Code de connexion : six cases, un chiffre par case (passage automatique à la suivante, retour
+  arrière, code collé réparti, flèches). La case « Ne plus demander de code sur ce poste… » est
+  retirée : le code est demandé à chaque connexion. Le serveur d'agence (réseau local, sans
+  Internet) reste en `OTP_MODE=off` ; voir D24. Sans `autocomplete="one-time-code"` : Chrome
+  grisait la première case.
+- Adresse e-mail corrigée par l'administrateur : `POST /api/users/{id}/email`, bouton « Corriger
+  l'e-mail » dans Utilisateurs. Le nouvel accès part à la bonne adresse seulement ; plus besoin de
+  désactiver puis recréer le compte.
+- Notifications en bas à droite : elles ne cachent plus « Ajouter un service / un utilisateur ».
+- Textes : exemple « Transfert d'argent » au lieu de « Western Union » ; « 1 guichet ouvert, 1 en
+  pause » (plus d'espace avant la virgule, singulier) ; message de désactivation neutre.
+- Tests : API accès par e-mail 19/19 (4 nouveaux), admin, sessions, code 46/46 ; web 225/225.
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

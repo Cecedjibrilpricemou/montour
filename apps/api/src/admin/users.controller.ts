@@ -29,7 +29,7 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { UsersService } from '../auth/users.service.js';
 import { UserDto } from '../auth/auth.dto.js';
 import { AuditService } from '../audit/audit.service.js';
-import { CreateUserDto, PhotoDto, UpdateUserDto } from './admin.dto.js';
+import { ChangeEmailDto, CreateUserDto, PhotoDto, UpdateUserDto } from './admin.dto.js';
 import { AccountAccessService } from '../auth/account-access.service.js';
 import { PhotosService } from './photos.service.js';
 
@@ -197,6 +197,36 @@ export class UsersController {
       entityId: id,
     });
     return { ok: true, accessSentTo: target.email };
+  }
+
+  @Post(':userId/email')
+  @ApiOperation({
+    summary: 'Corriger l’adresse e-mail d’un compte',
+    description:
+      'Le serveur génère un nouveau mot de passe et l’envoie à la nouvelle adresse avec le lien de connexion, ' +
+      'puis enregistre l’adresse : l’ancienne ne permet plus de se connecter et les sessions du compte sont ' +
+      'fermées. Rien n’est envoyé à l’ancienne adresse. Pas pour son propre compte.',
+  })
+  @ApiCreatedResponse({ type: UserDto, description: 'Compte mis à jour ; `accessSentTo` : la nouvelle adresse' })
+  @ApiBadGatewayResponse({ description: 'E-mail impossible à envoyer : adresse et mot de passe inchangés' })
+  async changeEmail(
+    @Param('userId', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeEmailDto,
+    @CurrentUser() u: AuthUser,
+    @Req() req: Request,
+  ) {
+    if (id === u.sub)
+      throw new ForbiddenException('Vous ne pouvez pas corriger votre propre adresse ici : demandez-le à un autre administrateur.');
+    const target = await this.access.manageUser(u, id);
+    const updated = await this.accounts.changeEmail(target, dto.email, this.accounts.loginUrl(req));
+    await this.audit.log(u, {
+      organizationId: target.organizationId,
+      action: 'user.email',
+      entity: 'user',
+      entityId: id,
+      data: { from: target.email, to: updated.email },
+    });
+    return { ...updated, accessSentTo: updated.email };
   }
 
   private assertAssignable(u: AuthUser, roles: string[]) {

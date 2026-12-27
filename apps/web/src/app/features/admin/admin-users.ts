@@ -11,7 +11,7 @@ import { PHOTO_RESIZER } from '../../ui/photo';
 const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR', 'MANAGER', 'CUSTOMER_EXPERIENCE'];
 
 /**
- * Comptes du personnel : création, rôles, désactivation (slide 11). Les mots de passe sont générés
+ * Comptes du personnel : création, rôles, adresse corrigée, désactivation (slide 11). Les mots de passe sont générés
  * par le serveur et envoyés par e-mail au titulaire : ils ne s'affichent ni ne se saisissent ici.
  */
 @Component({
@@ -71,6 +71,15 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
                     <button class="btn small btn-primary" type="button" (click)="sendPassword(u)" [disabled]="busy()">Envoyer</button>
                     <button class="btn small" type="button" (click)="resetFor.set(null)">Annuler</button>
                   </div>
+                } @else if (emailFor() === u.id) {
+                  <form class="inline confirm" (submit)="$event.preventDefault(); sendEmail(u)"
+                    [attr.aria-label]="'Corriger l’adresse de ' + u.fullName">
+                    <label class="visually-hidden" [for]="'email-' + u.id">Nouvelle adresse de {{ u.fullName }}</label>
+                    <input [id]="'email-' + u.id" type="email" autocomplete="off" [value]="newEmail()" (input)="newEmail.set(val($event))" />
+                    <span class="hint">Un nouveau mot de passe sera envoyé à la nouvelle adresse ; l’ancienne ne permettra plus de se connecter.</span>
+                    <button class="btn small btn-primary" type="submit" [disabled]="busy() || !emailValid(u)">Envoyer l’accès</button>
+                    <button class="btn small" type="button" (click)="emailFor.set(null)">Annuler</button>
+                  </form>
                 } @else {
                   <div class="actions">
                     <label class="btn small photo" [class.disabled]="busy()">
@@ -80,6 +89,7 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
                     </label>
                     <button class="btn small" type="button" (click)="startReset(u)">Nouveau mot de passe</button>
                     @if (u.id !== me()) {
+                      <button class="btn small" type="button" (click)="startEmail(u)">Corriger l’e-mail</button>
                       <button class="btn small" [class.btn-danger]="u.active" type="button" (click)="toggleActive(u)" [disabled]="busy()">
                         {{ u.active ? 'Désactiver' : 'Réactiver' }}
                       </button>
@@ -97,6 +107,7 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
   `,
   styles: `
     .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: 28rem; }
+    .confirm input[type=email] { flex: 1 1 16rem; min-width: 0; }
     .photo { position: relative; cursor: pointer; }
     .photo:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
     .photo.disabled { opacity: 0.45; pointer-events: none; }
@@ -131,6 +142,8 @@ export class AdminUsers implements OnInit {
   );
 
   protected readonly resetFor = signal<string | null>(null);
+  protected readonly emailFor = signal<string | null>(null);
+  protected readonly newEmail = signal('');
   /** Administrateur du client (toutes agences) : peut créer des comptes valables pour toutes ses agences. */
   protected readonly clientLevel = computed(() => !this.auth.user()?.agencyId);
 
@@ -194,7 +207,7 @@ export class AdminUsers implements OnInit {
       const updated = await this.api.updateUser(u.id, { active: !u.active });
       this.users.update((list) => list.map((x) => (x.id === u.id ? updated : x)));
       if (updated.active) this.toast.success(`Compte de ${u.fullName} réactivé`, 'La personne peut de nouveau se connecter.');
-      else this.toast.success(`Compte de ${u.fullName} désactivé`, 'Ses sessions sont fermées ; elle ne peut plus se connecter.');
+      else this.toast.success(`Compte de ${u.fullName} désactivé`, 'Ses sessions sont fermées et ce compte ne permet plus de se connecter.');
     });
 
   /** Photo pour l'écran de guichet : recadrée et réduite dans le navigateur, puis envoyée. */
@@ -212,8 +225,35 @@ export class AdminUsers implements OnInit {
   }
 
   protected startReset(u: User): void {
+    this.emailFor.set(null);
     this.resetFor.set(u.id);
   }
+
+  protected startEmail(u: User): void {
+    this.resetFor.set(null);
+    this.newEmail.set(u.email);
+    this.emailFor.set(u.id);
+  }
+
+  private cleanEmail(): string {
+    return this.newEmail().trim().toLowerCase();
+  }
+
+  protected emailValid(u: User): boolean {
+    const e = this.cleanEmail();
+    return /^\S+@\S+\.\S+$/.test(e) && e !== u.email;
+  }
+
+  protected sendEmail = (u: User) =>
+    this.run('Adresse non corrigée', async () => {
+      const { accessSentTo, ...updated } = await this.api.changeEmail(u.id, this.cleanEmail());
+      this.users.update((list) => list.map((x) => (x.id === u.id ? updated : x)));
+      this.emailFor.set(null);
+      this.toast.success(
+        `Adresse de ${u.fullName} corrigée`,
+        `Son lien de connexion et un nouveau mot de passe ont été envoyés à ${accessSentTo}. L’ancienne adresse ne permet plus de se connecter.`,
+      );
+    });
 
   protected sendPassword = (u: User) =>
     this.run('Mot de passe non envoyé', async () => {

@@ -119,6 +119,8 @@ export class Api {
   updateUser = (id: string, body: Partial<Pick<User, 'fullName' | 'roles' | 'agencyId' | 'active'>>) =>
     this.patch<User>(`/api/users/${id}`, body);
   /** Nouveau mot de passe généré et envoyé par e-mail au titulaire. */
+  /** Adresse corrigée : un nouvel accès part vers elle (l'ancienne ne connecte plus). */
+  changeEmail = (id: string, email: string) => this.post<User & { accessSentTo: string }>(`/api/users/${id}/email`, { email });
   resetPassword = (id: string) => this.post<{ ok: true; accessSentTo: string }>(`/api/users/${id}/reset-password`, {});
   updateService = (id: string, body: Partial<Omit<ServiceAdmin, 'id' | 'agencyId' | 'prefix'>>) =>
     this.patch<ServiceAdmin>(`/api/services/${id}`, body);

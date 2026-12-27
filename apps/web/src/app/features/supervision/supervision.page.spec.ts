@@ -118,6 +118,8 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     expect(kpi('served')).toContain('41');
     expect(kpi('avgWait')).toContain('4,5 min');
     expect(kpi('counters')).toContain('3');
+    const countersLabel = el.querySelector('[data-kpi="counters"] .label')!.textContent!;
+    expect(countersLabel.replace(/\s+/g, ' ').trim()).toBe('guichets ouverts, 1 en pause');
     expect(el.querySelector('[data-testid="services"]')!.textContent).toContain('Caisse');
     const agents = el.querySelector('[data-testid="agents"]')!.textContent!;
     expect(agents).toContain('Mamadou Camara');

@@ -3,10 +3,15 @@ import type { MailMessage } from './mailer.js';
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
+export type AccessEmailKind = 'welcome' | 'reset' | 'email';
+
 export interface AccessEmailInput {
   to: { email: string; name: string };
-  /** `welcome` : nouveau compte. `reset` : nouveau mot de passe donné par l'administrateur. */
-  kind: 'welcome' | 'reset';
+  /**
+   * `welcome` : nouveau compte. `reset` : nouveau mot de passe donné par l'administrateur.
+   * `email` : adresse du compte corrigée par l'administrateur (accès envoyé à la nouvelle).
+   */
+  kind: AccessEmailKind;
   password: string;
   loginUrl: string;
   /** Client (banque, hôpital…) du compte, s'il y en a un. */
@@ -20,11 +25,13 @@ export interface AccessEmailInput {
  */
 export function accessEmail(input: AccessEmailInput): MailMessage {
   const { to, kind, password, loginUrl, organizationName, sender } = input;
-  const welcome = kind === 'welcome';
-  const subject = welcome ? `Votre accès à ${sender}` : `Votre nouveau mot de passe ${sender}`;
-  const intro = welcome
-    ? `Un compte a été créé pour vous${organizationName ? ` (${organizationName})` : ''}.`
-    : 'Votre administrateur vous a attribué un nouveau mot de passe. L’ancien ne fonctionne plus.';
+  const org = organizationName ? ` (${organizationName})` : '';
+  const subject = kind === 'reset' ? `Votre nouveau mot de passe ${sender}` : `Votre accès à ${sender}`;
+  const intro = {
+    welcome: `Un compte a été créé pour vous${org}.`,
+    reset: 'Votre administrateur vous a attribué un nouveau mot de passe. L’ancien ne fonctionne plus.',
+    email: `L’adresse de votre compte a été corrigée par votre administrateur${org} : c’est désormais celle-ci qui vous identifie.`,
+  }[kind];
   const text = [
     `Bonjour ${to.name},`,
     '',

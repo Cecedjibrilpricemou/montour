@@ -242,4 +242,63 @@ describe('Accès envoyés par e-mail (aucun mot de passe affiché ni saisi)', ()
       await login('agent@a.test', PWD);
     });
   });
+  describe('adresse e-mail corrigée par l’administrateur', () => {
+    const agentId = async () =>
+      (
+        await app.get(UsersService).create({
+          email: 'agent@a.test', fullName: 'Agent', password: PWD, roles: ['AGENT'],
+          organizationId: bank.organization.id, agencyId: bank.agency.id,
+        })
+      ).id;
+
+    it('nouvel accès envoyé à la bonne adresse seulement ; l’ancienne ne connecte plus ; sessions fermées', async () => {
+      await start();
+      const id = await agentId();
+      const session = await login('agent@a.test', PWD);
+      const before = mailbox(app).sent.length;
+      const res = await http.post(`/api/users/${id}/email`).set('Cookie', admin).send({ email: ' Agent.Bon@A.test ' }).expect(201);
+      expect(res.body).toMatchObject({ id, email: 'agent.bon@a.test', accessSentTo: 'agent.bon@a.test' });
+      expect(res.body).not.toHaveProperty('passwordHash');
+      const sent = mailbox(app).sent.slice(before);
+      expect(sent.map((m) => m.to.email)).toEqual(['agent.bon@a.test']);
+      expect(sent[0].text).toMatch(/adresse de votre compte a été corrigée/i);
+      const password = mailedPassword(sent[0]);
+      await http.post('/api/auth/login').send({ email: 'agent@a.test', password: PWD }).expect(401);
+      await http.post('/api/auth/login').send({ email: 'agent@a.test', password }).expect(401);
+      await login('agent.bon@a.test', password);
+      await http.get('/api/auth/me').set('Cookie', session).expect(401);
+      const audit = await getDb(app).query.auditLogs.findMany();
+      const entry = audit.find((a) => a.action === 'user.email');
+      expect(entry?.data).toEqual({ from: 'agent@a.test', to: 'agent.bon@a.test' });
+      expect(JSON.stringify(audit)).not.toContain(password);
+    });
+
+    it('adresse déjà prise (409) ou identique (400) : rien n’est envoyé', async () => {
+      await start();
+      const id = await agentId();
+      const before = mailbox(app).sent.length;
+      const taken = await http.post(`/api/users/${id}/email`).set('Cookie', admin).send({ email: 'admin@a.test' }).expect(409);
+      expect(taken.body.message).toBe('Un compte existe déjà avec cet e-mail');
+      const same = await http.post(`/api/users/${id}/email`).set('Cookie', admin).send({ email: 'AGENT@a.test' }).expect(400);
+      expect(same.body.message).toBe('C’est déjà l’adresse de ce compte.');
+      await http.post(`/api/users/${id}/email`).set('Cookie', admin).send({ email: 'pas-une-adresse' }).expect(400);
+      expect(mailbox(app).sent.length).toBe(before);
+      await login('agent@a.test', PWD);
+    });
+
+    it('sa propre adresse : refusé ici (403)', async () => {
+      await start();
+      const me = (await http.get('/api/auth/me').set('Cookie', admin).expect(200)).body;
+      const res = await http.post(`/api/users/${me.id}/email`).set('Cookie', admin).send({ email: 'autre@a.test' }).expect(403);
+      expect(res.body.message).toMatch(/votre propre adresse/i);
+    });
+
+    it('e-mail impossible à envoyer : 502, l’adresse et le mot de passe restent les mêmes', async () => {
+      await start({}, new BrokenMailer());
+      const id = await agentId();
+      const res = await http.post(`/api/users/${id}/email`).set('Cookie', admin).send({ email: 'agent.bon@a.test' }).expect(502);
+      expect(res.body.message).toMatch(/inchangé/i);
+      await login('agent@a.test', PWD);
+    });
+  });
 });

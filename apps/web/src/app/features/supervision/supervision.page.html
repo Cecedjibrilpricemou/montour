@@ -43,9 +43,7 @@
       <div class="kpi" data-kpi="avgService"><span class="value">{{ minutes(d.avgServiceMinutes) }}</span><span class="label">de service en moyenne</span></div>
       <div class="kpi" data-kpi="counters">
         <span class="value">{{ d.counters.open }}</span>
-        <span class="label">guichets ouverts
-          @if (d.counters.paused) { , {{ d.counters.paused }} en pause }
-        </span>
+        <span class="label">{{ d.counters.open > 1 ? 'guichets ouverts' : 'guichet ouvert' }}@if (d.counters.paused) {<span>, {{ d.counters.paused }} en pause</span>}</span>
       </div>
     </section>
   }

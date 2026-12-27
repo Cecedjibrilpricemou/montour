@@ -19,14 +19,14 @@ e-mail. Les e-mails partent par l'API transactionnelle de **Brevo**.
 | Tentatives par adresse IP | 10 par minute (`AUTH_RATE_LIMIT`) sur `/api/auth/*`, puis `429` |
 | Stockage | empreinte du défi et empreinte de (défi + code) : la base seule ne donne pas le code |
 
-**Poste de confiance** : à la saisie du code, l'agent peut cocher « Ne plus demander de code sur
-ce poste pendant 30 jours » (`OTP_TRUST_DAYS`, 0 pour désactiver). Le navigateur reçoit le cookie
-HttpOnly `qms_trusted` (limité à `/api/auth`) ; la base n'en garde que l'empreinte. Plusieurs agents
-peuvent faire confiance au même poste. Le mot de passe reste toujours exigé.
+**Saisie** : le code se tape dans six cases, un chiffre par case ; un code collé est réparti.
+Le code est demandé **à chaque connexion** : l'écran ne propose plus « Ne plus demander de code sur
+ce poste » (décision D24). L'API garde la fonction « poste de confiance » (`trustDevice`, cookie
+`qms_trusted`, `OTP_TRUST_DAYS`) mais l'écran ne l'envoie plus.
 
-**Sans Internet** : l'e-mail ne peut pas partir (`503`, message clair) ; seuls les postes de
-confiance permettent alors de se connecter. Conseil : faire confiance aux postes des guichets dès
-l'installation, quand Internet fonctionne.
+**Sans Internet** : l'e-mail ne peut pas partir (`503`, message clair). Le serveur d'agence, qui
+doit fonctionner sur le réseau local seul, tourne donc en `OTP_MODE=off` (mot de passe seul) ; le
+code par e-mail est pour la plateforme hébergée sur Internet.
 
 Changer le mot de passe d'un agent ou désactiver son compte ferme ses sessions **et** retire la
 confiance de tous ses postes.

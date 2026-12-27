@@ -63,6 +63,14 @@ export class CreateUserDto {
   organizationId?: string;
 }
 
+/** Adresse corrigée par l'administrateur : un nouvel accès part vers elle. */
+export class ChangeEmailDto {
+  @ApiProperty({ example: 'agent3@banque.gn' })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsEmail({}, { message: 'Indiquez une adresse e-mail valide (exemple : prenom.nom@banque.gn).' })
+  email: string;
+}
+
 export class UpdateUserDto {
   @ApiPropertyOptional()
   @IsOptional()

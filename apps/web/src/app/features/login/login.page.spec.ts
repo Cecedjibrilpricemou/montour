@@ -59,35 +59,75 @@ describe('Connexion du personnel', () => {
   it('code par e-mail : deuxième étape avec l’adresse masquée, puis ouverture de la page', async () => {
     await toCodeStep();
     expect(el.textContent).toContain('a***1@banque.demo');
-    const code = el.querySelector<HTMLInputElement>('input[autocomplete=one-time-code]')!;
+    const code = el.querySelector<HTMLInputElement>('[data-testid=otp] input')!;
     expect(code.inputMode).toBe('numeric');
     expect(el.querySelector('input[type=password]')).toBeNull();
     auth.verifyOtp.mockResolvedValue({ roles: ['AGENT'] });
     const nav = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    fill('input[autocomplete=one-time-code]', '482 913');
+    fill('[data-testid=otp] input', '482 913');
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     expect(auth.verifyOtp).toHaveBeenCalledWith('c'.repeat(43), '482913', false);
     expect(nav).toHaveBeenCalledWith('/agent');
   });
 
-  it('poste de confiance : la case est proposée (30 jours) et transmise', async () => {
+  const boxes = () => [...el.querySelectorAll<HTMLInputElement>('[data-testid=otp] input')];
+  const typeIn = (i: number, v: string) => {
+    boxes()[i].value = v;
+    boxes()[i].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  it('code : six cases, une par chiffre, sans case « poste de confiance »', async () => {
     await toCodeStep();
-    const box = el.querySelector<HTMLInputElement>('input[type=checkbox]')!;
-    expect(box.closest('label')!.textContent).toContain('30 jours');
-    box.click();
+    expect(boxes()).toHaveLength(6);
+    expect(boxes().every((b) => b.inputMode === 'numeric')).toBe(true);
+    expect(boxes()[0].getAttribute('aria-label')).toBe('Chiffre 1 sur 6');
+    expect(el.querySelector('input[type=checkbox]')).toBeNull();
+    expect(el.textContent).not.toContain('Ne plus demander');
+  });
+
+  it('code : chaque chiffre passe à la case suivante ; une lettre est ignorée', async () => {
+    await toCodeStep();
+    typeIn(0, '4');
+    expect(document.activeElement).toBe(boxes()[1]);
+    typeIn(1, 'a');
+    expect(boxes()[1].value).toBe('');
+    expect(document.activeElement).toBe(boxes()[1]);
+    typeIn(1, '8');
+    expect(boxes().map((b) => b.value).join('')).toBe('48');
+    expect(document.activeElement).toBe(boxes()[2]);
+  });
+
+  it('code : effacer une case vide revient à la précédente et l’efface', async () => {
+    await toCodeStep();
+    typeIn(0, '4');
+    typeIn(1, '8');
+    boxes()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(boxes()[1]);
+    expect(boxes().map((b) => b.value).join('')).toBe('4');
+  });
+
+  it('code collé : réparti dans les six cases, puis transmis sans poste de confiance', async () => {
+    await toCodeStep();
+    const paste = new Event('paste', { bubbles: true, cancelable: true }) as Event & { clipboardData: unknown };
+    paste.clipboardData = { getData: () => ' 482-913 ' };
+    boxes()[0].dispatchEvent(paste);
+    fixture.detectChanges();
+    expect(paste.defaultPrevented).toBe(true);
+    expect(boxes().map((b) => b.value)).toEqual(['4', '8', '2', '9', '1', '3']);
     auth.verifyOtp.mockResolvedValue({ roles: ['AGENT'] });
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    fill('input[autocomplete=one-time-code]', '482913');
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
-    expect(auth.verifyOtp).toHaveBeenCalledWith('c'.repeat(43), '482913', true);
+    expect(auth.verifyOtp).toHaveBeenCalledWith('c'.repeat(43), '482913', false);
   });
 
   it('code refusé : message affiché, on peut réessayer', async () => {
     await toCodeStep();
     auth.verifyOtp.mockRejectedValue(new Error('Code incorrect. 4 essais restants.'));
-    fill('input[autocomplete=one-time-code]', '000000');
+    fill('[data-testid=otp] input', '000000');
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
     fixture.detectChanges();

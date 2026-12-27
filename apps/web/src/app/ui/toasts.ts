@@ -58,7 +58,7 @@ const SPOKEN: Record<ToastKind, string> = { success: 'Réussi', error: 'Erreur',
       transform-origin: left; animation: toast-time var(--toast-ms) linear forwards;
     }
     .toast:hover .time, .toast:focus-within .time { animation-play-state: paused; }
-    @keyframes toast-in { from { opacity: 0; transform: translateX(16px); } }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } }
     @keyframes toast-time { to { transform: scaleX(0); } }
     @media (prefers-reduced-motion: reduce) {
       .toast { animation: none; }
@@ -94,12 +94,12 @@ export class ToastCard {
   `,
   styles: `
     .stack {
-      position: fixed; z-index: 60; top: 72px; right: clamp(0.75rem, 2vw, 1.5rem);
+      position: fixed; z-index: 60; bottom: 1.25rem; right: clamp(0.75rem, 2vw, 1.5rem);
       width: min(400px, calc(100vw - 1.5rem)); display: grid; gap: 0.6rem; pointer-events: none;
     }
     .live { display: grid; gap: 0.6rem; }
     @media (max-width: 640px) {
-      .stack { top: 64px; left: 0.75rem; right: 0.75rem; width: auto; }
+      .stack { bottom: 0.75rem; left: 0.75rem; right: 0.75rem; width: auto; }
     }
     @media print { .stack { display: none; } }
   `,

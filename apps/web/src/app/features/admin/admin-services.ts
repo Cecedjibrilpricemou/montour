@@ -41,7 +41,7 @@ const PALETTE = ['#0f6e8c', '#2da44e', '#8250df', '#bf8700', '#cf222e', '#1f6feb
       <form class="panel form svc-form" data-testid="service-form" (submit)="$event.preventDefault(); create()">
         <h3 class="wide">Nouveau service</h3>
         <div class="field"><label for="svc-name">Nom affiché à la borne</label>
-          <input id="svc-name" name="svc-name" maxlength="60" placeholder="Ex. : Western Union" autocomplete="off"
+          <input id="svc-name" name="svc-name" maxlength="60" placeholder="Ex. : Transfert d’argent" autocomplete="off"
             [value]="d.name" (input)="setName($event)" /></div>
         <div class="field"><label for="svc-prefix">Lettre des tickets</label>
           <input id="svc-prefix" name="svc-prefix" class="letter" maxlength="1" autocomplete="off"

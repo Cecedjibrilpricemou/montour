@@ -65,6 +65,7 @@ Branche : `lot2/frontend`
 | 2.15 | Tableau de bord de l'éditeur : statistiques par secteur, dossiers à compléter, derniers clients ; menu Clients dépliant par secteur, menu réductible en icônes ; liste des clients filtrée et cherchable ; page « Nouveau client » ; Paramètres de la plateforme et e-mail de test | 2 | ✅ 6 + 30 tests |
 | 2.16 | Secteurs d'activité gérés depuis Paramètres → Secteurs (ajout, modification, désactivation, suppression) ; couleurs de la charte de chaque client choisies à la création ou depuis sa fiche, appliquées à l'espace du personnel, à la borne et aux écrans, avec lisibilité garantie | 2 | ✅ 13 + 16 tests |
 | 2.17 | Services ajoutés et retirés par l'administrateur du client (lettre proposée, guichets choisis) ; borne : « Non, prendre mon ticket » en premier quand le visiteur n'est dans aucune situation prioritaire | 6, 12 | ✅ 7 + 6 tests |
+| 2.18 | Corrections de la démonstration : code de connexion en six cases sans case « poste de confiance » ; adresse e-mail corrigée par l'administrateur (nouvel accès envoyé à la bonne adresse) ; notifications en bas de l'écran (ne cachent plus les boutons) ; « 1 guichet ouvert, 1 en pause » ; textes neutres | 11, 14 | ✅ 4 + 6 tests |
 | 2.11 | Tableau de bord du personnel : menu de gauche selon le rôle, menu du compte, déconnexion confirmée ; « Mon profil » (photo, nom, mot de passe, appareils connectés) | — | ✅ 9 + 27 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

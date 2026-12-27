@@ -95,7 +95,7 @@ describe('Administration (slides 6 et 11)', () => {
       patch.flush(user('u2', 'Mamadou Camara', { active: false }));
       await p.flush();
       expect(p.row('Mamadou Camara')!.textContent).toContain('Désactivé');
-      expect(p.toasts('success')).toEqual(['Compte de Mamadou Camara désactivé — Ses sessions sont fermées ; elle ne peut plus se connecter.']);
+      expect(p.toasts('success')).toEqual(['Compte de Mamadou Camara désactivé — Ses sessions sont fermées et ce compte ne permet plus de se connecter.']);
 
       await p.click('Nouveau mot de passe', p.row('Aïssatou Bah'));
       expect(p.el.querySelector('input[name=newPassword]')).toBeNull();
@@ -135,6 +135,41 @@ describe('Administration (slides 6 et 11)', () => {
     it("on ne désactive pas son propre compte", async () => {
       const p = await setup();
       expect(p.button('Désactiver', p.row('Kadiatou Barry'))).toBeUndefined();
+    });
+
+    it('corrige une adresse mal saisie : le nouvel accès part à la bonne adresse', async () => {
+      const p = await setup();
+      await p.click('Corriger l’e-mail', p.row('Mamadou Camara'));
+      const field = p.el.querySelector<HTMLInputElement>('#email-u2')!;
+      expect(field.value).toBe('u2@banque.demo');
+      expect(p.row('Mamadou Camara')!.textContent).toMatch(/nouveau mot de passe.*nouvelle adresse/i);
+      expect(p.button('Envoyer l’accès', p.row('Mamadou Camara'))!.disabled).toBe(true);
+      await p.type('#email-u2', 'pas-une-adresse');
+      expect(p.button('Envoyer l’accès', p.row('Mamadou Camara'))!.disabled).toBe(true);
+      await p.type('#email-u2', ' Mamadou.Camara@banque.demo ');
+      await p.click('Envoyer l’accès', p.row('Mamadou Camara'));
+      const req = http.expectOne('/api/users/u2/email');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ email: 'mamadou.camara@banque.demo' });
+      req.flush({ ...user('u2', 'Mamadou Camara', { email: 'mamadou.camara@banque.demo' }), accessSentTo: 'mamadou.camara@banque.demo' });
+      await p.flush();
+      expect(p.row('Mamadou Camara')!.textContent).toContain('mamadou.camara@banque.demo');
+      expect(p.el.querySelector('#email-u2')).toBeNull();
+      expect(p.toasts('success')).toEqual([
+        'Adresse de Mamadou Camara corrigée — Son lien de connexion et un nouveau mot de passe ont été envoyés à mamadou.camara@banque.demo. L’ancienne adresse ne permet plus de se connecter.',
+      ]);
+    });
+
+    it('adresse refusée par le serveur : notification d’erreur, saisie gardée ; pas pour son propre compte', async () => {
+      const p = await setup();
+      expect(p.button('Corriger l’e-mail', p.row('Kadiatou Barry'))).toBeUndefined();
+      await p.click('Corriger l’e-mail', p.row('Mamadou Camara'));
+      await p.type('#email-u2', 'u3@banque.demo');
+      await p.click('Envoyer l’accès', p.row('Mamadou Camara'));
+      http.expectOne('/api/users/u2/email').flush({ message: 'Un compte existe déjà avec cet e-mail' }, { status: 409, statusText: 'Conflict' });
+      await p.flush();
+      expect(p.toasts('error')).toEqual(['Adresse non corrigée — Un compte existe déjà avec cet e-mail']);
+      expect(p.el.querySelector<HTMLInputElement>('#email-u2')!.value).toBe('u3@banque.demo');
     });
   });
 
@@ -212,6 +247,7 @@ describe('Administration (slides 6 et 11)', () => {
       const p = await setup();
       const form = p.el.querySelector('[data-testid=service-form]')!;
       expect(form).toBeTruthy();
+      expect(p.el.querySelector<HTMLInputElement>('#svc-name')!.placeholder).toBe('Ex. : Transfert d’argent');
       await p.type('#svc-name', 'Western Union');
       expect(p.el.querySelector<HTMLInputElement>('#svc-prefix')!.value).toBe('W');
       await p.check('input[name=svc-icon][value=cash]', true);

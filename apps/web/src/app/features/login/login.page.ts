@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, Injector, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Toaster } from '../../core/toast';
 import { apiMessage, AuthStore } from '../../core/auth.store';
@@ -7,7 +7,7 @@ import { Icon } from '../../ui/icon';
 
 /**
  * Connexion du personnel en une ou deux étapes : mot de passe, puis — si activé — code reçu par
- * e-mail, avec l'option de retenir le poste.
+ * e-mail, saisi dans six cases (un chiffre par case ; un code collé est réparti).
  */
 @Component({
   selector: 'app-login',
@@ -75,27 +75,26 @@ import { Icon } from '../../ui/icon';
                 Un code à 6 chiffres vient d’être envoyé à <strong>{{ otp()!.email }}</strong>. Il est valable 10 minutes.
               </p>
             </header>
-            <div class="field">
-              <label for="code">Code de connexion</label>
-              <input
-                id="code"
-                class="code"
-                type="text"
-                inputmode="numeric"
-                autocomplete="one-time-code"
-                maxlength="7"
-                placeholder="••••••"
-                required
-                [value]="code()"
-                (input)="code.set(val($event))"
-              />
-            </div>
-            @if (otp()!.trustDays > 0) {
-              <label class="check">
-                <input type="checkbox" [checked]="trust()" (change)="trust.set(checked($event))" />
-                <span>Ne plus demander de code sur ce poste pendant {{ otp()!.trustDays }} jours (poste de l’agence uniquement)</span>
-              </label>
-            }
+            <fieldset class="field">
+              <legend id="code-label">Code de connexion</legend>
+              <div class="otp" data-testid="otp" role="group" aria-labelledby="code-label">
+                @for (cell of cells(); track $index) {
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    autocomplete="off"
+                    [attr.aria-label]="'Chiffre ' + ($index + 1) + ' sur 6'"
+                    [value]="cell"
+                    [class.filled]="cell"
+                    (focus)="select($event)"
+                    (input)="onCell($index, $event)"
+                    (keydown)="onKey($index, $event)"
+                    (paste)="onPaste($index, $event)"
+                  />
+                }
+              </div>
+            </fieldset>
             @if (error()) {
               <p class="notice is-alert" role="alert"><app-icon name="alert" [size]="18" />{{ error() }}</p>
             }
@@ -160,10 +159,15 @@ import { Icon } from '../../ui/icon';
     .pw { position: relative; }
     .pw input { padding-right: 3rem !important; }
     .reveal { position: absolute; right: 2px; top: 2px; min-height: 40px; padding: 0 0.7rem; color: var(--ink-2); }
-    .code {
-      font-size: var(--t2) !important; font-weight: 700; letter-spacing: 0.45em; text-align: center;
-      font-variant-numeric: tabular-nums; min-height: 60px !important;
+    fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+    legend { padding: 0; margin-bottom: 0.4rem; }
+    .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; }
+    .otp input {
+      width: 100%; min-width: 0; min-height: 60px !important; padding: 0 !important;
+      font-size: var(--t3) !important; font-weight: 750; text-align: center;
+      font-variant-numeric: tabular-nums; caret-color: var(--ink);
     }
+    .otp input.filled { border-color: var(--ink-2); background: var(--surface, #fff); }
     .submit { width: 100%; min-height: 50px; margin-top: 0.3rem; }
     .aside-actions { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
   `,
@@ -173,6 +177,8 @@ export class LoginPage implements OnInit {
   private readonly router = inject(Router);
   private readonly toast = inject(Toaster);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly email = signal('');
   protected readonly password = signal('');
@@ -181,8 +187,8 @@ export class LoginPage implements OnInit {
   protected readonly busy = signal(false);
 
   protected readonly otp = signal<OtpChallenge | null>(null);
-  protected readonly code = signal('');
-  protected readonly trust = signal(false);
+  /** Les six chiffres du code, une case chacun ('' = case vide). */
+  protected readonly cells = signal<string[]>(Array(6).fill(''));
   protected readonly countdown = signal(0);
   private timer?: ReturnType<typeof setInterval>;
 
@@ -198,12 +204,61 @@ export class LoginPage implements OnInit {
     return (e.target as HTMLInputElement).value;
   }
 
-  protected checked(e: Event): boolean {
-    return (e.target as HTMLInputElement).checked;
+  protected digits(): string {
+    return this.cells().join('');
   }
 
-  protected digits(): string {
-    return this.code().replace(/\D/g, '');
+  protected select(e: Event): void {
+    (e.target as HTMLInputElement).select();
+  }
+
+  /** Saisie dans une case : chiffres seulement ; plusieurs chiffres (remplissage auto) se répartissent. */
+  protected onCell(i: number, e: Event): void {
+    const input = e.target as HTMLInputElement;
+    const typed = input.value.replace(/\D/g, '');
+    if (!input.value) this.setCell(i, '');
+    else if (typed) this.spread(i, typed);
+    input.value = this.cells()[i];
+  }
+
+  protected onKey(i: number, e: KeyboardEvent): void {
+    if (e.key === 'Backspace' && !this.cells()[i] && i > 0) {
+      e.preventDefault();
+      this.setCell(i - 1, '');
+      this.focusCell(i - 1);
+    } else if (e.key === 'ArrowLeft' && i > 0) {
+      e.preventDefault();
+      this.focusCell(i - 1);
+    } else if (e.key === 'ArrowRight' && i < 5) {
+      e.preventDefault();
+      this.focusCell(i + 1);
+    }
+  }
+
+  protected onPaste(i: number, e: ClipboardEvent): void {
+    e.preventDefault();
+    const pasted = (e.clipboardData?.getData('text') ?? '').replace(/\D/g, '');
+    if (pasted) this.spread(pasted.length >= 6 ? 0 : i, pasted);
+  }
+
+  private setCell(i: number, digit: string): void {
+    this.cells.update((c) => c.map((d, k) => (k === i ? digit : d)));
+  }
+
+  private spread(from: number, digits: string): void {
+    const next = [...this.cells()];
+    const chars = digits.slice(0, 6 - from).split('');
+    chars.forEach((d, k) => (next[from + k] = d));
+    this.cells.set(next);
+    this.focusCell(Math.min(from + chars.length, 5));
+  }
+
+  private focusCell(i: number): void {
+    this.host.nativeElement.querySelectorAll<HTMLInputElement>('[data-testid=otp] input')[i]?.focus();
+  }
+
+  private clearCode(): void {
+    this.cells.set(Array(6).fill(''));
   }
 
   protected async submit(e: Event): Promise<void> {
@@ -214,6 +269,7 @@ export class LoginPage implements OnInit {
         this.password.set('');
         this.otp.set(res);
         this.startCountdown(res.resendInSeconds);
+        afterNextRender(() => this.focusCell(0), { injector: this.injector });
         return;
       }
       await this.router.navigateByUrl(this.auth.homePath());
@@ -225,7 +281,7 @@ export class LoginPage implements OnInit {
     const otp = this.otp();
     if (!otp) return;
     await this.run(async () => {
-      await this.auth.verifyOtp(otp.challenge, this.digits(), this.trust());
+      await this.auth.verifyOtp(otp.challenge, this.digits(), false);
       await this.router.navigateByUrl(this.auth.homePath());
     });
   }
@@ -235,7 +291,7 @@ export class LoginPage implements OnInit {
     if (!otp) return;
     await this.run(async () => {
       const res = await this.auth.resendOtp(otp.challenge);
-      this.code.set('');
+      this.clearCode();
       this.toast.info('Nouveau code envoyé', `À ${otp.email}. Le précédent ne fonctionne plus.`);
       this.startCountdown(res.resendInSeconds);
     });
@@ -244,7 +300,7 @@ export class LoginPage implements OnInit {
   protected restart(): void {
     clearInterval(this.timer);
     this.otp.set(null);
-    this.code.set('');
+    this.clearCode();
     this.error.set(null);
     this.countdown.set(0);
   }

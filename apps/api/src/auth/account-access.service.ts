@@ -1,10 +1,10 @@
-import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { organizations } from '../db/schema.js';
-import { accessEmail } from '../mail/access-email.js';
+import { accessEmail, type AccessEmailKind } from '../mail/access-email.js';
 import { Mailer } from '../mail/mailer.js';
 import { generatePassword } from './password.js';
 import { UsersService, type CreateUserInput, type PublicUser } from './users.service.js';
@@ -55,10 +55,27 @@ export class AccountAccessService {
     await this.users.setPassword(user.id, password);
   }
 
+  /**
+   * Adresse corrigée : l'accès (nouveau mot de passe) part vers la nouvelle adresse, puis les deux
+   * sont enregistrés ; rien n'est envoyé à l'ancienne, souvent mal saisie. Sessions fermées.
+   */
+  async changeEmail(
+    user: Recipient & { id: string; organizationId: string | null },
+    email: string,
+    loginUrl: string,
+  ): Promise<PublicUser> {
+    if (email === user.email) throw new BadRequestException('C’est déjà l’adresse de ce compte.');
+    if (await this.users.findByEmail(email)) throw new ConflictException('Un compte existe déjà avec cet e-mail');
+    const password = generatePassword();
+    const organizationName = await this.organizationName(user.organizationId);
+    await this.send({ email, fullName: user.fullName }, 'email', password, loginUrl, organizationName, 'adresse et mot de passe inchangés');
+    return this.users.setEmailAndPassword(user.id, email, password);
+  }
+
   /** Envoie un e-mail d'accès ; en cas d'échec, 502 avec ce qu'il advient (`consequence`). */
   async send(
     user: Recipient,
-    kind: 'welcome' | 'reset',
+    kind: AccessEmailKind,
     password: string,
     loginUrl: string,
     organizationName: string | null,

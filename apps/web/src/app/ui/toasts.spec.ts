@@ -31,6 +31,14 @@ describe('Notifications passagères (toasts)', () => {
     expect(t.textContent).toContain('Accès envoyé à awa@banque.gn.');
   });
 
+  it('posées en bas de l’écran : elles ne cachent pas les boutons d’action en haut des pages', () => {
+    const { el } = mount();
+    const stack = getComputedStyle(el.querySelector<HTMLElement>('.stack')!);
+    expect(stack.position).toBe('fixed');
+    expect(stack.bottom).toMatch(/clamp|rem|px/);
+    expect(['', 'auto']).toContain(stack.top);
+  });
+
   it('erreurs dans une région « alert » (annoncées tout de suite), le reste dans une région « polite »', () => {
     const { el, render } = mount();
     toaster.error('Compte non créé', 'Adresse déjà utilisée.');
