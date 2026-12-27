@@ -623,6 +623,9 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Migration `0009_sans_service_accueil` : retire « Accueil » des secteurs hôpital et clinique déjà
   en base, sans toucher aux autres services ni aux agences existantes (leur administrateur peut
   retirer ce service). Appliquée à la base de développement.
+- À la demande du client, « Accueil » supprimé aussi des 4 agences d'essai de la base de
+  développement (Hôpital central, Clinique de Ratoma, Hôpital de Donka, Hôpital Ignace Deen) :
+  aucun ticket ne l'utilisait ; 4 services et leurs 23 liens aux guichets supprimés.
 - Tests : paquet partagé 58/58 (1 nouveau), API secteurs, organisations, clients, file 62/62,
   web 241/241.
 
