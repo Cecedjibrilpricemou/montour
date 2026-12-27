@@ -16,13 +16,22 @@
             </button>
           }
         </div>
-        <button type="button" class="appointment" (click)="openVisit()">
-          <app-icon name="clock" [size]="40" />
-          <span class="appointment-text">
-            <span>J’ai un rendez-vous</span>
-            <small>Scannez le QR code reçu par e-mail ou tapez votre code</small>
-          </span>
-        </button>
+        <div class="visitors">
+          <button type="button" class="appointment" (click)="openVisit()">
+            <app-icon name="clock" [size]="40" />
+            <span class="appointment-text">
+              <span>J’ai un rendez-vous</span>
+              <small>Scannez le QR code reçu par e-mail ou tapez votre code</small>
+            </span>
+          </button>
+          <button type="button" class="appointment" (click)="openWalkIn()">
+            <app-icon name="user" [size]="40" />
+            <span class="appointment-text">
+              <span>Je viens voir quelqu’un</span>
+              <small>Sans rendez-vous : nous prévenons la personne</small>
+            </span>
+          </button>
+        </div>
       }
 
       @case ('visit') {
@@ -31,6 +40,14 @@
           <span class="bar-end"><ng-container *ngTemplateOutlet="listen" /></span>
         </nav>
         <app-kiosk-visit [agencyId]="agencyId()" (closed)="home()" />
+      }
+
+      @case ('walkin') {
+        <nav class="bar">
+          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
+          <span class="bar-end"><ng-container *ngTemplateOutlet="listen" /></span>
+        </nav>
+        <app-kiosk-walkin [agencyId]="agencyId()" (closed)="home()" />
       }
 
       @case ('service') {

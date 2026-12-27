@@ -46,6 +46,27 @@ export function visitArrivedPhrase(hostName: string): string {
   return `Bienvenue. Nous avons prévenu ${hostName} de votre arrivée. Installez-vous : on viendra vous chercher.`;
 }
 
+/** « Je viens voir quelqu'un » (sans rendez-vous), une consigne par étape. */
+export function walkInHostPhrase(): string {
+  return 'Vous venez voir quelqu’un : tapez les premières lettres de son nom, puis touchez son nom.';
+}
+export function walkInNamePhrase(): string {
+  return 'Tapez votre prénom et votre nom, puis touchez : Continuer.';
+}
+export function walkInPhonePhrase(): string {
+  return 'Tapez votre numéro de téléphone, puis touchez : Continuer.';
+}
+export function walkInPurposePhrase(): string {
+  return 'Pourquoi venez-vous ? Touchez un motif ou tapez-le, puis touchez : Continuer.';
+}
+export function walkInConfirmPhrase(hostName: string): string {
+  return `Vérifiez vos informations, puis touchez : Prévenir ${hostName}.`;
+}
+/** Demande envoyée : la personne répond, l'accueil transmet. */
+export function walkInSentPhrase(hostName: string): string {
+  return `Merci. Nous avons prévenu ${hostName} de votre visite. Installez-vous : l’accueil vous donnera sa réponse.`;
+}
+
 /**
  * Voix de la borne (slide 6 : pictogrammes avec audio), en français avec la voix du poste.
  * Sans voix française installée, la borne reste muette plutôt que de parler avec un accent

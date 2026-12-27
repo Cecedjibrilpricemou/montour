@@ -22,9 +22,10 @@ import { TicketPrinter } from '../../core/ticket-printer';
 import { KioskVoice, priorityPhrase, servicesPhrase, ticketPhrase } from '../../core/kiosk-voice';
 import { serviceLayout } from './kiosk-layout';
 import { KioskVisitPanel } from './kiosk-visit';
+import { KioskWalkInPanel } from './kiosk-walkin';
 import { Icon } from '../../ui/icon';
 
-type Step = 'language' | 'service' | 'priority' | 'ticket' | 'error' | 'visit';
+type Step = 'language' | 'service' | 'priority' | 'ticket' | 'error' | 'visit' | 'walkin';
 
 /** Délai sans action avant le retour à l'accueil (slide 12). */
 export const IDLE_MS = 30_000;
@@ -47,7 +48,7 @@ const ICON_SIZE = { large: 88, medium: 68, compact: 52 } as const;
  */
 @Component({
   selector: 'app-kiosk',
-  imports: [Icon, NgTemplateOutlet, KioskVisitPanel],
+  imports: [Icon, NgTemplateOutlet, KioskVisitPanel, KioskWalkInPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './kiosk.page.html',
   styleUrl: './kiosk.page.scss',
@@ -97,6 +98,7 @@ export class KioskPage implements OnInit, OnDestroy {
   );
 
   private readonly visit = viewChild(KioskVisitPanel);
+  private readonly walkIn = viewChild(KioskWalkInPanel);
 
   private idleTimer?: ReturnType<typeof setTimeout>;
   private retryTimer?: ReturnType<typeof setTimeout>;
@@ -150,6 +152,12 @@ export class KioskPage implements OnInit, OnDestroy {
     this.step.set('visit');
   }
 
+  /** « Je viens voir quelqu'un » : visiteur sans rendez-vous, la personne demandée est prévenue. */
+  protected openWalkIn(): void {
+    this.lang.set('fr');
+    this.step.set('walkin');
+  }
+
   protected chooseService(s: KioskService): void {
     this.service.set(s);
     if (this.priorities().length) {
@@ -169,6 +177,8 @@ export class KioskPage implements OnInit, OnDestroy {
     if (this.step() === 'priority') {
       this.step.set('service');
       this.replay();
+    } else if (this.step() === 'walkin' && this.walkIn()?.back()) {
+      this.restartIdle();
     } else this.home();
   }
 
@@ -178,6 +188,8 @@ export class KioskPage implements OnInit, OnDestroy {
     const step = this.step();
     if (step === 'visit') {
       this.visit()?.replay();
+    } else if (step === 'walkin') {
+      this.walkIn()?.replay();
     } else if (step === 'service') {
       const names = this.pageServices().map((s) => tr(s.name, this.lang()));
       this.voice.speak(servicesPhrase(names, this.layout().pages > 1));

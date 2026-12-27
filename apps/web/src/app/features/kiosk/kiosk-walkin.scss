@@ -1,0 +1,405 @@
+/* « Je viens voir quelqu'un » : une question par écran, au doigt, cibles de 64 px au moins. */
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.75rem, 2.2vh, 1.25rem);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.question {
+  font-size: var(--t4);
+  font-weight: 800;
+}
+/* Quatre points : où l'on en est, sans avoir à lire. */
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: var(--t1);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.dots {
+  display: inline-flex;
+  gap: 0.4rem;
+}
+.pip {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 2px solid var(--brand);
+  background: transparent;
+}
+.pip.on {
+  background: var(--brand);
+}
+
+/* Personne demandée : noms à gauche, recherche à droite (empilés en portrait). */
+.host-step {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(1rem, 2.5vw, 2rem);
+}
+@media (orientation: portrait) {
+  .host-step {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+}
+.results,
+.typing {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.results {
+  overflow: auto;
+}
+.people {
+  display: grid;
+  gap: 0.75rem;
+}
+.person {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 80px;
+  padding: 0 1.25rem;
+  text-align: left;
+  font-size: var(--t2);
+  font-weight: 800;
+  color: inherit;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+}
+.person app-icon {
+  flex-shrink: 0;
+  color: var(--brand);
+}
+.person:active {
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.person:active app-icon {
+  color: inherit;
+}
+.note {
+  font-size: var(--t1);
+  color: var(--ink-2);
+}
+.note.small {
+  font-size: var(--t0);
+}
+
+/* Le champ : ce que le visiteur a tapé, en grand, avec le curseur qui clignote. */
+.entry {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.6rem, 1.8vh, 1rem);
+}
+.entry[data-step='phone'] {
+  width: min(100%, 40rem);
+  align-self: center;
+}
+.field {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 88px;
+  padding: 0 1.25rem;
+  font-size: var(--t3);
+  font-weight: 800;
+  background: var(--surface);
+  border: 3px solid var(--brand);
+  border-radius: var(--r-m);
+  overflow: hidden;
+}
+.field.search {
+  min-height: 72px;
+  font-size: var(--t2);
+  border-width: 2px;
+}
+.field.invalid {
+  border-color: var(--alert);
+}
+.value {
+  min-width: 0;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: ltr;
+}
+.value:empty::before {
+  content: attr(data-placeholder);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.value::after {
+  content: '';
+  display: inline-block;
+  width: 3px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--brand);
+  animation: caret 1.1s steps(1) infinite;
+}
+.prefix {
+  color: var(--ink-2);
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .value::after {
+    animation: none;
+  }
+}
+
+.chips {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.chip {
+  min-height: 64px;
+  padding: 0 1.4rem;
+  font-size: var(--t1);
+  font-weight: 700;
+  color: inherit;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+}
+.chip.on {
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.keys {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: clamp(0.3rem, 0.7vw, 0.55rem);
+}
+.keys.letters {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+.keys.digits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+.key {
+  min-height: 56px;
+  font-size: var(--t2);
+  font-weight: 800;
+  color: inherit;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+}
+.key:active:not(:disabled) {
+  color: var(--brand-ink);
+  background: var(--brand);
+}
+.key:disabled {
+  opacity: 0.45;
+}
+.key.space {
+  grid-column: span 7;
+  font-size: var(--t1);
+}
+.key.erase {
+  grid-column: span 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: var(--t1);
+}
+.digits .key.zero {
+  grid-column: 2;
+}
+.digits .key.erase {
+  grid-column: 3;
+  grid-row: 4;
+}
+
+.continue,
+.send {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-height: 80px;
+  font-size: var(--t2);
+  font-weight: 800;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border: 0;
+  border-radius: var(--r-m);
+}
+.continue:disabled,
+.send:disabled {
+  opacity: 0.4;
+}
+
+.problem {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  font-size: var(--t1);
+  font-weight: 700;
+  color: var(--alert);
+  background: var(--alert-soft);
+  border: 2px solid var(--alert);
+  border-radius: var(--r-m);
+}
+.problem app-icon {
+  flex-shrink: 0;
+}
+.problem-help {
+  display: block;
+  margin-top: 0.25rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+/* Récapitulatif : une ligne par réponse, chacune modifiable. */
+.summary {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+}
+.line {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 1rem;
+  min-height: 80px;
+  padding: 0.5rem 0.75rem 0.5rem 1.25rem;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+}
+.line dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: var(--t1);
+  color: var(--ink-2);
+}
+.line dd {
+  min-width: 0;
+  font-size: var(--t2);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.edit {
+  min-height: 64px;
+  padding: 0 1.25rem;
+  font-size: var(--t1);
+  font-weight: 700;
+  color: inherit;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 999px;
+}
+
+.sent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.75rem, 2.5vh, 1.5rem);
+  text-align: center;
+}
+.sent-mark {
+  display: grid;
+  place-items: center;
+  width: 8rem;
+  height: 8rem;
+  border-radius: 50%;
+  background: var(--signal);
+  color: var(--signal-ink);
+}
+.sent h1 {
+  font-size: var(--t5);
+  font-weight: 800;
+}
+.sent-lead {
+  font-size: var(--t3);
+  font-weight: 700;
+}
+.sent-next {
+  font-size: var(--t2);
+  color: var(--ink-2);
+}
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 80px;
+  margin-top: 1rem;
+  padding: 0 2.5rem;
+  font-size: var(--t2);
+  font-weight: 800;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border: 0;
+  border-radius: 999px;
+}
+
+/* Écran bas (borne couchée, fenêtre réduite) : le clavier garde sa place. */
+@media (max-height: 820px) {
+  .question {
+    font-size: var(--t3);
+  }
+  .field {
+    min-height: 68px;
+    font-size: var(--t2);
+  }
+  .field.search {
+    min-height: 60px;
+    font-size: var(--t1);
+  }
+  .person,
+  .line {
+    min-height: 64px;
+  }
+  .continue,
+  .send {
+    min-height: 64px;
+  }
+  .key {
+    min-height: 44px;
+    font-size: var(--t1);
+  }
+}

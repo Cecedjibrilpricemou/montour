@@ -373,6 +373,11 @@ choisit : **recevoir**, **patienter** (10, 20 ou 30 min) ou **refuser** (avec un
   10 min (`escalatedAt` renseigné, `visit.updated`). Après « patienter », rappel à la fin du délai
   et accueil 5 min plus tard. Chaque relance n'a lieu qu'une fois.
 - Un e-mail qui ne part pas n'empêche rien : l'alerte reste dans la messagerie de la plateforme.
+- **Borne, « Je viens voir quelqu'un »** (`/borne/{agencyId}`, à côté de « J'ai un rendez-vous ») :
+  le visiteur sans rendez-vous choisit la personne (`…/kiosk/hosts`, recherche par début du prénom
+  ou du nom, accents ignorés), tape son nom, son téléphone (+224 ajouté) et le motif au clavier de
+  l'écran, vérifie le récapitulatif puis envoie `…/kiosk/visits/walk-in`. Les règles de saisie
+  sont celles de `@qms/shared` (mêmes messages que l'API) ; l'accueil transmet la réponse de l'hôte.
 - Journal d'audit : `visit.create`, `visit.cancel`, `visit.checkin`, `visit.walkin`,
   `visit.answer`, `visit.leave`, `visit.remind` et `visit.escalate` (relances, sans auteur).
 

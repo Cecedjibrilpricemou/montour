@@ -784,6 +784,25 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   l'essai supprimées ensuite.
 - Tests : API 283/283 (4 nouveaux), web 286/286 (3 nouveaux), partagé 67/67.
 
+### Borne : visiteur sans rendez-vous (27/12/2026)
+- Accueil de la borne : « Je viens voir quelqu'un — Sans rendez-vous : nous prévenons la
+  personne », à côté de « J'ai un rendez-vous » (l'un sous l'autre en portrait).
+- Composant `KioskWalkInPanel` (`features/kiosk/kiosk-walkin.*`), une question par écran,
+  quatre points d'avancement : 1. qui venez-vous voir (6 noms au plus, recherche par début de
+  mot, accents ignorés : « ma c » trouve Mamadou Camara) ; 2. prénom et nom (capitale en début de
+  mot, règle `personNameError`) ; 3. téléphone au pavé numérique, « +224 » affiché, tirets placés
+  seuls, numéro non guinéen refusé ; 4. motif tapé ou touché (Réunion, Livraison, Entretien,
+  Remise de documents, Visite personnelle). Récapitulatif avec « Modifier » sur chaque ligne
+  (après une modification, retour direct au récapitulatif), puis « Prévenir X ».
+- Clavier AZERTY à l'écran avec É, È, apostrophe et trait d'union ; clavier physique accepté
+  (Entrée continue, ou choisit la personne quand un seul nom correspond). « Retour » revient à
+  l'étape précédente ; consigne vocale en français à chaque étape (`walkIn…Phrase`).
+- Serveur inchangé : routes `…/kiosk/hosts` et `…/kiosk/visits/walk-in` déjà en place et testées.
+- Vérifié au navigateur (e-mails coupés, hôte d'essai) : visite enregistrée `WALK_IN`, « +224
+  620-00-00-02 », motif « Remise de documents » ; données d'essai supprimées ensuite. Corrigé au
+  passage : points d'avancement tous pleins (classe `.dot` déjà définie ailleurs).
+- Tests : web 298/298 (12 nouveaux).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

@@ -51,6 +51,11 @@ export class Api {
   /** Rendez-vous : code de la carte (QR code lu ou tapé) ; la personne visitée est prévenue. */
   kioskVisitCheckIn = (agencyId: string, code: string) =>
     this.post<KioskVisit>(`/api/agencies/${agencyId}/kiosk/visits/check-in`, { code });
+  /** Sans rendez-vous : personnes que le visiteur peut demander (noms seulement). */
+  kioskHosts = (agencyId: string) => this.get<VisitHost[]>(`/api/agencies/${agencyId}/kiosk/hosts`);
+  /** Sans rendez-vous : la personne demandée est prévenue et répond ; l'accueil transmet. */
+  kioskWalkIn = (agencyId: string, body: NewWalkIn) =>
+    this.post<KioskVisit>(`/api/agencies/${agencyId}/kiosk/visits/walk-in`, body);
   display = (agencyId: string) => this.get<DisplayState>(`/api/agencies/${agencyId}/display`);
   /** Couleurs du client de l'agence (borne, écrans) ; `color` null : celles de la plateforme. */
   agencyBrand = (agencyId: string) => this.get<{ color: string | null; accent: string | null }>(`/api/agencies/${agencyId}/brand`);

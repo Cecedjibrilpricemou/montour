@@ -74,6 +74,7 @@ Branche : `lot2/frontend`
 | 2.24 | Écran « Accueil des visiteurs » : arrivée par le code de la carte (lecteur QR USB ou saisie), visiteur sans rendez-vous annoncé à la personne demandée, consigne selon la réponse de l'hôte (accompagner, transmettre le refus, faire patienter), attendus et terminés du jour, départ noté, mise à jour en direct | 7, 8 | ✅ 10 + 1 + 2 tests |
 | 2.25 | Page `/visite/…` : réponse de l'hôte depuis les boutons de l'e-mail, sans connexion, aux couleurs du client ; choix présélectionné, envoi seulement après confirmation ; refus avec motif ; situation dite quand il n'y a plus à répondre | 7, 8 | ✅ 8 + 1 + 2 tests |
 | 2.26 | Relance de l'hôte sans réponse : rappel après 5 min (e-mail avec son lien, messagerie, avertissement à l'écran), accueil prévenu après 10 min (badge, message, visiteur en tête) ; après « patienter », rappel à la fin du délai | 7 | ✅ 4 + 3 tests |
+| 2.27 | Borne « Je viens voir quelqu'un » : visiteur sans rendez-vous, personne demandée trouvée au clavier de l'écran, nom, téléphone +224 et motif (motifs fréquents en un toucher), récapitulatif modifiable, personne prévenue ; clavier physique accepté, consigne vocale à chaque étape, retour à l'accueil après 30 s | 7, 8 | ✅ 12 tests |
 | 2.11 | Tableau de bord du personnel : menu de gauche selon le rôle, menu du compte, déconnexion confirmée ; « Mon profil » (photo, nom, mot de passe, appareils connectés) | — | ✅ 9 + 27 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

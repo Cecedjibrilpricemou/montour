@@ -1,0 +1,155 @@
+@if (sent(); as s) {
+  <section class="sent" aria-live="assertive">
+    <span class="sent-mark" aria-hidden="true"><app-icon name="check" [size]="72" [stroke]="2.25" /></span>
+    <h1>Merci, {{ s.visitorName }}</h1>
+    <p class="sent-lead">Nous avons prévenu {{ s.hostName }} de votre visite.</p>
+    <p class="sent-next">Installez-vous : l’accueil vous donnera sa réponse.</p>
+    <button type="button" class="done" (click)="done()"><app-icon name="check" [size]="32" /> Terminé</button>
+  </section>
+} @else {
+  <header class="head">
+    <h1 class="question">
+      @switch (step()) {
+        @case ('host') { Qui venez-vous voir ? }
+        @case ('name') { Votre prénom et votre nom }
+        @case ('phone') { Votre numéro de téléphone }
+        @case ('purpose') { Pourquoi venez-vous ? }
+        @case ('confirm') { Vérifiez avant de prévenir }
+      }
+    </h1>
+    @if (step() !== 'confirm') {
+      <p class="progress">
+        <span class="dots" aria-hidden="true">
+          @for (i of [1, 2, 3, 4]; track i) { <span class="pip" [class.on]="i <= index()"></span> }
+        </span>
+        Étape {{ index() }} sur {{ inputSteps }}
+      </p>
+    }
+  </header>
+
+  @switch (step()) {
+    @case ('host') {
+      <div class="host-step">
+        <section class="results" aria-label="Personnes de l’agence">
+          @if (loadError(); as message) {
+            <p class="problem" role="alert"><app-icon name="alert" [size]="32" /> <span>{{ message }}</span></p>
+          } @else if (hosts() === null) {
+            <p class="note">Chargement…</p>
+          } @else if (hosts()!.length === 0) {
+            <p class="note">Aucune personne à prévenir dans cette agence pour le moment. Adressez-vous à l’accueil.</p>
+          } @else if (found().length === 0) {
+            <p class="note">Personne ne porte ce nom dans cette agence. Vérifiez les lettres ou adressez-vous à l’accueil.</p>
+          } @else {
+            <div class="people">
+              @for (h of shown(); track h.id) {
+                <button type="button" class="person" data-testid="host" (click)="chooseHost(h)">
+                  <app-icon name="user" [size]="36" />
+                  <span>{{ h.fullName }}</span>
+                </button>
+              }
+            </div>
+            @if (found().length > shown().length) {
+              <p class="note small">{{ found().length - shown().length }} autres noms : tapez les premières lettres pour trouver la bonne personne.</p>
+            }
+          }
+        </section>
+        <section class="typing" aria-label="Rechercher un nom">
+          <p class="field search">
+            <app-icon name="search" [size]="32" />
+            <span data-testid="walkin-field" class="value" data-placeholder="Premières lettres du nom" aria-live="polite">{{ query() }}</span>
+          </p>
+          <ng-container *ngTemplateOutlet="letters" />
+        </section>
+      </div>
+    }
+
+    @case ('confirm') {
+      <dl class="summary" data-testid="summary">
+        <div class="line">
+          <dt><app-icon name="user" [size]="28" /> Personne demandée</dt>
+          <dd>{{ host()?.fullName }}</dd>
+          <button type="button" class="edit" aria-label="Modifier la personne demandée" (click)="edit('host')">Modifier</button>
+        </div>
+        <div class="line">
+          <dt><app-icon name="id-card" [size]="28" /> Votre nom</dt>
+          <dd>{{ name() }}</dd>
+          <button type="button" class="edit" aria-label="Modifier le nom" (click)="edit('name')">Modifier</button>
+        </div>
+        <div class="line">
+          <dt><app-icon name="smartphone" [size]="28" /> Téléphone</dt>
+          <dd>{{ phoneShown() }}</dd>
+          <button type="button" class="edit" aria-label="Modifier le téléphone" (click)="edit('phone')">Modifier</button>
+        </div>
+        <div class="line">
+          <dt><app-icon name="briefcase" [size]="28" /> Motif</dt>
+          <dd>{{ purpose() }}</dd>
+          <button type="button" class="edit" aria-label="Modifier le motif" (click)="edit('purpose')">Modifier</button>
+        </div>
+      </dl>
+      @if (error(); as message) {
+        <p class="problem" role="alert">
+          <app-icon name="alert" [size]="32" />
+          <span>{{ message }} <span class="problem-help">En cas de doute, adressez-vous à l’accueil.</span></span>
+        </p>
+      } @else {
+        <p class="note">{{ host()?.fullName }} recevra votre demande et répondra : vous recevoir, vous faire patienter ou refuser la visite.</p>
+      }
+      <button type="button" class="send" [disabled]="busy()" (click)="submit()">
+        <app-icon name="bell" [size]="36" />
+        {{ busy() ? 'Envoi…' : 'Prévenir ' + host()?.fullName }}
+      </button>
+    }
+
+    @default {
+      <div class="entry" [attr.data-step]="step()">
+        <p class="field" [class.invalid]="error()">
+          @if (step() === 'phone') {
+            <span data-testid="walkin-field" class="value" aria-live="polite"><span class="prefix">+224 </span>{{ phoneShown().slice(5) }}</span>
+          } @else {
+            <span data-testid="walkin-field" class="value" aria-live="polite"
+              [attr.data-placeholder]="step() === 'name' ? 'Par exemple : Mariama Diallo' : 'Touchez un motif ou tapez-le'">{{ step() === 'name' ? name() : purpose() }}</span>
+          }
+        </p>
+        @if (error(); as message) {
+          <p class="problem" role="alert"><app-icon name="alert" [size]="32" /> <span>{{ message }}</span></p>
+        }
+        @if (step() === 'purpose') {
+          <div class="chips" role="group" aria-label="Motifs fréquents">
+            @for (p of purposes; track p) {
+              <button type="button" class="chip" [class.on]="purpose() === p" (click)="pickPurpose(p)">{{ p }}</button>
+            }
+          </div>
+        }
+        @if (step() === 'phone') {
+          <div class="keys digits">
+            @for (d of digits; track d) {
+              <button type="button" class="key" [class.zero]="d === '0'" [disabled]="busy() || phone().length === 9" (click)="press(d)">{{ d }}</button>
+            }
+            <button type="button" class="key erase" aria-label="Effacer" [disabled]="!phone()" (click)="erase()">
+              <app-icon name="back" [size]="28" /> Effacer
+            </button>
+          </div>
+        } @else {
+          <ng-container *ngTemplateOutlet="letters" />
+        }
+        <button type="button" class="continue" [disabled]="!canContinue()" (click)="next()">
+          Continuer <app-icon name="chevron-right" [size]="32" />
+        </button>
+      </div>
+    }
+  }
+}
+
+<ng-template #letters>
+  <div class="keys letters">
+    @for (row of letterRows; track $index) {
+      @for (k of row; track k) {
+        <button type="button" class="key" (click)="press(k)">{{ k }}</button>
+      }
+    }
+    <button type="button" class="key space" (click)="space()">Espace</button>
+    <button type="button" class="key erase" aria-label="Effacer" (click)="erase()">
+      <app-icon name="back" [size]="28" /> Effacer
+    </button>
+  </div>
+</ng-template>

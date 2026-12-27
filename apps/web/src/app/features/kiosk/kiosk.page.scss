@@ -88,6 +88,17 @@
 }
 
 /* Rendez-vous : à part des langues, sur toute la largeur, pour qu'on ne le prenne pas pour une langue. */
+/* Visiteurs : rendez-vous et sans rendez-vous, côte à côte (l'un sous l'autre en portrait). */
+.visitors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+}
+@media (orientation: portrait) {
+  .visitors {
+    grid-template-columns: 1fr;
+  }
+}
 .appointment {
   display: flex;
   align-items: center;
