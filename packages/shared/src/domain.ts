@@ -15,6 +15,18 @@ export const Language = {
 export type Language = ValueOf<typeof Language>;
 export const LANGUAGES: readonly Language[] = Object.values(Language);
 
+/**
+ * Langues de l'interface (personnel, borne, voix) : français et anglais. Les langues locales
+ * ci-dessus restent dans les données, mais ne sont pas proposées tant qu'elles n'ont pas
+ * leurs textes et leurs voix.
+ */
+export const UiLanguage = {
+  FR: 'fr',
+  EN: 'en',
+} as const;
+export type UiLanguage = ValueOf<typeof UiLanguage>;
+export const UI_LANGUAGES: readonly UiLanguage[] = Object.values(UiLanguage);
+
 /** Libellé traduit. Le français est obligatoire, les langues locales servent à la borne et à la voix. */
 export type I18nText = { fr: string } & Partial<Record<Exclude<Language, 'fr'>, string>>;
 

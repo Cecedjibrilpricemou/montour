@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Req,
   Res,
   StreamableFile,
@@ -34,6 +35,7 @@ import { PhotosService } from '../admin/photos.service.js';
 import {
   ChangePasswordDto,
   ClosedSessionsDto,
+  LanguageDto,
   ProfileDto,
   SessionDto,
   UpdateProfileDto,
@@ -71,6 +73,14 @@ export class ProfileController {
     const updated = await this.profile.rename(u.sub, dto.fullName);
     await this.audit.log(u, { organizationId: u.organizationId, action: 'profile.update', entity: 'user', entityId: u.sub, data: { fullName: dto.fullName } });
     return updated;
+  }
+
+  @Put('language')
+  @ApiOperation({ summary: 'Choisir la langue de mon interface (français ou anglais)' })
+  @ApiOkResponse({ type: ProfileDto })
+  @ApiBadRequestResponse({ description: 'Langue non proposée' })
+  setLanguage(@Body() dto: LanguageDto, @CurrentUser() u: AuthUser) {
+    return this.profile.setLanguage(u.sub, dto.language);
   }
 
   @Get('photo')

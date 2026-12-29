@@ -28,6 +28,7 @@ const PROFILE: Profile = {
   photoUpdatedAt: null,
   createdAt: '2026-01-10T09:00:00Z',
   brand: null,
+  uiLanguage: 'fr',
 };
 
 const client = (id: string, sector: Client['sector']): Client => ({
@@ -189,6 +190,34 @@ describe('Cadre du personnel (menu de gauche, compte, déconnexion)', () => {
     expect(el.querySelector('.where')!.textContent).toContain('Banque de démonstration');
     expect(el.querySelector('.account-btn .avatar')!.textContent!.trim()).toBe('KB');
     expect(el.querySelector('.account-btn')!.textContent).toContain('Chef d’agence');
+  });
+
+  it('porte la marque MonTour', async () => {
+    const { el } = await setup(['AGENT']);
+    expect(el.querySelector('.brand')!.textContent).toContain('MonTour');
+    expect(el.textContent).not.toContain('QMS');
+  });
+
+  it('English : tout le cadre passe en anglais aussitôt, et le choix est enregistré sur le compte', async () => {
+    const p = await setup(['SUPERVISOR']);
+    const en = p.el.querySelector<HTMLButtonElement>('.head .lang button[lang=en]')!;
+    en.click();
+    p.fixture.detectChanges();
+    expect(p.el.querySelector('.nav')!.textContent).toContain('Supervision');
+    expect(p.el.querySelector('.nav')!.textContent).toContain('My visitors');
+    expect(p.el.querySelector('.side-foot')!.textContent).toContain('Sign out');
+    expect(p.el.querySelector('.account-btn')!.textContent).toContain('Branch manager');
+    expect(document.documentElement.lang).toBe('en');
+    const put = p.http.expectOne('/api/me/language');
+    expect(put.request.body).toEqual({ language: 'en' });
+    put.flush({ ...PROFILE, roles: ['SUPERVISOR'], uiLanguage: 'en' });
+    await p.flush();
+    expect(en.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('un compte réglé en anglais ouvre le cadre en anglais', async () => {
+    const { el } = await setup(['AGENT'], { uiLanguage: 'en' });
+    expect(el.querySelector('.nav')!.textContent).toContain('Counter desk');
   });
 
   it('avec une photo, l’avatar la montre', async () => {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, Eleme
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import type { Role } from '@qms/shared';
+import type { Role, UiLanguage } from '@qms/shared';
 import { AuthStore } from '../core/auth.store';
 import { ProfileStore } from '../core/profile.store';
 import { Toaster } from '../core/toast';
@@ -11,15 +11,17 @@ import { ClientsStore } from '../core/clients.store';
 import { SectorsStore } from '../core/sectors.store';
 import { BrandTheme } from '../core/brand-theme';
 import { VisitAlerts } from '../core/visit-alerts';
+import { I18n, type I18nKey } from '../core/i18n';
 import { Icon } from './icon';
+import { LanguageSwitch } from './language-switch';
 
 interface NavItem {
   path: string;
-  label: string;
+  label: I18nKey;
   icon: string;
   roles: Role[];
   /** Sous-rubriques (paramètre `section` de l'adresse) ; `clientOnly` : administrateur du client seulement. */
-  sections?: { id: string; label: string; icon: string; clientOnly?: boolean }[];
+  sections?: { id: string; label: I18nKey; icon: string; clientOnly?: boolean }[];
   /** Menu dépliant des clients de l'éditeur, par secteur. */
   clientsMenu?: true;
   /** Pastille du nombre de messages de visite non lus. */
@@ -31,28 +33,28 @@ export const STAFF_ROLES: Role[] = ['AGENT', 'SUPERVISOR', 'ADMIN', 'RECEPTION',
 
 /** Les espaces du personnel, dans l'ordre du travail : servir, piloter, paramétrer, déployer. */
 export const NAV: NavItem[] = [
-  { path: '/agent', label: 'Poste agent', icon: 'ticket', roles: ['AGENT'] },
-  { path: '/supervision', label: 'Supervision', icon: 'chart', roles: ['SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR'] },
-  { path: '/visiteurs', label: 'Mes visiteurs', icon: 'clock', roles: STAFF_ROLES, visitsBadge: true },
-  { path: '/accueil-visiteurs', label: 'Accueil des visiteurs', icon: 'reception', roles: ['RECEPTION', 'SUPERVISOR', 'ADMIN', 'MANAGER'] },
+  { path: '/agent', label: 'nav.agent', icon: 'ticket', roles: ['AGENT'] },
+  { path: '/supervision', label: 'nav.supervision', icon: 'chart', roles: ['SUPERVISOR', 'ADMIN', 'RECEPTION', 'AUDITOR'] },
+  { path: '/visiteurs', label: 'nav.visitors', icon: 'clock', roles: STAFF_ROLES, visitsBadge: true },
+  { path: '/accueil-visiteurs', label: 'nav.reception', icon: 'reception', roles: ['RECEPTION', 'SUPERVISOR', 'ADMIN', 'MANAGER'] },
   {
     path: '/admin',
-    label: 'Administration',
+    label: 'nav.admin',
     icon: 'settings',
     roles: ['ADMIN'],
     sections: [
-      { id: 'agencies', label: 'Agences', icon: 'building', clientOnly: true },
-      { id: 'users', label: 'Utilisateurs', icon: 'users' },
-      { id: 'services', label: 'Services', icon: 'list' },
-      { id: 'counters', label: 'Guichets', icon: 'door' },
-      { id: 'reasons', label: 'Motifs de rejet', icon: 'complaint' },
-      { id: 'devices', label: 'Équipements', icon: 'monitor' },
+      { id: 'agencies', label: 'nav.admin.agencies', icon: 'building', clientOnly: true },
+      { id: 'users', label: 'nav.admin.users', icon: 'users' },
+      { id: 'services', label: 'nav.admin.services', icon: 'list' },
+      { id: 'counters', label: 'nav.admin.counters', icon: 'door' },
+      { id: 'reasons', label: 'nav.admin.reasons', icon: 'complaint' },
+      { id: 'devices', label: 'nav.admin.devices', icon: 'monitor' },
     ],
   },
   // L'éditeur : son tableau de bord, ses clients (menu dépliant par secteur), les paramètres.
-  { path: '/editeur', label: 'Tableau de bord', icon: 'dashboard', roles: ['SUPER_ADMIN'] },
-  { path: '/clients', label: 'Clients', icon: 'building', roles: ['SUPER_ADMIN'], clientsMenu: true },
-  { path: '/parametres', label: 'Paramètres', icon: 'settings', roles: ['SUPER_ADMIN'] },
+  { path: '/editeur', label: 'nav.editor', icon: 'dashboard', roles: ['SUPER_ADMIN'] },
+  { path: '/clients', label: 'nav.clients', icon: 'building', roles: ['SUPER_ADMIN'], clientsMenu: true },
+  { path: '/parametres', label: 'nav.settings', icon: 'settings', roles: ['SUPER_ADMIN'] },
 ];
 
 /** Menu réduit à ses icônes, retenu sur ce poste. */
@@ -66,37 +68,37 @@ const RAIL_KEY = 'qms.menu.reduit';
 @Component({
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, Icon],
+  imports: [RouterOutlet, RouterLink, Icon, LanguageSwitch],
   host: { '(document:keydown.escape)': 'closeAll()', '[class.rail]': 'rail()' },
   template: `
-    <a class="skip" href="#contenu">Aller au contenu</a>
+    <a class="skip" href="#contenu">{{ t('shell.skip') }}</a>
 
-    <aside class="side" [class.open]="drawer()" aria-label="Menu principal">
+    <aside class="side" [class.open]="drawer()" [attr.aria-label]="t('shell.mainMenu')">
       <div class="brand">
-        <span class="mark" aria-hidden="true">Q</span>
+        <span class="mark" aria-hidden="true">M</span>
         <span class="brand-text">
-          <strong>QMS</strong>
-          <small>File d’attente</small>
+          <strong>MonTour</strong>
+          <small>{{ t('shell.tagline') }}</small>
         </span>
       </div>
 
-      <nav class="nav" aria-label="Espaces">
+      <nav class="nav" [attr.aria-label]="t('shell.spaces')">
         @for (item of links(); track item.path) {
           @if (item.clientsMenu) {
             <div class="group">
-              <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.title]="rail() ? item.label : null" (click)="drawer.set(false)">
+              <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.title]="rail() ? t(item.label) : null" (click)="drawer.set(false)">
                 <app-icon [name]="item.icon" [size]="20" />
-                <span class="label">{{ item.label }}</span>
+                <span class="label">{{ t(item.label) }}</span>
               </a>
               <button class="toggle" type="button" aria-controls="menu-clients" [attr.aria-expanded]="clientsOpen()"
-                [attr.aria-label]="clientsOpen() ? 'Replier le menu Clients' : 'Déplier le menu Clients'" (click)="clientsOpen.set(!clientsOpen())">
+                [attr.aria-label]="clientsOpen() ? t('shell.clients.collapse') : t('shell.clients.expand')" (click)="clientsOpen.set(!clientsOpen())">
                 <app-icon name="chevron-down" [size]="18" />
               </button>
             </div>
             @if (clientsOpen()) {
               <div class="sub" id="menu-clients">
                 <a class="sub-item" routerLink="/clients" [class.active]="path() === '/clients' && !secteur()" [attr.aria-current]="path() === '/clients' && !secteur() ? 'page' : null" (click)="drawer.set(false)">
-                  <app-icon name="list" [size]="16" /><span>Tous les clients</span>&ngsp;<span class="n">{{ counts().all }}</span>
+                  <app-icon name="list" [size]="16" /><span>{{ t('shell.clients.all') }}</span>&ngsp;<span class="n">{{ counts().all }}</span>
                 </a>
                 @for (s of sectorList(); track s.code) {
                   <a class="sub-item" routerLink="/clients" [queryParams]="{ secteur: s.code }" [class.active]="path() === '/clients' && secteur() === s.code" [attr.aria-current]="path() === '/clients' && secteur() === s.code ? 'page' : null" (click)="drawer.set(false)">
@@ -104,25 +106,25 @@ const RAIL_KEY = 'qms.menu.reduit';
                   </a>
                 }
                 <a class="sub-item add" routerLink="/clients/nouveau" [class.active]="path() === '/clients/nouveau'" [attr.aria-current]="path() === '/clients/nouveau' ? 'page' : null" (click)="drawer.set(false)">
-                  <app-icon name="plus" [size]="16" /><span>Nouveau client</span>
+                  <app-icon name="plus" [size]="16" /><span>{{ t('shell.clients.new') }}</span>
                 </a>
               </div>
             }
           } @else {
-            <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.aria-current]="isActive(item.path) && !item.sections ? 'page' : null" [attr.title]="rail() ? item.label : null" (click)="drawer.set(false)">
+            <a class="item" [routerLink]="item.path" [class.active]="isActive(item.path)" [attr.aria-current]="isActive(item.path) && !item.sections ? 'page' : null" [attr.title]="rail() ? t(item.label) : null" (click)="drawer.set(false)">
               <app-icon [name]="item.icon" [size]="20" />
-              <span class="label">{{ item.label }}</span>
+              <span class="label">{{ t(item.label) }}</span>
               @if (item.visitsBadge && alerts.unread()) {
-                <span class="count" [attr.aria-label]="alerts.unread() + (alerts.unread() > 1 ? ' messages non lus' : ' message non lu')">{{ alerts.unread() }}</span>
+                <span class="count" [attr.aria-label]="tn('shell.unread', alerts.unread())">{{ alerts.unread() }}</span>
               }
             </a>
           }
           @if (item.sections && isActive(item.path)) {
             <div class="sub">
               @for (s of sectionsOf(item); track s.id) {
-                <a class="sub-item" [routerLink]="item.path" [queryParams]="{ section: s.id }" [class.active]="section() === s.id" [attr.aria-current]="section() === s.id ? 'page' : null" [attr.title]="rail() ? s.label : null" (click)="drawer.set(false)">
+                <a class="sub-item" [routerLink]="item.path" [queryParams]="{ section: s.id }" [class.active]="section() === s.id" [attr.aria-current]="section() === s.id ? 'page' : null" [attr.title]="rail() ? t(s.label) : null" (click)="drawer.set(false)">
                   <app-icon [name]="s.icon" [size]="16" />
-                  <span>{{ s.label }}</span>
+                  <span>{{ t(s.label) }}</span>
                 </a>
               }
             </div>
@@ -131,17 +133,17 @@ const RAIL_KEY = 'qms.menu.reduit';
       </nav>
 
       <div class="side-foot">
-        <a class="item" routerLink="/profil" [class.active]="isActive('/profil')" [attr.aria-current]="isActive('/profil') ? 'page' : null" [attr.title]="rail() ? 'Mon profil' : null" (click)="drawer.set(false)">
+        <a class="item" routerLink="/profil" [class.active]="isActive('/profil')" [attr.aria-current]="isActive('/profil') ? 'page' : null" [attr.title]="rail() ? t('shell.profile') : null" (click)="drawer.set(false)">
           <app-icon name="user" [size]="20" />
-          <span class="label">Mon profil</span>
+          <span class="label">{{ t('shell.profile') }}</span>
         </a>
-        <button class="item" type="button" [attr.title]="rail() ? 'Déconnexion' : null" (click)="askLogout()">
+        <button class="item" type="button" [attr.title]="rail() ? t('shell.logout') : null" (click)="askLogout()">
           <app-icon name="logout" [size]="20" />
-          <span class="label">Déconnexion</span>
+          <span class="label">{{ t('shell.logout') }}</span>
         </button>
-        <button class="item collapse" type="button" [attr.title]="rail() ? 'Agrandir le menu' : null" (click)="toggleRail()">
+        <button class="item collapse" type="button" [attr.title]="rail() ? t('shell.rail.expand') : null" (click)="toggleRail()">
           <app-icon [name]="rail() ? 'panel-right' : 'panel-left'" [size]="20" />
-          <span class="label">{{ rail() ? 'Agrandir le menu' : 'Réduire le menu' }}</span>
+          <span class="label">{{ rail() ? t('shell.rail.expand') : t('shell.rail.collapse') }}</span>
         </button>
       </div>
     </aside>
@@ -151,7 +153,7 @@ const RAIL_KEY = 'qms.menu.reduit';
 
     <div class="main">
       <header class="head">
-        <button class="menu-btn" type="button" (click)="drawer.set(true)" aria-label="Ouvrir le menu">
+        <button class="menu-btn" type="button" (click)="drawer.set(true)" [attr.aria-label]="t('shell.openMenu')">
           <app-icon name="menu" [size]="22" />
         </button>
         <div class="where">
@@ -161,14 +163,15 @@ const RAIL_KEY = 'qms.menu.reduit';
               <small>{{ p.organizationName }}</small>
             } @else if (p.organizationName) {
               <strong>{{ p.organizationName }}</strong>
-              <small>Toutes les agences</small>
+              <small>{{ t('shell.allAgencies') }}</small>
             } @else {
-              <strong>Éditeur</strong>
-              <small>Tous les clients</small>
+              <strong>{{ t('shell.editor') }}</strong>
+              <small>{{ t('shell.allClients') }}</small>
             }
           }
         </div>
 
+        <app-language-switch [compact]="true" (choose)="chooseLanguage($event)" />
         <div class="account">
           <button #accountBtn class="account-btn" type="button" (click)="menu.set(!menu())" [attr.aria-expanded]="menu()" aria-haspopup="menu" aria-controls="menu-compte">
             <span class="avatar" aria-hidden="true">
@@ -181,15 +184,15 @@ const RAIL_KEY = 'qms.menu.reduit';
             <app-icon name="chevron-down" [size]="18" />
           </button>
           @if (menu()) {
-            <div class="menu" id="menu-compte" role="menu" aria-label="Mon compte">
+            <div class="menu" id="menu-compte" role="menu" [attr.aria-label]="t('shell.account')">
               <div class="menu-head">
                 <strong>{{ profile.name() }}</strong>
                 <span>{{ profile.profile()?.email ?? auth.user()?.email }}</span>
               </div>
-              <a role="menuitem" routerLink="/profil" (click)="menu.set(false)"><app-icon name="user" [size]="18" /> Mon profil</a>
-              <a role="menuitem" routerLink="/profil" fragment="securite" (click)="menu.set(false)"><app-icon name="shield" [size]="18" /> Sécurité et appareils</a>
+              <a role="menuitem" routerLink="/profil" (click)="menu.set(false)"><app-icon name="user" [size]="18" /> {{ t('shell.profile') }}</a>
+              <a role="menuitem" routerLink="/profil" fragment="securite" (click)="menu.set(false)"><app-icon name="shield" [size]="18" /> {{ t('shell.security') }}</a>
               <hr />
-              <button role="menuitem" type="button" class="danger" (click)="askLogout()"><app-icon name="logout" [size]="18" /> Déconnexion</button>
+              <button role="menuitem" type="button" class="danger" (click)="askLogout()"><app-icon name="logout" [size]="18" /> {{ t('shell.logout') }}</button>
             </div>
             <div class="menu-scrim" (click)="menu.set(false)" aria-hidden="true"></div>
           }
@@ -206,22 +209,22 @@ const RAIL_KEY = 'qms.menu.reduit';
       <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-text">
         @if (shell.logout().blocked; as reason) {
           <span class="modal-icon warn" aria-hidden="true"><app-icon name="alert" [size]="26" /></span>
-          <h2 id="logout-title">Déconnexion impossible pour l’instant</h2>
+          <h2 id="logout-title">{{ t('shell.logout.blockedTitle') }}</h2>
           <p id="logout-text">{{ reason }}</p>
           <div class="modal-actions">
-            <button #confirmFirst class="btn btn-primary" type="button" (click)="confirming.set(false)">Retour</button>
+            <button #confirmFirst class="btn btn-primary" type="button" (click)="confirming.set(false)">{{ t('common.back') }}</button>
           </div>
         } @else {
           <span class="modal-icon" aria-hidden="true"><app-icon name="logout" [size]="26" /></span>
-          <h2 id="logout-title">Se déconnecter ?</h2>
+          <h2 id="logout-title">{{ t('shell.logout.title') }}</h2>
           <p id="logout-text">
-            Pour revenir, il faudra saisir à nouveau votre e-mail et votre mot de passe.
+            {{ t('shell.logout.text') }}
             @if (shell.logout().note; as note) { <strong>{{ note }}</strong> }
           </p>
           <div class="modal-actions">
-            <button #confirmFirst class="btn" type="button" (click)="confirming.set(false)">Annuler</button>
+            <button #confirmFirst class="btn" type="button" (click)="confirming.set(false)">{{ t('common.cancel') }}</button>
             <button class="btn btn-danger-solid" type="button" (click)="logout()" [disabled]="leaving()">
-              {{ leaving() ? 'Déconnexion…' : 'Se déconnecter' }}
+              {{ leaving() ? t('shell.logout.leaving') : t('shell.logout.confirm') }}
             </button>
           </div>
         }
@@ -240,7 +243,9 @@ const RAIL_KEY = 'qms.menu.reduit';
       padding: 1rem 0.75rem; background: var(--brand); color: var(--brand-ink); overflow-y: auto;
     }
     .brand { display: flex; align-items: center; gap: 0.7rem; padding: 0.35rem 0.6rem 0.9rem; border-bottom: 1px solid color-mix(in srgb, var(--brand-ink) 10%, transparent); }
-    .mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 8px; background: var(--signal); color: var(--signal-ink); font-weight: 900; font-size: 1.1rem; }
+    .mark { position: relative; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 8px; background: var(--signal); color: var(--signal-ink); font-weight: 900; font-size: 1.1rem; line-height: 1; }
+    /* Coupée en deux, comme un volet du tableau des départs */
+    .mark::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(19, 35, 63, 0.35); }
     .brand-text { display: grid; line-height: 1.15; }
     .brand-text strong { letter-spacing: 0.04em; }
     .brand-text small { color: color-mix(in srgb, var(--brand-ink) 60%, transparent); font-size: var(--t-2); }
@@ -308,7 +313,8 @@ const RAIL_KEY = 'qms.menu.reduit';
     .where strong { font-size: var(--t0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .where small { color: var(--ink-3); font-size: var(--t-2); }
 
-    .account { position: relative; margin-left: auto; }
+    .head app-language-switch { margin-left: auto; }
+    .account { position: relative; }
     .account-btn {
       display: flex; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.2rem 0.5rem 0.2rem 0.25rem;
       border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--ink);
@@ -379,6 +385,9 @@ export class Shell {
   protected readonly shell = inject(ShellState);
   private readonly router = inject(Router);
   private readonly toast = inject(Toaster);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
 
   private readonly clients = inject(ClientsStore);
   private readonly sectors = inject(SectorsStore);
@@ -496,10 +505,19 @@ export class Shell {
       this.confirming.set(false);
       await this.router.navigateByUrl('/connexion');
       if (counterLeftOpen)
-        this.toast.warning('Déconnecté, guichet resté ouvert', 'Il n’a pas pu être fermé : prévenez votre chef d’agence, qui peut le fermer.');
-      else this.toast.success('Vous êtes déconnecté', policy.note ? 'Votre guichet est fermé.' : 'À bientôt.');
+        this.toast.warning(this.t('shell.logout.counterOpenTitle'), this.t('shell.logout.counterOpenText'));
+      else this.toast.success(this.t('shell.logout.doneTitle'), this.t(policy.note ? 'shell.logout.doneCounter' : 'shell.logout.doneBye'));
     } finally {
       this.leaving.set(false);
+    }
+  }
+
+  /** L'interface change tout de suite ; le compte retient le choix pour ses autres appareils. */
+  protected async chooseLanguage(lang: UiLanguage): Promise<void> {
+    try {
+      await this.profile.chooseLanguage(lang);
+    } catch (e) {
+      this.toast.failure(this.t('shell.language.notSaved'), e);
     }
   }
 }

@@ -57,7 +57,7 @@ export class UsersService {
     patch: Partial<
       Pick<
         typeof users.$inferInsert,
-        'fullName' | 'roles' | 'agencyId' | 'active'
+        'fullName' | 'roles' | 'agencyId' | 'active' | 'uiLanguage'
       >
     >,
   ) {

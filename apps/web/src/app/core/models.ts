@@ -1,5 +1,5 @@
 /** Types des réponses de l'API (voir Swagger : /api/docs). */
-import type { I18nText, Language, Role, TicketPriority, TicketStatus, VisitStatus } from '@qms/shared';
+import type { I18nText, Language, Role, TicketPriority, TicketStatus, UiLanguage, VisitStatus } from '@qms/shared';
 
 export interface User {
   id: string;
@@ -26,6 +26,8 @@ export interface Profile {
   createdAt: string;
   /** Couleurs de son client : habillent son espace. Null : celles de la plateforme. */
   brand: BrandColors | null;
+  /** Langue de son interface, retrouvée sur tous ses appareils. */
+  uiLanguage: UiLanguage;
 }
 
 /** Couleurs d'un client pour ses interfaces (`accent` facultatif). */

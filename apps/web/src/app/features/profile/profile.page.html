@@ -1,6 +1,6 @@
 <header class="context">
-  <h1>Mon profil</h1>
-  <p class="lead">Vos informations, votre mot de passe et les appareils où vous êtes connecté.</p>
+  <h1>{{ t('profile.title') }}</h1>
+  <p class="lead">{{ t('profile.lead') }}</p>
 </header>
 
 <div class="page">
@@ -10,91 +10,101 @@
         <span class="avatar" aria-hidden="true">
           @if (store.photoUrl(); as url) { <img [src]="url" alt="" /> } @else { {{ store.initials() }} }
         </span>
-        <label class="photo-btn" [class.busy]="photoBusy()" title="Changer la photo">
+        <label class="photo-btn" [class.busy]="photoBusy()" [attr.title]="t('profile.photo.change')">
           <app-icon name="camera" [size]="18" />
-          <span class="visually-hidden">Changer la photo</span>
+          <span class="visually-hidden">{{ t('profile.photo.change') }}</span>
           <input type="file" accept="image/jpeg,image/png,image/webp" (change)="pickPhoto($event)" [disabled]="photoBusy()" />
         </label>
       </div>
       <h2>{{ me.fullName }}</h2>
       <p class="email">{{ me.email }}</p>
       <div class="roles">
-        @for (r of me.roles; track r) { <span class="badge is-info">{{ roleLabels[r] ?? r }}</span> }
+        @for (r of me.roles; track r) { <span class="badge is-info">{{ roleLabel(r) }}</span> }
       </div>
       <dl class="facts">
         @if (me.organizationName) {
-          <div><dt><app-icon name="building" [size]="16" /> Client</dt><dd>{{ me.organizationName }}</dd></div>
+          <div><dt><app-icon name="building" [size]="16" /> {{ t('profile.fact.client') }}</dt><dd>{{ me.organizationName }}</dd></div>
         }
-        <div><dt><app-icon name="id-card" [size]="16" /> Agence</dt><dd>{{ me.agencyName ?? (me.organizationName ? 'Toutes les agences' : 'Tous les clients') }}</dd></div>
-        <div><dt><app-icon name="clock" [size]="16" /> Compte créé le</dt><dd>{{ day(me.createdAt) }}</dd></div>
+        <div><dt><app-icon name="id-card" [size]="16" /> {{ t('profile.fact.agency') }}</dt><dd>{{ me.agencyName ?? (me.organizationName ? t('shell.allAgencies') : t('shell.allClients')) }}</dd></div>
+        <div><dt><app-icon name="clock" [size]="16" /> {{ t('profile.fact.created') }}</dt><dd>{{ day(me.createdAt) }}</dd></div>
       </dl>
       <div class="photo-actions">
         @if (me.hasPhoto) {
-          <button class="btn btn-sm btn-ghost" type="button" (click)="removePhoto()" [disabled]="photoBusy()">Retirer la photo</button>
+          <button class="btn btn-sm btn-ghost" type="button" (click)="removePhoto()" [disabled]="photoBusy()">{{ t('profile.photo.remove') }}</button>
         }
       </div>
-      <p class="hint">La photo apparaît dans votre compte et, si votre agence l’a choisi, sur l’écran de votre guichet.</p>
+      <p class="hint">{{ t('profile.photo.hint') }}</p>
     </aside>
 
     <div class="sections">
       <section class="panel" aria-labelledby="info-title">
         <div class="panel-head">
           <div>
-            <h2 id="info-title">Informations personnelles</h2>
-            <p class="sub">Votre nom apparaît dans l’application et dans le journal des actions.</p>
+            <h2 id="info-title">{{ t('profile.info.title') }}</h2>
+            <p class="sub">{{ t('profile.info.sub') }}</p>
           </div>
         </div>
         <form class="panel-body form" (submit)="$event.preventDefault(); saveName()">
           <div class="field">
-            <label for="p-name">Prénom et nom</label>
+            <label for="p-name">{{ t('profile.info.name') }}</label>
             <input id="p-name" name="fullName" autocomplete="name" maxlength="80" [value]="fullName()" (input)="fullName.set(val($event))"
               [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'p-name-error' : null" />
             @if (nameError(); as e) { <span class="field-error" id="p-name-error">{{ e }}</span> }
           </div>
           <div class="field">
-            <label for="p-email">E-mail de connexion</label>
+            <label for="p-email">{{ t('profile.info.email') }}</label>
             <input id="p-email" name="email" type="email" [value]="me.email" readonly aria-describedby="p-email-hint" />
-            <span class="hint" id="p-email-hint">Pour changer d’adresse, demandez à votre administrateur.</span>
+            <span class="hint" id="p-email-hint">{{ t('profile.info.emailHint') }}</span>
           </div>
           <div class="actions">
             <button class="btn btn-primary" type="submit" [disabled]="!nameChanged() || savingName()">
-              {{ savingName() ? 'Enregistrement…' : 'Enregistrer' }}
+              {{ savingName() ? t('common.saving') : t('common.save') }}
             </button>
           </div>
         </form>
       </section>
 
+      <section class="panel" aria-labelledby="lang-title" data-testid="language">
+        <div class="panel-head">
+          <div>
+            <h2 id="lang-title">{{ t('profile.lang.title') }}</h2>
+            <p class="sub">{{ t('profile.lang.sub') }}</p>
+          </div>
+          <app-language-switch (choose)="chooseLanguage($event)" />
+        </div>
+      </section>
+
       <section class="panel" id="securite" aria-labelledby="pw-title">
         <div class="panel-head">
           <div>
-            <h2 id="pw-title">Mot de passe</h2>
-            <p class="sub">Après le changement, vos autres appareils sont déconnectés.</p>
+            <h2 id="pw-title">{{ t('profile.pw.title') }}</h2>
+            <p class="sub">{{ t('profile.pw.sub') }}</p>
           </div>
           <button class="btn btn-sm btn-ghost" type="button" (click)="reveal.set(!reveal())" [attr.aria-pressed]="reveal()">
-            <app-icon [name]="reveal() ? 'eye-off' : 'eye'" [size]="18" /> {{ reveal() ? 'Masquer' : 'Afficher' }}
+            <app-icon [name]="reveal() ? 'eye-off' : 'eye'" [size]="18" /> {{ reveal() ? t('common.hide') : t('common.show') }}
           </button>
         </div>
         <form class="panel-body form" (submit)="$event.preventDefault(); changePassword()">
           <div class="field">
-            <label for="pw-current">Mot de passe actuel</label>
+            <label for="pw-current">{{ t('profile.pw.current') }}</label>
             <input id="pw-current" name="currentPassword" autocomplete="current-password" [type]="reveal() ? 'text' : 'password'" [value]="current()" (input)="current.set(val($event))" />
           </div>
           <div class="field">
-            <label for="pw-next">Nouveau mot de passe</label>
+            <label for="pw-next">{{ t('profile.pw.next') }}</label>
             <input id="pw-next" name="newPassword" autocomplete="new-password" [type]="reveal() ? 'text' : 'password'" [value]="next()" (input)="next.set(val($event))" aria-describedby="pw-meter" />
             <div class="meter" id="pw-meter" [attr.data-score]="score()" aria-live="polite">
               <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-              <span class="meter-label">{{ next() ? scoreLabel() : '8 caractères au moins ; mélangez lettres, chiffres et signes.' }}</span>
+              <span class="meter-label">{{ next() ? scoreLabel() : t('profile.pw.rule') }}</span>
             </div>
           </div>
           <div class="field">
-            <label for="pw-confirm">Confirmer le nouveau mot de passe</label>
+            <label for="pw-confirm">{{ t('profile.pw.confirm') }}</label>
             <input id="pw-confirm" name="confirmPassword" autocomplete="new-password" [type]="reveal() ? 'text' : 'password'" [value]="confirm()" (input)="confirm.set(val($event))" [attr.aria-invalid]="mismatch()" />
-            @if (mismatch()) { <span class="hint error">Les deux saisies ne correspondent pas.</span> }
+            @if (mismatch()) { <span class="hint error">{{ t('profile.pw.mismatch') }}</span> }
           </div>
           <div class="actions">
             <button class="btn btn-primary" type="submit" [disabled]="!pwValid() || savingPw()">
-              {{ savingPw() ? 'Changement…' : 'Changer le mot de passe' }}
+              {{ savingPw() ? t('profile.pw.submitting') : t('profile.pw.submit') }}
             </button>
           </div>
         </form>
@@ -103,11 +113,11 @@
       <section class="panel" aria-labelledby="dev-title" data-testid="sessions">
         <div class="panel-head">
           <div>
-            <h2 id="dev-title">Appareils connectés</h2>
-            <p class="sub">Un appareil que vous ne reconnaissez pas ? Déconnectez-le, puis changez votre mot de passe.</p>
+            <h2 id="dev-title">{{ t('profile.dev.title') }}</h2>
+            <p class="sub">{{ t('profile.dev.sub') }}</p>
           </div>
           @if (others()) {
-            <button class="btn btn-sm btn-danger" type="button" (click)="closeOthers()" [disabled]="!!closing()">Déconnecter les autres appareils</button>
+            <button class="btn btn-sm btn-danger" type="button" (click)="closeOthers()" [disabled]="!!closing()">{{ t('profile.dev.closeOthers') }}</button>
           }
         </div>
         <div class="panel-body">
@@ -120,15 +130,15 @@
                   <span class="device-icon" aria-hidden="true"><app-icon [name]="describe(s.userAgent).mobile ? 'smartphone' : 'monitor'" [size]="22" /></span>
                   <div class="device">
                     <strong>{{ describe(s.userAgent).label }}
-                      @if (s.current) { <span class="badge is-ok">Cet appareil</span> }
+                      @if (s.current) { <span class="badge is-ok">{{ t('profile.dev.this') }}</span> }
                     </strong>
                     <span class="meta">
-                      {{ ipLabel(s.ip) }}, {{ s.current ? 'actif maintenant' : 'actif ' + since(s.lastSeenAt) }}
+                      {{ ipLabel(s.ip) }}, {{ s.current ? t('profile.dev.activeNow') : t('profile.dev.active', { since: since(s.lastSeenAt) }) }}
                     </span>
                   </div>
                   @if (!s.current) {
                     <button class="btn btn-sm" type="button" (click)="closeSession(s)" [disabled]="!!closing()">
-                      {{ closing() === s.id ? 'Déconnexion…' : 'Déconnecter' }}
+                      {{ closing() === s.id ? t('profile.dev.closing') : t('profile.dev.close') }}
                     </button>
                   }
                 </li>
