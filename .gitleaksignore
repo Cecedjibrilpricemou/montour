@@ -1,0 +1,10 @@
+# Valeurs de test uniquement (cles TLS des tests, faux mots de passe et jetons des tests,
+# exemple du readme NestJS). Tout nouveau secret fait echouer la CI.
+2523c4ebc017d49f8f3fc83027d0c0646bcb9777:apps/api/test/super-admin-deploiement.e2e-spec.ts:generic-api-key:61
+5a34725a567be938569bab1c15f377ffd3731a97:apps/api/test/parametres.e2e-spec.ts:generic-api-key:60
+76580afecee307f8884def5f347210b94bf5e00a:apps/web/src/app/features/clients/clients.page.spec.ts:generic-api-key:199
+76580afecee307f8884def5f347210b94bf5e00a:apps/web/src/app/features/clients/clients.page.spec.ts:generic-api-key:207
+89bc6ec65bed37a4592ad212a5ce467efdbb7d2c:apps/api/README.md:generic-api-key:5
+d9a81bf2dd385bb991c50d097d57d7048f571408:apps/web/src/app/features/profile/profile.page.spec.ts:generic-api-key:179
+fc3140843bb9fe14d87f0c07990b311c35d36bdc:apps/api/test/tls/ca.key:private-key:1
+fc3140843bb9fe14d87f0c07990b311c35d36bdc:apps/api/test/tls/server.key:private-key:1
