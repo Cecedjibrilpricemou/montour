@@ -879,6 +879,23 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Vérifié : shared 67, borne 39, API 290, web 346 ; build ; rendu vérifié (poste proposé, appelé,
   au guichet en français et en anglais, tablette ; « My visitors »).
 
+### Refonte, lot 5 : supervision et administration en français et en anglais (29/12/2026)
+- Supervision, administration de l'agence (agences, utilisateurs, services, guichets, motifs de
+  rejet, équipements), tableau de bord de l'éditeur, clients, nouveau client, paramètres et
+  secteurs d'activité traduits ; notifications, messages d'erreur et libellés d'accessibilité
+  compris.
+- Noms des services dans la langue de l'interface (`nameEn` ajouté aux statistiques du tableau de
+  bord de supervision). Les secteurs fournis (banque, hôpital, clinique) s'affichent en anglais tant
+  que l'éditeur ne les a pas renommés ; les noms saisis (agences, guichets, pièces, secteurs créés)
+  restent tels quels.
+- Rôles, types d'équipement, pictogrammes, priorités, états et problèmes lus dans les dictionnaires :
+  les listes françaises de `core/labels.ts` sont retirées. Tailles de fichier en « Mo » ou « MB »
+  selon la langue.
+- Tableau de bord de l'éditeur : le libellé « Clients » de la tuile sombre est de nouveau lisible.
+- Vérifié : shared 67, borne 39, API 290, web 355 ; build ; rendu vérifié en anglais (utilisateurs,
+  services, guichets, équipements, supervision, tableau de bord, clients, nouveau client,
+  paramètres, secteurs).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

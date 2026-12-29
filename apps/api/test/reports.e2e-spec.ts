@@ -96,7 +96,7 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
     it('par service : en attente et servis', async () => {
       const res = await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Cookie', chef).expect(200);
       const caisse = res.body.services.find((s: { prefix: string }) => s.prefix === 'C');
-      expect(caisse).toMatchObject({ name: 'Caisse', waiting: 1, served: 2, noShow: 1 });
+      expect(caisse).toMatchObject({ name: 'Caisse', nameEn: 'Cash desk', waiting: 1, served: 2, noShow: 1 });
       // La couleur de ligne du service, la même qu'à la borne.
       expect(caisse.color).toMatch(/^#[0-9a-f]{6}$/i);
       const credit = res.body.services.find((s: { prefix: string }) => s.prefix === 'K');

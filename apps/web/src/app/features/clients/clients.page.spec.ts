@@ -1,3 +1,4 @@
+import { I18n } from '../../core/i18n';
 import { TestBed } from '@angular/core/testing';
 import type { HttpTestingController } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
@@ -228,5 +229,20 @@ describe('Clients (super-administrateur, slide 2)', () => {
       await p.click('J’ai noté le jeton');
       expect(p.el.querySelector('[data-testid="sync-token"]')).toBeNull();
     });
+  });
+});
+
+describe('Clients en anglais', () => {
+  it('liste, filtres et dossier en anglais', async () => {
+    const p = await setup();
+    TestBed.inject(I18n).use('en');
+    await p.flush();
+    const text = p.el.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Agency server');
+    expect(text).toContain('All');
+    expect(text).toContain('Banks');
+    expect(text).toContain('client since');
+    expect(text).toContain('File documents');
+    expect(p.el.querySelector<HTMLInputElement>('#c-search')!.placeholder).toBe('Search for a client');
   });
 });

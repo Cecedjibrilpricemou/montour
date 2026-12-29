@@ -3,7 +3,6 @@ import { Router, RouterLink } from '@angular/router';
 import {
   DOCUMENT_ACCEPT,
   emailError,
-  formatSize,
   isHexColor,
   MAX_DOCUMENT_BYTES,
   normalizeEmail,
@@ -15,11 +14,14 @@ import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { ClientsStore } from '../../core/clients.store';
 import { documentFileProblem } from '../../core/document-file';
+import { fileSize } from '../../core/file-size';
+import { ruleText } from '../../core/rule-text';
 import { SectorsStore } from '../../core/sectors.store';
 import { TouchedFields } from '../../core/touched';
 import { Toaster } from '../../core/toast';
 import { Icon } from '../../ui/icon';
 import { BrandPicker } from '../../ui/brand-picker';
+import { I18n } from '../../core/i18n';
 
 
 /**
@@ -37,11 +39,14 @@ import { BrandPicker } from '../../ui/brand-picker';
 })
 export class NewClientPage implements OnInit {
   private readonly api = inject(Api);
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly toast = inject(Toaster);
   private readonly store = inject(ClientsStore);
   private readonly router = inject(Router);
 
-  private readonly sectorStore = inject(SectorsStore);
+  protected readonly sectorStore = inject(SectorsStore);
   /** Secteurs proposés : les actifs (Paramètres → Secteurs). */
   protected readonly sectors = this.sectorStore.active;
   protected readonly mode = signal<'agency' | 'cloud' | null>(null);
@@ -60,8 +65,8 @@ export class NewClientPage implements OnInit {
   protected readonly adminName = signal('');
   protected readonly adminEmail = signal('');
   protected readonly touched = new TouchedFields();
-  protected readonly nameError = computed(() => (this.touched.has('name') ? personNameError(this.adminName()) : null));
-  protected readonly emailErr = computed(() => (this.touched.has('email') ? emailError(this.adminEmail()) : null));
+  protected readonly nameError = computed(() => (this.touched.has('name') ? ruleText(this.i18n.lang(), personNameError(this.adminName())) : null));
+  protected readonly emailErr = computed(() => (this.touched.has('email') ? ruleText(this.i18n.lang(), emailError(this.adminEmail())) : null));
   /** Fichier choisi pour chaque pièce du dossier, par code. */
   protected readonly picked = signal<Record<string, File>>({});
   /** Fichier refusé sur place, par code : la raison, affichée sous la pièce. */
@@ -72,7 +77,7 @@ export class NewClientPage implements OnInit {
   /** Pièces obligatoires encore à joindre : la création reste bloquée tant qu'il en manque. */
   protected readonly missing = computed(() => this.documents().filter((d) => d.required && !this.attached().includes(d.code)));
   protected readonly accept = DOCUMENT_ACCEPT;
-  protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
+  protected readonly maxSize = computed(() => fileSize(this.i18n.lang(), MAX_DOCUMENT_BYTES));
   protected readonly template = computed(() => this.sectorStore.get(this.sector())?.services ?? []);
   protected readonly canCreate = computed(
     () =>
@@ -114,12 +119,11 @@ export class NewClientPage implements OnInit {
       });
       createdId = r.organization.id;
       this.toast.success(
-        `Client « ${r.organization.name} » créé`,
-        `Le lien de connexion et le mot de passe de son administrateur ont été envoyés à ${r.accessSentTo}. ` +
-          'Il créera ensuite ses agences, son personnel et ses équipements.',
+        this.t('newClient.toast.created', { name: r.organization.name }),
+        this.t('newClient.toast.createdText', { email: r.accessSentTo }),
       );
     } catch (e) {
-      this.toast.failure('Client non créé', e);
+      this.toast.failure(this.t('newClient.toast.failed'), e);
     } finally {
       this.busy.set(false);
     }
@@ -138,7 +142,7 @@ export class NewClientPage implements OnInit {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    const problem = await documentFileProblem(file);
+    const problem = await documentFileProblem(file, this.t, this.i18n.lang());
     const { [code]: _, ...others } = this.refused();
     if (problem) {
       this.refused.set({ ...others, [code]: problem });
@@ -155,7 +159,7 @@ export class NewClientPage implements OnInit {
   }
 
   protected size(bytes: number): string {
-    return formatSize(bytes);
+    return fileSize(this.i18n.lang(), bytes);
   }
 
   /** « 2 sur 7 pièces obligatoires jointes », ou complet. */
@@ -168,6 +172,6 @@ export class NewClientPage implements OnInit {
   /** « Joignez encore 2 pièces obligatoires pour créer le client : A, B. » */
   protected missingText(missing: readonly ClientDocument[]): string {
     const n = missing.length;
-    return `Joignez encore ${n} ${n > 1 ? 'pièces obligatoires' : 'pièce obligatoire'} pour créer le client : ${missing.map((d) => d.label).join(', ')}.`;
+    return this.tn('newClient.missing', n, { list: missing.map((d) => d.label).join(', ') });
   }
 }

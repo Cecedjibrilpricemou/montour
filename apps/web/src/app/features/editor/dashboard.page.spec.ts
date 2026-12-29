@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../core/i18n';
 import type { HttpTestingController } from '@angular/common/http/testing';
 import { renderPage } from '../../../testing/render-page';
 import type { Client, Sector } from '../../core/models';
@@ -99,5 +101,21 @@ describe('Tableau de bord de l’éditeur', () => {
     expect(el.querySelector('a[href="/clients/nouveau"]')).toBeNull();
     expect(el.querySelector('[data-testid="todo"]')).toBeNull();
     expect(text(el.querySelector('[data-testid="stats"]'))).not.toContain('Dossiers');
+  });
+});
+
+describe('Tableau de bord en anglais', () => {
+  it('titres, secteurs fournis, comptes et dossiers en anglais', async () => {
+    const p = await setup();
+    TestBed.inject(I18n).use('en');
+    await p.flush();
+    const text = p.el.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Dashboard');
+    expect(text).toContain('Banks');
+    expect(text).toContain('Hospitals');
+    expect(text).toContain('3 agencies · 11 counters');
+    expect(text).toContain('Files to complete');
+    expect(text).toContain('required documents missing');
+    expect(text).toContain('Bank · 1 agency');
   });
 });

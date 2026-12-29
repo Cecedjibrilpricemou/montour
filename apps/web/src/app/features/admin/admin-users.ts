@@ -3,10 +3,12 @@ import { emailError, normalizeEmail, normalizePersonName, personNameError, type 
 import { TouchedFields } from '../../core/touched';
 import { Api } from '../../core/api';
 import { apiMessage, AuthStore } from '../../core/auth.store';
-import { ROLE_LABELS } from '../../core/labels';
+import { roleLabel } from '../../core/profile.store';
+import { ruleText } from '../../core/rule-text';
 import { Toaster } from '../../core/toast';
 import type { Agency, User } from '../../core/models';
 import { PHOTO_RESIZER } from '../../ui/photo';
+import { I18n } from '../../core/i18n';
 
 /** Rôles attribuables par l'administrateur du client (le super-administrateur est réservé à l'éditeur). */
 const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITOR', 'MANAGER', 'CUSTOMER_EXPERIENCE'];
@@ -21,82 +23,81 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
   styleUrl: './admin-section.scss',
   template: `
     <div class="head">
-      <h2>Utilisateurs</h2>
+      <h2>{{ t('admin.users.title') }}</h2>
       @if (!creating()) {
-        <button class="btn btn-primary" type="button" (click)="startCreate()">Ajouter un utilisateur</button>
+        <button class="btn btn-primary" type="button" (click)="startCreate()">{{ t('admin.users.add') }}</button>
       }
     </div>
     @if (error(); as e) { <p class="error banner" role="alert">{{ e }}</p> }
 
     @if (creating()) {
       <form class="panel form" (submit)="$event.preventDefault(); create()">
-        <h3 class="wide">Nouveau compte</h3>
-        <div class="field"><label for="u-name">Prénom et nom</label>
+        <h3 class="wide">{{ t('admin.users.new') }}</h3>
+        <div class="field"><label for="u-name">{{ t('admin.users.fullName') }}</label>
           <input id="u-name" autocomplete="off" maxlength="80" placeholder="Mariama Diallo" [value]="fullName()" (input)="fullName.set(val($event))"
             (blur)="touched.touch('name')" [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'u-name-error' : null" />
           @if (nameError(); as e) { <span class="field-error" id="u-name-error">{{ e }}</span> }</div>
-        <div class="field"><label for="u-email">E-mail</label>
-          <input id="u-email" type="email" autocomplete="off" maxlength="254" placeholder="prenom.nom@banque.gn" [value]="email()" (input)="email.set(val($event))"
+        <div class="field"><label for="u-email">{{ t('admin.users.email') }}</label>
+          <input id="u-email" type="email" autocomplete="off" maxlength="254" [placeholder]="t('admin.users.emailPlaceholder')" [value]="email()" (input)="email.set(val($event))"
             (blur)="touched.touch('email')" [attr.aria-invalid]="emailErr() ? true : null" [attr.aria-describedby]="emailErr() ? 'u-email-error' : null" />
           @if (emailErr(); as e) { <span class="field-error" id="u-email-error">{{ e }}</span> }</div>
-        <div class="field"><label for="u-scope">Rattachement</label>
+        <div class="field"><label for="u-scope">{{ t('admin.users.scope') }}</label>
           <select id="u-scope" [value]="scope()" (change)="scope.set(val($event) === 'org' ? 'org' : 'agency')">
             <option value="agency">{{ agency().name }}</option>
-            @if (clientLevel()) { <option value="org">Toutes les agences du client</option> }
+            @if (clientLevel()) { <option value="org">{{ t('admin.users.allAgenciesOfClient') }}</option> }
           </select></div>
-        <p class="hint wide">La personne recevra par e-mail son lien de connexion et un mot de passe généré par la
-          plateforme, à changer dans « Mon profil ». Personne d’autre ne le voit.</p>
+        <p class="hint wide">{{ t('admin.users.accessHint') }}</p>
         <fieldset class="wide">
-          <legend>Rôles</legend>
+          <legend>{{ t('admin.users.roles') }}</legend>
           @for (r of assignable; track r) {
-            <label class="choice"><input type="checkbox" name="role" [value]="r" [checked]="roles().includes(r)" (change)="toggleRole(r)" /> {{ roleLabels[r] }}</label>
+            <label class="choice"><input type="checkbox" name="role" [value]="r" [checked]="roles().includes(r)" (change)="toggleRole(r)" /> {{ role(r) }}</label>
           }
         </fieldset>
         <div class="row wide">
-          <button class="btn btn-primary" type="submit" [disabled]="busy() || !valid()">Créer le compte</button>
-          <button class="btn" type="button" (click)="creating.set(false)">Annuler</button>
+          <button class="btn btn-primary" type="submit" [disabled]="busy() || !valid()">{{ t('admin.users.create') }}</button>
+          <button class="btn" type="button" (click)="creating.set(false)">{{ t('common.cancel') }}</button>
         </div>
       </form>
     }
 
     <div class="panel">
       <table>
-        <thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Rôles</th><th scope="col">Agence</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">{{ t('admin.users.col.name') }}</th><th scope="col">{{ t('admin.users.email') }}</th><th scope="col">{{ t('admin.users.roles') }}</th><th scope="col">{{ t('admin.users.col.agency') }}</th><th scope="col"><span class="visually-hidden">{{ t('admin.devices.col.actions') }}</span></th></tr></thead>
         <tbody>
           @for (u of visible(); track u.id) {
             <tr [class.inactive]="!u.active">
-              <td>{{ u.fullName }} @if (!u.active) { <span class="tag off">Désactivé</span> }</td>
+              <td>{{ u.fullName }} @if (!u.active) { <span class="tag off">{{ t('admin.users.disabled') }}</span> }</td>
               <td>{{ u.email }}</td>
-              <td>@for (r of u.roles; track r) { <span class="tag">{{ roleLabels[r] ?? r }}</span> }</td>
-              <td>{{ u.agencyId ? agency().name : 'Toutes les agences' }}</td>
+              <td>@for (r of u.roles; track r) { <span class="tag">{{ role(r) }}</span> }</td>
+              <td>{{ u.agencyId ? agency().name : t('admin.users.allAgencies') }}</td>
               <td>
                 @if (resetFor() === u.id) {
-                  <div class="inline confirm" role="group" [attr.aria-label]="'Nouveau mot de passe pour ' + u.fullName">
-                    <span class="hint">Un nouveau mot de passe sera envoyé à {{ u.email }} ; l’actuel ne fonctionnera plus.</span>
-                    <button class="btn small btn-primary" type="button" (click)="sendPassword(u)" [disabled]="busy()">Envoyer</button>
-                    <button class="btn small" type="button" (click)="resetFor.set(null)">Annuler</button>
+                  <div class="inline confirm" role="group" [attr.aria-label]="t('admin.users.a11y.reset', { name: u.fullName })">
+                    <span class="hint">{{ t('admin.users.resetHint', { email: u.email }) }}</span>
+                    <button class="btn small btn-primary" type="button" (click)="sendPassword(u)" [disabled]="busy()">{{ t('admin.users.send') }}</button>
+                    <button class="btn small" type="button" (click)="resetFor.set(null)">{{ t('common.cancel') }}</button>
                   </div>
                 } @else if (emailFor() === u.id) {
                   <form class="inline confirm" (submit)="$event.preventDefault(); sendEmail(u)"
-                    [attr.aria-label]="'Corriger l’adresse de ' + u.fullName">
-                    <label class="visually-hidden" [for]="'email-' + u.id">Nouvelle adresse de {{ u.fullName }}</label>
+                    [attr.aria-label]="t('admin.users.a11y.fixEmail', { name: u.fullName })">
+                    <label class="visually-hidden" [for]="'email-' + u.id">{{ t('admin.users.a11y.newEmail', { name: u.fullName }) }}</label>
                     <input [id]="'email-' + u.id" type="email" autocomplete="off" [value]="newEmail()" (input)="newEmail.set(val($event))" />
-                    <span class="hint">Un nouveau mot de passe sera envoyé à la nouvelle adresse ; l’ancienne ne permettra plus de se connecter.</span>
-                    <button class="btn small btn-primary" type="submit" [disabled]="busy() || !emailValid(u)">Envoyer l’accès</button>
-                    <button class="btn small" type="button" (click)="emailFor.set(null)">Annuler</button>
+                    <span class="hint">{{ t('admin.users.fixEmailHint') }}</span>
+                    <button class="btn small btn-primary" type="submit" [disabled]="busy() || !emailValid(u)">{{ t('admin.users.sendAccess') }}</button>
+                    <button class="btn small" type="button" (click)="emailFor.set(null)">{{ t('common.cancel') }}</button>
                   </form>
                 } @else {
                   <div class="actions">
                     <label class="btn small photo" [class.disabled]="busy()">
-                      Photo
+                      {{ t('admin.users.photo') }}
                       <input class="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" [name]="'photo-' + u.id"
-                        [attr.aria-label]="'Photo de ' + u.fullName" [disabled]="busy()" (change)="uploadPhoto(u, $event)" />
+                        [attr.aria-label]="t('admin.users.a11y.photo', { name: u.fullName })" [disabled]="busy()" (change)="uploadPhoto(u, $event)" />
                     </label>
-                    <button class="btn small" type="button" (click)="startReset(u)">Nouveau mot de passe</button>
+                    <button class="btn small" type="button" (click)="startReset(u)">{{ t('admin.users.newPassword') }}</button>
                     @if (u.id !== me()) {
-                      <button class="btn small" type="button" (click)="startEmail(u)">Corriger l’e-mail</button>
+                      <button class="btn small" type="button" (click)="startEmail(u)">{{ t('admin.users.fixEmail') }}</button>
                       <button class="btn small" [class.btn-danger]="u.active" type="button" (click)="toggleActive(u)" [disabled]="busy()">
-                        {{ u.active ? 'Désactiver' : 'Réactiver' }}
+                        {{ u.active ? t('admin.users.deactivate') : t('admin.users.reactivate') }}
                       </button>
                     }
                   </div>
@@ -104,7 +105,7 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
               </td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="quiet">Aucun compte pour cette agence.</td></tr>
+            <tr><td colspan="5" class="quiet">{{ t('admin.users.empty') }}</td></tr>
           }
         </tbody>
       </table>
@@ -121,6 +122,9 @@ const ASSIGNABLE: Role[] = ['AGENT', 'RECEPTION', 'SUPERVISOR', 'ADMIN', 'AUDITO
 export class AdminUsers implements OnInit {
   readonly agency = input.required<Agency>();
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly auth = inject(AuthStore);
   private readonly toast = inject(Toaster);
   private readonly resize = inject(PHOTO_RESIZER);
@@ -140,8 +144,8 @@ export class AdminUsers implements OnInit {
   protected readonly roles = signal<Role[]>([]);
   protected readonly scope = signal<'agency' | 'org'>('agency');
   protected readonly touched = new TouchedFields();
-  protected readonly nameError = computed(() => (this.touched.has('name') ? personNameError(this.fullName()) : null));
-  protected readonly emailErr = computed(() => (this.touched.has('email') ? emailError(this.email()) : null));
+  protected readonly nameError = computed(() => (this.touched.has('name') ? ruleText(this.i18n.lang(), personNameError(this.fullName())) : null));
+  protected readonly emailErr = computed(() => (this.touched.has('email') ? ruleText(this.i18n.lang(), emailError(this.email())) : null));
   protected readonly valid = computed(
     () => emailError(this.email()) === null && personNameError(this.fullName()) === null && this.roles().length > 0,
   );
@@ -153,7 +157,9 @@ export class AdminUsers implements OnInit {
   protected readonly clientLevel = computed(() => !this.auth.user()?.agencyId);
 
   protected readonly assignable = ASSIGNABLE;
-  protected readonly roleLabels = ROLE_LABELS;
+  protected role(r: string): string {
+    return roleLabel(this.t, r);
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -193,7 +199,7 @@ export class AdminUsers implements OnInit {
   }
 
   protected create = () =>
-    this.run('Compte non créé', async () => {
+    this.run(this.t('admin.users.toast.notCreated'), async () => {
       const created = await this.api.createUser({
         email: normalizeEmail(this.email()),
         fullName: normalizePersonName(this.fullName()),
@@ -203,17 +209,17 @@ export class AdminUsers implements OnInit {
       this.users.update((list) => [...list, created]);
       this.creating.set(false);
       this.toast.success(
-        `Compte créé pour ${created.fullName}`,
-        `Son lien de connexion et son mot de passe ont été envoyés à ${created.accessSentTo}.`,
+        this.t('admin.users.toast.created', { name: created.fullName }),
+        this.t('admin.users.toast.createdText', { email: created.accessSentTo }),
       );
     });
 
   protected toggleActive = (u: User) =>
-    this.run(u.active ? 'Compte non désactivé' : 'Compte non réactivé', async () => {
+    this.run(u.active ? this.t('admin.users.toast.notDeactivated') : this.t('admin.users.toast.notReactivated'), async () => {
       const updated = await this.api.updateUser(u.id, { active: !u.active });
       this.users.update((list) => list.map((x) => (x.id === u.id ? updated : x)));
-      if (updated.active) this.toast.success(`Compte de ${u.fullName} réactivé`, 'La personne peut de nouveau se connecter.');
-      else this.toast.success(`Compte de ${u.fullName} désactivé`, 'Ses sessions sont fermées et ce compte ne permet plus de se connecter.');
+      if (updated.active) this.toast.success(this.t('admin.users.toast.reactivated', { name: u.fullName }), this.t('admin.users.toast.reactivatedText'));
+      else this.toast.success(this.t('admin.users.toast.deactivated', { name: u.fullName }), this.t('admin.users.toast.deactivatedText'));
     });
 
   /** Photo pour l'écran de guichet : recadrée et réduite dans le navigateur, puis envoyée. */
@@ -221,11 +227,11 @@ export class AdminUsers implements OnInit {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) return Promise.resolve();
-    return this.run('Photo non enregistrée', async () => {
+    return this.run(this.t('admin.users.toast.photoFailed'), async () => {
       await this.api.setUserPhoto(u.id, await this.resize(file));
       this.toast.success(
-        `Photo de ${u.fullName} enregistrée`,
-        'Elle s’affiche sur l’écran de guichet si l’agence a choisi de montrer la photo.',
+        this.t('admin.users.toast.photoSaved', { name: u.fullName }),
+        this.t('admin.users.toast.photoSavedText'),
       );
     }).finally(() => (input.value = ''));
   }
@@ -251,20 +257,20 @@ export class AdminUsers implements OnInit {
   }
 
   protected sendEmail = (u: User) =>
-    this.run('Adresse non corrigée', async () => {
+    this.run(this.t('admin.users.toast.emailFailed'), async () => {
       const { accessSentTo, ...updated } = await this.api.changeEmail(u.id, this.cleanEmail());
       this.users.update((list) => list.map((x) => (x.id === u.id ? updated : x)));
       this.emailFor.set(null);
       this.toast.success(
-        `Adresse de ${u.fullName} corrigée`,
-        `Son lien de connexion et un nouveau mot de passe ont été envoyés à ${accessSentTo}. L’ancienne adresse ne permet plus de se connecter.`,
+        this.t('admin.users.toast.emailFixed', { name: u.fullName }),
+        this.t('admin.users.toast.emailFixedText', { email: accessSentTo }),
       );
     });
 
   protected sendPassword = (u: User) =>
-    this.run('Mot de passe non envoyé', async () => {
+    this.run(this.t('admin.users.toast.passwordFailed'), async () => {
       const r = await this.api.resetPassword(u.id);
       this.resetFor.set(null);
-      this.toast.success('Nouveau mot de passe envoyé', `À ${r.accessSentTo}. L’ancien ne fonctionne plus.`);
+      this.toast.success(this.t('admin.users.toast.passwordSent'), this.t('admin.users.toast.passwordSentText', { email: r.accessSentTo }));
     });
 }

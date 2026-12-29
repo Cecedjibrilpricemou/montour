@@ -19,6 +19,7 @@
 .total:hover, .sector:hover { transform: translateY(-2px); box-shadow: var(--shadow-float); }
 .total { background: var(--ink); color: #fff; }
 .total .num { color: var(--signal); }
+.total .lbl { color: #fff; }
 .total .go { margin-top: auto; display: inline-flex; align-items: center; gap: 0.2rem; font-size: var(--t-1); font-weight: 650; color: rgba(255, 255, 255, 0.8); }
 .sector { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--tone); }
 .ico {

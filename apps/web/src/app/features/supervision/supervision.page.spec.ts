@@ -1,3 +1,4 @@
+import { I18n } from '../../core/i18n';
 import { Toaster, type ToastKind } from '../../core/toast';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -34,7 +35,7 @@ const DASHBOARD: Dashboard = {
   avgServiceMinutes: 6.25,
   counters: { open: 3, paused: 1, closed: 2 },
   services: [
-    { serviceId: 's-c', prefix: 'C', name: 'Caisse', waiting: 5, issued: 30, served: 25, noShow: 2, cancelled: 0, transferred: 1, avgWaitMinutes: 5, avgServiceMinutes: 4 },
+    { serviceId: 's-c', prefix: 'C', name: 'Caisse', nameEn: 'Cash desk', waiting: 5, issued: 30, served: 25, noShow: 2, cancelled: 0, transferred: 1, avgWaitMinutes: 5, avgServiceMinutes: 4 },
   ],
   agents: [{ agentId: 'u2', fullName: 'Mamadou Camara', served: 18, rejected: 2, ignored: 4, noShow: 1, avgServiceMinutes: 5.5 }],
 };
@@ -301,5 +302,25 @@ describe('Supervision en direct (slides 6 et 12)', () => {
     await flushAll(undefined, 'a2');
     expect(sockets.length).toBe(1);
     expect(sockets[0].emitted).toContainEqual(['agency.watch', { agencyId: 'a2' }]);
+  });
+
+  it('interface en anglais : indicateurs, file, équipements et nom anglais des services', async () => {
+    await create(['SUPERVISOR'], 'a1');
+    await flushAll();
+    TestBed.inject(I18n).use('en');
+    await flush();
+    const kpi = (name: string) => el.querySelector(`[data-kpi="${name}"]`)?.textContent ?? '';
+    expect(kpi('waiting')).toContain('people waiting');
+    expect(kpi('avgWait')).toContain('4.5 min');
+    expect(el.querySelector('[data-kpi="counters"] .label')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('counters open, 1 paused');
+    const q = el.querySelector('[data-testid="queue"]')!.textContent!;
+    expect(q).toContain('Current queue');
+    expect(q).toContain('Emergency');
+    expect(q).toContain('Waiting');
+    expect(el.querySelector('[data-testid="services"]')!.textContent).toContain('Cash desk');
+    const d = el.querySelector('[data-testid="devices"]')!.textContent!;
+    expect(d).toContain('Offline');
+    expect(d).toContain('Paper running low');
+    expect(button('Download Excel')).toBeTruthy();
   });
 });

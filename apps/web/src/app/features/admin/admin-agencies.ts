@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { Api } from '../../core/api';
 import { Toaster } from '../../core/toast';
 import type { Agency } from '../../core/models';
+import { I18n } from '../../core/i18n';
 
 const counterCount = (v: string): number | null => {
   const n = Number(v);
@@ -17,18 +18,17 @@ const counterCount = (v: string): number | null => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin-section.scss',
   template: `
-    <div class="head"><h2>Agences</h2></div>
+    <div class="head"><h2>{{ t('admin.agencies.title') }}</h2></div>
 
     @if (!agencies().length) {
       <div class="panel first">
-        <h3>Créez votre première agence</h3>
-        <p class="hint">Elle reçoit les services habituels de votre secteur et le nombre de guichets choisi ; tout se
-          modifie ensuite. Vous y créerez le personnel et enregistrerez la borne et les écrans.</p>
+        <h3>{{ t('admin.agencies.first') }}</h3>
+        <p class="hint">{{ t('admin.agencies.firstHelp') }}</p>
       </div>
     } @else {
       <div class="panel" data-testid="agencies">
         <table>
-          <thead><tr><th scope="col">Code</th><th scope="col">Agence</th></tr></thead>
+          <thead><tr><th scope="col">{{ t('admin.agencies.code') }}</th><th scope="col">{{ t('admin.agencies.name') }}</th></tr></thead>
           <tbody>
             @for (a of agencies(); track a.id) {
               <tr><td><code>{{ a.code }}</code></td><td>{{ a.name }}</td></tr>
@@ -39,15 +39,15 @@ const counterCount = (v: string): number | null => {
     }
 
     <form class="panel form" (submit)="$event.preventDefault(); create()">
-      <h3 class="wide">Nouvelle agence</h3>
-      <div class="field"><label for="ag-code">Code (court, unique)</label>
+      <h3 class="wide">{{ t('admin.agencies.new') }}</h3>
+      <div class="field"><label for="ag-code">{{ t('admin.agencies.codeLabel') }}</label>
         <input id="ag-code" name="agencyCode" autocomplete="off" maxlength="30" [value]="code()" (input)="code.set(val($event))" /></div>
-      <div class="field"><label for="ag-name">Nom de l’agence</label>
+      <div class="field"><label for="ag-name">{{ t('admin.agencies.nameLabel') }}</label>
         <input id="ag-name" name="agencyName" autocomplete="off" maxlength="120" [value]="name()" (input)="name.set(val($event))" /></div>
-      <div class="field"><label for="ag-counters">Guichets (1 à 50)</label>
+      <div class="field"><label for="ag-counters">{{ t('admin.agencies.counters') }}</label>
         <input id="ag-counters" name="counterCount" type="number" min="1" max="50" [value]="counters()" (input)="counters.set(val($event))" /></div>
       <div class="row wide">
-        <button class="btn btn-primary" type="submit" [disabled]="busy() || !valid()">{{ busy() ? 'Création…' : 'Créer l’agence' }}</button>
+        <button class="btn btn-primary" type="submit" [disabled]="busy() || !valid()">{{ busy() ? t('admin.agencies.creating') : t('admin.agencies.create') }}</button>
       </div>
     </form>
   `,
@@ -62,6 +62,9 @@ export class AdminAgencies {
   /** Agence créée : la page recharge la liste et l'affiche. */
   readonly created = output<string>();
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly toast = inject(Toaster);
 
   protected readonly code = signal('');
@@ -90,13 +93,12 @@ export class AdminAgencies {
       this.name.set('');
       this.counters.set('5');
       this.toast.success(
-        `Agence « ${r.agency.name} » créée`,
-        `${n} ${n > 1 ? 'guichets' : 'guichet'} et les services de votre secteur. Créez maintenant son personnel ` +
-          '(Utilisateurs) et enregistrez ses équipements.',
+        this.t('admin.agencies.created', { name: r.agency.name }),
+        this.tn('admin.agencies.createdText', n),
       );
       this.created.emit(r.agency.id);
     } catch (e) {
-      this.toast.failure('Agence non créée', e);
+      this.toast.failure(this.t('admin.agencies.notCreated'), e);
     } finally {
       this.busy.set(false);
     }

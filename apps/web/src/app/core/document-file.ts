@@ -1,4 +1,6 @@
-import { documentType, formatSize, MAX_DOCUMENT_BYTES } from '@qms/shared';
+import { documentType, MAX_DOCUMENT_BYTES, type UiLanguage } from '@qms/shared';
+import { fileSize } from './file-size';
+import type { Translate } from './i18n';
 
 /** Premiers octets d'un fichier, pour reconnaître son format à son contenu. */
 async function head(file: Blob, n = 8): Promise<Uint8Array> {
@@ -16,17 +18,17 @@ async function head(file: Blob, n = 8): Promise<Uint8Array> {
  * Vérifie le fichier d'une pièce avant de l'envoyer, avec les mêmes règles que le serveur :
  * non vide, 5 Mo au plus, PDF, JPEG ou PNG d'après son contenu. Renvoie la raison du refus, ou null.
  */
-export async function documentFileProblem(file: File): Promise<string | null> {
-  if (!file.size) return 'Ce fichier est vide.';
+export async function documentFileProblem(file: File, t: Translate, lang: UiLanguage): Promise<string | null> {
+  if (!file.size) return t('docfile.empty');
   if (file.size > MAX_DOCUMENT_BYTES) {
-    const size = formatSize(file.size);
-    const max = formatSize(MAX_DOCUMENT_BYTES);
-    return `Fichier trop lourd : ${size === max ? `plus de ${max}` : size}, ${max} au plus. Réduisez sa taille (numérisez en qualité standard ou compressez le PDF).`;
+    const size = fileSize(lang, file.size);
+    const max = fileSize(lang, MAX_DOCUMENT_BYTES);
+    return t('docfile.tooBig', { size: size === max ? t('docfile.over', { max }) : size, max });
   }
   try {
-    if (!documentType(await head(file))) return 'Ce fichier n’est ni un PDF ni une image JPEG ou PNG.';
+    if (!documentType(await head(file))) return t('docfile.type');
   } catch {
-    return 'Fichier illisible : choisissez-le à nouveau.';
+    return t('docfile.unreadable');
   }
   return null;
 }

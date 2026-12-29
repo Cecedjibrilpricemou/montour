@@ -8,6 +8,8 @@ import { AdminDevices } from './admin-devices';
 import { AGENCY, COUNTERS, SERVICES, svc, user } from './admin-fixtures';
 import type { HttpTestingController } from '@angular/common/http/testing';
 import { PHOTO_RESIZER } from '../../ui/photo';
+import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../core/i18n';
 
 let http: HttpTestingController;
 afterEach(() => http?.verify());
@@ -32,7 +34,7 @@ describe('Administration (slides 6 et 11)', () => {
       const { el } = await setup();
       const text = el.textContent!;
       expect(text).toContain('Mamadou Camara');
-      expect(text).toContain("Chef d'agence");
+      expect(text).toContain('Chef d’agence');
       expect(text).toContain('Toutes les agences');
       expect(text).not.toContain('Autre agence');
     });
@@ -631,6 +633,74 @@ describe('Administration (slides 6 et 11)', () => {
       await p.flush();
       http.expectOne('/api/users').flush([]);
       await p.flush();
+    });
+  });
+  describe('Interface en anglais', () => {
+    const english = async () => {
+      TestBed.inject(I18n).use('en');
+    };
+
+    it('utilisateurs : rôles, boutons et notification en anglais', async () => {
+      const p = await renderPage(AdminUsers, { inputs: { agency: AGENCY } });
+      http = p.http;
+      await english();
+      http.expectOne('/api/users').flush([user('u3', 'Aïssatou Bah', { roles: ['SUPERVISOR'] }), user('u-admin', 'Kadiatou Barry', { roles: ['ADMIN'], agencyId: null })]);
+      await p.flush();
+      const text = p.el.textContent!;
+      expect(text).toContain('Users');
+      expect(text).toContain('Branch manager');
+      expect(text).toContain('All agencies');
+      expect(text).toContain('New password');
+      await p.click('Add a user');
+      await p.type('#u-name', 'x');
+      p.el.querySelector<HTMLInputElement>('#u-name')!.dispatchEvent(new Event('blur'));
+      await p.flush();
+      expect(p.el.querySelector('#u-name-error')!.textContent).not.toMatch(/caract/);
+    });
+
+    it('guichets : libellés et nom anglais du service', async () => {
+      const p = await renderPage(AdminCounters, { inputs: { agency: AGENCY } });
+      http = p.http;
+      await english();
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      http.expectOne('/api/agencies/a1/services').flush([svc('s-c', 'C', 'Caisse', { name: { fr: 'Caisse', en: 'Cash desk' } }), SERVICES[1]]);
+      await p.flush();
+      const text = p.el.textContent!;
+      expect(text).toContain('Counter screen: show the agent on duty');
+      expect(text).toContain('Services handled');
+      expect(text).toContain('Closed');
+      expect(text).toContain('C Cash desk');
+      expect(text).toContain('K Crédit');
+    });
+
+    it('équipements : type, état et boutons en anglais', async () => {
+      const d = await renderPage(AdminDevices, { inputs: { agency: AGENCY } });
+      http = d.http;
+      await english();
+      http.expectOne('/api/agencies/a1/devices').flush([
+        { id: 'd1', agencyId: 'a1', type: 'KIOSK', name: 'Borne entrée', lastSeenAt: null, state: null, online: false, problems: [] },
+      ]);
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      await d.flush();
+      const dt = d.el.textContent!;
+      expect(dt).toContain('Touch kiosk');
+      expect(dt).toContain('Offline');
+      expect(dt).toContain('Never');
+      expect(dt).toContain('Register the device');
+    });
+
+    it('services : en-têtes et problème du formulaire en anglais', async () => {
+      const p = await renderPage(AdminServices, { inputs: { agency: AGENCY } });
+      http = p.http;
+      await english();
+      http.expectOne('/api/agencies/a1/services').flush(SERVICES);
+      await p.flush();
+      expect(p.el.textContent).toContain('English name');
+      await p.click('Add a service');
+      http.expectOne('/api/agencies/a1/counters').flush(COUNTERS);
+      await p.flush();
+      expect(p.el.querySelector('[data-testid=service-problem]')!.textContent).toContain('Enter the service name');
+      expect(p.el.textContent).toContain('Cash desk');
     });
   });
 });

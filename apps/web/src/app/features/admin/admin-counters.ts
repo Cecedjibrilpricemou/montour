@@ -3,21 +3,10 @@ import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { Toaster } from '../../core/toast';
 import type { Agency, Counter, ServiceAdmin } from '../../core/models';
+import type { I18nKey } from '../../core/i18n';
+import { I18n } from '../../core/i18n';
 
-const STATUS: Record<Counter['status'], string> = { OPEN: 'Ouvert', PAUSED: 'En pause', CLOSED: 'Fermé' };
-
-/** Ce que montrent désormais les écrans de guichet, après un changement de réglage. */
-const AGENT_DISPLAY_DONE: Record<Agency['counterAgentDisplay'], string> = {
-  NONE: 'Les écrans de guichet montrent seulement le guichet et le numéro appelé.',
-  NAME: 'Les écrans de guichet montrent le prénom de l’agent présent.',
-  NAME_PHOTO: 'Les écrans de guichet montrent le prénom et la photo de l’agent présent.',
-};
-
-const AGENT_DISPLAY: { value: Agency['counterAgentDisplay']; label: string; hint: string }[] = [
-  { value: 'NONE', label: 'Rien', hint: 'Seulement le guichet et le numéro.' },
-  { value: 'NAME', label: 'Le prénom', hint: '« Mariama D. » : prénom et initiale du nom.' },
-  { value: 'NAME_PHOTO', label: 'Le prénom et la photo', hint: 'Photo ajoutée dans Utilisateurs. Elle reste sur le serveur de l’agence.' },
-];
+const AGENT_DISPLAY: Agency['counterAgentDisplay'][] = ['NONE', 'NAME', 'NAME_PHOTO'];
 
 /** Guichets : services traités par chacun (un guichet garde au moins un service). */
 @Component({
@@ -25,17 +14,17 @@ const AGENT_DISPLAY: { value: Agency['counterAgentDisplay']; label: string; hint
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './admin-section.scss',
   template: `
-    <div class="head"><h2>Guichets</h2></div>
-    <p class="hint">Un client n’est proposé qu’aux guichets qui traitent son service.</p>
+    <div class="head"><h2>{{ t('admin.counters.title') }}</h2></div>
+    <p class="hint">{{ t('admin.counters.hint') }}</p>
     @if (error(); as e) { <p class="error banner" role="alert">{{ e }}</p> }
 
     <fieldset class="panel agent-display">
-      <legend>Écran de guichet : afficher l’agent présent</legend>
+      <legend>{{ t('admin.counters.displayLegend') }}</legend>
       <div class="options">
-        @for (o of agentDisplay; track o.value) {
-          <label class="option" [class.selected]="mode() === o.value">
-            <input type="radio" name="counterAgentDisplay" [value]="o.value" [checked]="mode() === o.value" [disabled]="busy()" (change)="setMode(o.value)" />
-            <span><strong>{{ o.label }}</strong><small>{{ o.hint }}</small></span>
+        @for (o of agentDisplay; track o) {
+          <label class="option" [class.selected]="mode() === o">
+            <input type="radio" name="counterAgentDisplay" [value]="o" [checked]="mode() === o" [disabled]="busy()" (change)="setMode(o)" />
+            <span><strong>{{ t(displayKey(o)) }}</strong><small>{{ t(displayKey(o, '.hint')) }}</small></span>
           </label>
         }
       </div>
@@ -43,12 +32,12 @@ const AGENT_DISPLAY: { value: Agency['counterAgentDisplay']; label: string; hint
 
     <div class="panel">
       <table>
-        <thead><tr><th scope="col">Guichet</th><th scope="col">État</th><th scope="col">Services traités</th></tr></thead>
+        <thead><tr><th scope="col">{{ t('admin.counters.col.counter') }}</th><th scope="col">{{ t('admin.counters.col.status') }}</th><th scope="col">{{ t('admin.counters.col.services') }}</th></tr></thead>
         <tbody>
           @for (c of counters(); track c.id) {
             <tr>
               <td><strong>{{ c.label }}</strong></td>
-              <td>{{ status[c.status] }}</td>
+              <td>{{ t(statusKey(c.status)) }}</td>
               <td>
                 <div class="row">
                   @for (s of services(); track s.id) {
@@ -56,7 +45,7 @@ const AGENT_DISPLAY: { value: Agency['counterAgentDisplay']; label: string; hint
                       <input type="checkbox" [value]="s.id" [checked]="c.serviceIds.includes(s.id)"
                         [disabled]="busy() || (c.serviceIds.length === 1 && c.serviceIds.includes(s.id))"
                         (change)="toggle(c, s.id)" />
-                      {{ s.prefix }} {{ s.name.fr }}
+                      {{ s.prefix }} {{ serviceName(s) }}
                     </label>
                   }
                 </div>
@@ -86,12 +75,27 @@ export class AdminCounters {
   protected readonly agentDisplay = AGENT_DISPLAY;
   protected readonly mode = linkedSignal(() => this.agency().counterAgentDisplay ?? 'NONE');
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly toast = inject(Toaster);
   protected readonly counters = signal<Counter[]>([]);
   protected readonly services = signal<ServiceAdmin[]>([]);
   protected readonly error = signal<string | null>(null);
   protected readonly busy = signal(false);
-  protected readonly status = STATUS;
+
+  protected displayKey(o: Agency['counterAgentDisplay'], suffix: '' | '.hint' | '.done' = ''): I18nKey {
+    return `admin.counters.display.${o}${suffix}` as I18nKey;
+  }
+
+  protected statusKey(s: Counter['status']): I18nKey {
+    return `counter.status.${s}`;
+  }
+
+  protected serviceName(s: ServiceAdmin): string {
+    const lang = this.i18n.lang();
+    return (lang !== 'fr' && s.name[lang]) || s.name.fr;
+  }
 
   constructor() {
     effect(() => {
@@ -116,10 +120,10 @@ export class AdminCounters {
     try {
       const res = await this.api.updateAgency(this.agency().id, { counterAgentDisplay: value });
       this.agencyChange.emit({ ...this.agency(), counterAgentDisplay: res.counterAgentDisplay });
-      this.toast.success('Écran de guichet mis à jour', AGENT_DISPLAY_DONE[res.counterAgentDisplay]);
+      this.toast.success(this.t('admin.counters.toast.displayUpdated'), this.t(this.displayKey(res.counterAgentDisplay, '.done')));
     } catch (e) {
       this.mode.set(this.agency().counterAgentDisplay);
-      this.toast.failure('Réglage de l’écran de guichet non enregistré', e);
+      this.toast.failure(this.t('admin.counters.toast.displayFailed'), e);
     } finally {
       this.busy.set(false);
     }
@@ -134,15 +138,15 @@ export class AdminCounters {
       .filter((id) => next.includes(id));
     const added = next.includes(serviceId);
     const service = this.services().find((s) => s.id === serviceId);
-    const name = service ? `${service.prefix} ${service.name.fr}` : 'ce service';
+    const name = service ? `${service.prefix} ${this.serviceName(service)}` : this.t('admin.counters.thisService');
     this.busy.set(true);
     try {
       const updated = await this.api.setCounterServices(c.id, ordered);
       this.counters.update((list) => list.map((x) => (x.id === c.id ? { ...x, ...updated, serviceIds: ordered } : x)));
-      if (added) this.toast.success(`${c.label} traite désormais « ${name} »`, 'Les clients de ce service peuvent y être appelés.');
-      else this.toast.success(`${c.label} ne traite plus « ${name} »`, 'Ses clients sont appelés aux autres guichets qui traitent ce service.');
+      if (added) this.toast.success(this.t('admin.counters.toast.added', { counter: c.label, service: name }), this.t('admin.counters.toast.addedText'));
+      else this.toast.success(this.t('admin.counters.toast.removed', { counter: c.label, service: name }), this.t('admin.counters.toast.removedText'));
     } catch (e) {
-      this.toast.failure(`${c.label} non modifié`, e);
+      this.toast.failure(this.t('admin.counters.toast.failed', { counter: c.label }), e);
       await this.load(this.agency().id);
     } finally {
       this.busy.set(false);

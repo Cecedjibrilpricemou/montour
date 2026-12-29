@@ -360,6 +360,8 @@ export interface ServiceStats {
   serviceId: string;
   prefix: string;
   name: string;
+  /** Nom anglais, s'il existe (tableau de bord). */
+  nameEn?: string;
   /** Couleur de ligne (tableau de bord). */
   color?: string;
   waiting?: number;

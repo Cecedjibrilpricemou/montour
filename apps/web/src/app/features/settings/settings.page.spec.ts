@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../core/i18n';
 import type { HttpTestingController } from '@angular/common/http/testing';
 import { renderPage } from '../../../testing/render-page';
 import type { PlatformSettings } from '../../core/models';
@@ -86,5 +88,18 @@ describe('Paramètres de la plateforme', () => {
     const { el } = await setup({ mode: 'cloud', publicUrl: null });
     expect(text(section(el, 'platform'))).toContain('Serveur central');
     expect(text(section(el, 'platform'))).toContain('Non définie');
+  });
+});
+
+describe('Paramètres en anglais', () => {
+  it('réglages dits en anglais', async () => {
+    const p = await setup();
+    TestBed.inject(I18n).use('en');
+    await p.flush();
+    expect(text(section(p.el, 'platform'))).toContain('Agency server');
+    expect(text(section(p.el, 'mail'))).toContain('Ready');
+    expect(text(section(p.el, 'security'))).toContain('12 hours, then sign in again');
+    expect(text(section(p.el, 'documents'))).toContain('PDF, JPEG or PNG file, 5 MB at most');
+    expect(text(p.el)).toContain('Business sectors');
   });
 });

@@ -10,6 +10,7 @@ import { AdminDevices } from './admin-devices';
 import { AdminReasons } from './admin-reasons';
 import { AdminServices } from './admin-services';
 import { AdminUsers } from './admin-users';
+import { I18n } from '../../core/i18n';
 
 type Tab = 'agencies' | 'users' | 'services' | 'counters' | 'reasons' | 'devices';
 /** Rubriques propres à une agence (la rubrique « Agences » est celle de l'administrateur du client). */
@@ -26,9 +27,9 @@ const AGENCY_TABS: Tab[] = ['users', 'services', 'counters', 'reasons', 'devices
   template: `
     <header class="context">
       <div class="where">
-        <h1>Administration</h1>
+        <h1>{{ t('admin.title') }}</h1>
         @if (agencies().length > 1) {
-          <label class="visually-hidden" for="agency">Agence</label>
+          <label class="visually-hidden" for="agency">{{ t('admin.agency') }}</label>
           <select id="agency" name="agency" (change)="agencyId.set(val($event))">
             @for (a of agencies(); track a.id) { <option [value]="a.id" [selected]="a.id === agencyId()">{{ a.name }}</option> }
           </select>
@@ -74,6 +75,9 @@ const AGENCY_TABS: Tab[] = ['users', 'services', 'counters', 'reasons', 'devices
 })
 export class AdminPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly toast = inject(Toaster);
   private readonly auth = inject(AuthStore);
 
@@ -99,7 +103,7 @@ export class AdminPage implements OnInit {
       this.agencies.set(list);
       this.agencyId.set(list.find((a) => a.id === this.user()?.agencyId)?.id ?? list[0]?.id ?? null);
       this.loaded.set(true);
-      if (!list.length && !this.clientLevel()) this.error.set('Aucune agence pour ce compte.');
+      if (!list.length && !this.clientLevel()) this.error.set(this.t('admin.noAgency'));
     } catch (e) {
       this.error.set(apiMessage(e));
     }
@@ -115,7 +119,7 @@ export class AdminPage implements OnInit {
       this.agencies.set(await this.api.agencies());
       this.agencyId.set(id);
     } catch (e) {
-      this.toast.failure('Liste des agences non rechargée', e, 'Rechargez la page pour voir la nouvelle agence.');
+      this.toast.failure(this.t('admin.toast.agenciesNotReloaded'), e, this.t('admin.toast.agenciesNotReloadedHelp'));
     }
   }
 
