@@ -47,5 +47,18 @@ l'application web sur le port 3004 (borne, écrans, postes), sans Internet.
 Les tests sont écrits avant le code.
 
 ```bash
-npm test                    # paquet partagé + API
+npm test                    # paquet partagé, API, web et borne (API : PostgreSQL de test, voir TEST_DATABASE_URL)
 ```
+
+## Intégration et déploiement continus
+
+`.github/workflows/ci-cd.yml` s'exécute sur chaque pull request et chaque envoi vers `main` :
+installation propre, recherche de secrets dans l'historique (Gitleaks), toutes les suites de
+tests sur un PostgreSQL jetable, build complet, puis construction de l'image Docker du serveur.
+
+Le déploiement sur Dokploy ne part qu'après un envoi vers `main` où tout est vert, et
+seulement si la variable `DEPLOY_ACTIVE` vaut `true` dans GitHub (Settings > Secrets and
+variables > Actions). Secrets à créer : `DOKPLOY_URL`, `DOKPLOY_API_KEY`, `DOKPLOY_COMPOSE_ID`.
+
+Une alerte Gitleaks sur une valeur de test se règle en ajoutant son empreinte dans
+`.gitleaksignore`, jamais en désactivant la recherche.

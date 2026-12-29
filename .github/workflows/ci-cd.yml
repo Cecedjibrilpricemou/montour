@@ -1,0 +1,132 @@
+# ---------------------------------------------------------------------------
+# CI/CD MonTour
+#
+# Sur chaque pull request et chaque push vers main :
+#   1. qualite : installation propre, dépendances vulnérables (information),
+#                Gitleaks (secret commité dans l'historique = échec)
+#   2. tests   : PostgreSQL 17 de test jetable, suites shared, borne, API, web,
+#                puis build complet
+#   3. image   : l'image Docker du serveur (deploy/agence/Dockerfile) se construit
+# Puis, uniquement sur push vers main et si tout est vert :
+#   4. deploiement via l'API de Dokploy, si la variable DEPLOY_ACTIVE vaut "true"
+#
+# Pour activer le déploiement (Settings > Secrets and variables > Actions) :
+#   secrets   : DOKPLOY_URL, DOKPLOY_API_KEY, DOKPLOY_COMPOSE_ID
+#   variable  : DEPLOY_ACTIVE = true
+# ---------------------------------------------------------------------------
+name: CI/CD MonTour
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '24'
+  # La borne (Electron) n'est pas lancée en CI : inutile de télécharger son exécutable.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  NG_CLI_ANALYTICS: 'false'
+
+jobs:
+  qualite:
+    name: Qualité (dépendances, secrets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tout l'historique : un secret supprimé reste dans git
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Installation
+        run: npm ci --no-fund
+      - name: Dépendances vulnérables (production, pour information)
+        run: npm audit --omit=dev || true
+      - name: Gitleaks (secrets dans l'historique git)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.0 \
+            git /repo --redact --no-banner --verbose \
+            --gitleaks-ignore-path /repo/.gitleaksignore
+
+  tests:
+    name: Tests (shared, borne, API, web) et build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: montour
+          POSTGRES_PASSWORD: essai-ci
+          POSTGRES_DB: qms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U montour"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # La base « cloud » (qms_test_cloud) est créée par apps/api/test/global-setup.ts.
+      TEST_DATABASE_URL: postgres://montour:essai-ci@localhost:5432/qms_test
+      TZ: Africa/Conakry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Installation
+        run: npm ci --no-fund
+      - name: Module partagé (build et tests)
+        run: |
+          npm run build -w @qms/shared
+          npm test -w @qms/shared
+      - name: Borne
+        run: npm test -w @qms/kiosk
+      - name: API (tests de bout en bout sur PostgreSQL)
+        run: npm test -w @qms/api
+      - name: Web
+        run: npm test -w @qms/web
+      - name: Build complet
+        run: npm run build
+
+  image:
+    name: Image Docker du serveur
+    runs-on: ubuntu-latest
+    needs: [qualite, tests]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construction de l'image
+        run: docker build -f deploy/agence/Dockerfile -t montour-serveur:ci .
+
+  deploiement:
+    name: Déploiement (Dokploy)
+    runs-on: ubuntu-latest
+    needs: [qualite, tests, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ACTIVE == 'true'
+    environment: production
+    concurrency:
+      group: deploiement-montour
+      cancel-in-progress: false
+    steps:
+      - name: Déclencher le déploiement sur Dokploy
+        env:
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+        run: |
+          code=$(curl -sS -o reponse.json -w '%{http_code}' -X POST "$DOKPLOY_URL/api/compose.deploy" \
+            -H "x-api-key: $DOKPLOY_API_KEY" -H "Content-Type: application/json" \
+            -d "{\"composeId\": \"$COMPOSE_ID\"}")
+          echo "Dokploy a répondu $code"
+          [ "$code" -ge 200 ] && [ "$code" -lt 300 ] || { cat reponse.json; exit 1; }
