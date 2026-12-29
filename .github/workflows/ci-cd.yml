@@ -41,10 +41,10 @@ jobs:
     name: Qualité (dépendances, secrets)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0   # tout l'historique : un secret supprimé reste dans git
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -80,8 +80,8 @@ jobs:
       TEST_DATABASE_URL: postgres://montour:essai-ci@localhost:5432/qms_test
       TZ: Africa/Conakry
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -105,7 +105,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [qualite, tests]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Construction de l'image
         run: docker build -f deploy/agence/Dockerfile -t montour-serveur:ci .
 
