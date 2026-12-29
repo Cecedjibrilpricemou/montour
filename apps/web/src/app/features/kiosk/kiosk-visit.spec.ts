@@ -28,7 +28,7 @@ describe('Borne : j’ai un rendez-vous', () => {
   let scanned: ((text: string) => void) | undefined;
   const stop = vi.fn();
   const scanner = { start: vi.fn() };
-  const voice = { speak: vi.fn(), stop: vi.fn() };
+  const voice = { speak: vi.fn(), stop: vi.fn(), use: vi.fn() };
 
   const flush = async () => {
     await Promise.resolve();

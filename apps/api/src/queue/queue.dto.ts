@@ -11,6 +11,7 @@ import {
 import {
   Channel,
   Language,
+  UiLanguage,
   RejectOutcome,
   TicketPriority,
   TicketStatus,
@@ -148,11 +149,14 @@ export class KioskServiceDto {
   @ApiProperty({ example: 'C' }) prefix: string;
   @ApiProperty({
     example: { fr: 'Caisse' },
-    description: 'Libellés par langue (fr, sus, emk, fuf)',
+    description: 'Libellés par langue (fr, en, sus, emk, fuf)',
   })
   name: Record<string, string>;
   @ApiProperty({ example: 'cash' }) icon: string;
   @ApiProperty({ example: '#1f6feb' }) color: string;
+  @ApiProperty({ example: 5, description: 'Tickets en attente pour ce service' }) waiting: number;
+  @ApiProperty({ example: 12, description: 'Attente estimée pour un ticket pris maintenant (min)' })
+  estimatedWaitMinutes: number;
 }
 
 export class KioskConfigDto {
@@ -161,7 +165,8 @@ export class KioskConfigDto {
   @ApiProperty({ type: [KioskServiceDto] }) services: KioskServiceDto[];
   @ApiProperty({ enum: values(TicketPriority), isArray: true })
   priorities: string[];
-  @ApiProperty({ enum: values(Language), isArray: true }) languages: string[];
+  @ApiProperty({ enum: values(UiLanguage), isArray: true, description: 'Langues proposées à la borne' })
+  languages: string[];
 }
 
 export class CallDto {

@@ -171,6 +171,9 @@ export interface KioskService {
   name: I18nText;
   icon: string;
   color: string;
+  /** Tickets en attente pour ce service, et attente d'un ticket pris maintenant (min). */
+  waiting?: number;
+  estimatedWaitMinutes?: number;
 }
 
 /** Visite (slides 7 et 8) : rendez-vous annoncé par l'hôte, ou visiteur venu sans rendez-vous. */

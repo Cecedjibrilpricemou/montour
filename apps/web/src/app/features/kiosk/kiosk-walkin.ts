@@ -10,6 +10,8 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/api-message';
+import type { I18nKey } from '../../core/i18n';
+import { KioskLanguage } from '../../core/kiosk-language';
 import {
   KioskVoice,
   walkInConfirmPhrase,
@@ -28,8 +30,14 @@ const ORDER: WalkInStep[] = ['host', 'name', 'phone', 'purpose', 'confirm'];
 /** Clavier AZERTY, comme ceux vendus en Guinée, avec les lettres accentuées des noms. */
 const LETTER_ROWS = ['AZERTYUIOP', 'QSDFGHJKLM', "WXCVBNÉÈ'-"].map((r) => [...r]);
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
-/** Motifs fréquents, touchés plutôt que tapés. */
-export const WALK_IN_PURPOSES = ['Réunion', 'Livraison', 'Entretien', 'Remise de documents', 'Visite personnelle'];
+/** Motifs fréquents, touchés plutôt que tapés (dans la langue du visiteur). */
+const PURPOSE_KEYS: I18nKey[] = [
+  'kiosk.walkin.purpose.meeting',
+  'kiosk.walkin.purpose.delivery',
+  'kiosk.walkin.purpose.interview',
+  'kiosk.walkin.purpose.documents',
+  'kiosk.walkin.purpose.personal',
+];
 const PURPOSE_MAX = 200;
 const QUERY_MAX = 40;
 /** Au-delà, il faut taper les premières lettres : la liste reste lisible d'un coup d'œil. */
@@ -65,10 +73,12 @@ export class KioskWalkInPanel {
 
   private readonly api = inject(Api);
   private readonly voice = inject(KioskVoice);
+  private readonly kiosk = inject(KioskLanguage);
+  protected readonly t = this.kiosk.t;
 
   protected readonly letterRows = LETTER_ROWS;
   protected readonly digits = DIGITS;
-  protected readonly purposes = WALK_IN_PURPOSES;
+  protected readonly purposes = computed(() => PURPOSE_KEYS.map((k) => this.t(k)));
   protected readonly inputSteps = ORDER.length - 1;
 
   protected readonly step = signal<WalkInStep>('host');
@@ -102,7 +112,7 @@ export class KioskWalkInPanel {
 
   constructor() {
     afterNextRender(() => {
-      this.voice.speak(walkInHostPhrase());
+      this.voice.speak(walkInHostPhrase(this.kiosk.lang()));
       void this.loadHosts();
     });
   }
@@ -110,7 +120,7 @@ export class KioskWalkInPanel {
   /** Redit la consigne de l'écran affiché (« Réécouter »). */
   replay(): void {
     const s = this.sent();
-    this.voice.speak(s ? walkInSentPhrase(s.hostName) : (this.error() ?? this.phrase()));
+    this.voice.speak(s ? walkInSentPhrase(s.hostName, this.kiosk.lang()) : (this.error() ?? this.phrase()));
   }
 
   /** « Retour » de la borne : étape précédente ; false sur la première (retour à l'accueil). */
@@ -167,8 +177,12 @@ export class KioskWalkInPanel {
     if (!this.canContinue()) return;
     const step = this.step();
     let problem: string | null = null;
-    if (step === 'name') problem = personNameError(this.name());
-    else if (step === 'phone') problem = normalizeGuineaPhone(this.phone()) ? null : GUINEA_PHONE_ERROR;
+    const fr = this.kiosk.lang() === 'fr';
+    if (step === 'name') {
+      const invalid = personNameError(this.name());
+      problem = invalid && !fr ? this.t('kiosk.walkin.nameError') : invalid;
+    }
+    else if (step === 'phone') problem = normalizeGuineaPhone(this.phone()) ? null : fr ? GUINEA_PHONE_ERROR : this.t('kiosk.walkin.phoneError');
     if (problem) {
       this.error.set(problem);
       this.voice.speak(problem);
@@ -194,9 +208,10 @@ export class KioskWalkInPanel {
         purpose: this.purpose().trim(),
       });
       this.sent.set(visit);
-      this.voice.speak(walkInSentPhrase(visit.hostName));
+      this.voice.speak(walkInSentPhrase(visit.hostName, this.kiosk.lang()));
     } catch (e) {
-      const message = apiMessage(e, 'La borne ne joint plus le serveur. Adressez-vous à l’accueil.');
+      // Les messages du serveur sont en français : en anglais, une consigne générale.
+      const message = this.kiosk.lang() === 'fr' ? apiMessage(e, this.t('kiosk.error.offline')) : this.t('kiosk.error.askReception');
       this.error.set(message);
       this.voice.speak(message);
     } finally {
@@ -241,17 +256,18 @@ export class KioskWalkInPanel {
   }
 
   private phrase(): string {
+    const lang = this.kiosk.lang();
     switch (this.step()) {
       case 'host':
-        return walkInHostPhrase();
+        return walkInHostPhrase(lang);
       case 'name':
-        return walkInNamePhrase();
+        return walkInNamePhrase(lang);
       case 'phone':
-        return walkInPhonePhrase();
+        return walkInPhonePhrase(lang);
       case 'purpose':
-        return walkInPurposePhrase();
+        return walkInPurposePhrase(lang);
       case 'confirm':
-        return walkInConfirmPhrase(this.host()?.fullName ?? '');
+        return walkInConfirmPhrase(this.host()?.fullName ?? '', lang);
     }
   }
 
@@ -259,7 +275,7 @@ export class KioskWalkInPanel {
     try {
       this.hosts.set(await this.api.kioskHosts(this.agencyId()));
     } catch (e) {
-      this.loadError.set(apiMessage(e, 'La borne ne joint plus le serveur. Adressez-vous à l’accueil.'));
+      this.loadError.set(this.kiosk.lang() === 'fr' ? apiMessage(e, this.t('kiosk.error.offline')) : this.t('kiosk.error.askReception'));
     }
   }
 }

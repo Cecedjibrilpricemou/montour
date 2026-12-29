@@ -5,9 +5,13 @@
 
 type ValueOf<T> = T[keyof T];
 
-/** Langues de la borne : français, soussou, maninka (Guinée), poular (Guinée). Codes ISO 639. */
+/**
+ * Langues d'un ticket et des libellés : français, anglais, soussou, maninka (Guinée), poular
+ * (Guinée). Codes ISO 639. La borne ne propose que celles de l'interface (UI_LANGUAGES).
+ */
 export const Language = {
   FR: 'fr',
+  EN: 'en',
   SUSU: 'sus',
   MANINKA: 'emk',
   PULAR: 'fuf',
@@ -27,7 +31,7 @@ export const UiLanguage = {
 export type UiLanguage = ValueOf<typeof UiLanguage>;
 export const UI_LANGUAGES: readonly UiLanguage[] = Object.values(UiLanguage);
 
-/** Libellé traduit. Le français est obligatoire, les langues locales servent à la borne et à la voix. */
+/** Libellé traduit. Le français est obligatoire ; l'anglais et les langues locales servent à la borne et à la voix. */
 export type I18nText = { fr: string } & Partial<Record<Exclude<Language, 'fr'>, string>>;
 
 export const Sector = {

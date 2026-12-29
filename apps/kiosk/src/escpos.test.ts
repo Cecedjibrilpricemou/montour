@@ -44,6 +44,17 @@ test('ticket court : le numéro, l’agence, le service et l’heure, rien d’a
   assert.ok(has(buf, [0x1d, 0x56, 0x42, 1]), 'coupe juste après le texte (1 ligne d’avance)');
 });
 
+test('ticket en anglais : date au format anglais ; en français par défaut', () => {
+  const at = new Date('2026-12-26T10:30:00Z');
+  const fr = at.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  const en = at.toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' });
+  assert.notEqual(fr, en);
+  assert.ok(has(encodeTicket(TICKET, at), [...encodeText(fr)]));
+  const english = encodeTicket({ ...TICKET, serviceName: 'Cash desk', language: 'en' }, at);
+  assert.ok(has(english, [...encodeText(en)]));
+  assert.ok(has(english, [...encodeText('Cash desk')]));
+});
+
 test('requêtes d’état DLE EOT 1 à 4', () => {
   assert.deepEqual(STATUS_QUERIES.map((q) => [...q]), [
     [0x10, 0x04, 1],

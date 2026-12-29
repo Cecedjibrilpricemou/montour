@@ -36,4 +36,24 @@ describe('Ticket imprimé depuis un navigateur', () => {
     // Rien ne reste dans la page après l'impression
     expect(document.querySelector('.print-ticket')).toBeNull();
   });
+
+  it('ticket en anglais : date au format anglais', async () => {
+    let text = '';
+    vi.spyOn(window, 'print').mockImplementation(() => (text = document.querySelector('.print-ticket')!.textContent!));
+    await TestBed.inject(TicketPrinter).print({ ...RECEIPT, serviceName: 'Cash desk' }, 'Agence de Kaloum', 'en');
+    const at = new Date(RECEIPT.createdAt);
+    expect(text).toContain(at.toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }));
+    expect(text).toContain('Cash desk');
+  });
+
+  it('borne Electron : la langue est transmise à l’imprimante thermique', async () => {
+    const printTicket = vi.fn().mockResolvedValue(undefined);
+    window.qmsKiosk = { printTicket };
+    try {
+      await TestBed.inject(TicketPrinter).print(RECEIPT, 'Agence de Kaloum', 'en');
+      expect(printTicket).toHaveBeenCalledWith(expect.objectContaining({ number: 'C-001', language: 'en' }));
+    } finally {
+      delete window.qmsKiosk;
+    }
+  });
 });

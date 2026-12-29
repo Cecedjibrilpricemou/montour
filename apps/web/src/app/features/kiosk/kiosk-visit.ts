@@ -14,6 +14,7 @@ import {
 import { normalizeVisitCode, VISIT_CODE_ALPHABET, VISIT_CODE_LENGTH } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/api-message';
+import { KioskLanguage } from '../../core/kiosk-language';
 import { KioskVoice, visitArrivedPhrase, visitScanPhrase } from '../../core/kiosk-voice';
 import type { KioskVisit } from '../../core/models';
 import { QrScanner } from '../../core/qr-scanner';
@@ -46,6 +47,8 @@ export class KioskVisitPanel implements OnDestroy {
   private readonly api = inject(Api);
   private readonly scanner = inject(QrScanner);
   private readonly voice = inject(KioskVoice);
+  private readonly kiosk = inject(KioskLanguage);
+  protected readonly t = this.kiosk.t;
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
 
   protected readonly keys = [...VISIT_CODE_ALPHABET];
@@ -65,7 +68,7 @@ export class KioskVisitPanel implements OnDestroy {
 
   constructor() {
     afterNextRender(() => {
-      this.voice.speak(visitScanPhrase());
+      this.voice.speak(visitScanPhrase(this.kiosk.lang()));
       void this.startCamera();
     });
   }
@@ -78,7 +81,8 @@ export class KioskVisitPanel implements OnDestroy {
   /** Redit la consigne de l'écran affiché (« Réécouter »). */
   replay(): void {
     const a = this.arrived();
-    this.voice.speak(a ? visitArrivedPhrase(a.hostName) : (this.error() ?? visitScanPhrase()));
+    const lang = this.kiosk.lang();
+    this.voice.speak(a ? visitArrivedPhrase(a.hostName, lang) : (this.error() ?? visitScanPhrase(lang)));
   }
 
   protected press(key: string): void {
@@ -113,10 +117,12 @@ export class KioskVisitPanel implements OnDestroy {
       const visit = await this.api.kioskVisitCheckIn(this.agencyId(), code);
       this.cameraOff();
       this.arrived.set(visit);
-      this.voice.speak(visitArrivedPhrase(visit.hostName));
+      this.voice.speak(visitArrivedPhrase(visit.hostName, this.kiosk.lang()));
     } catch (e) {
       this.rejected = { code, at: Date.now() };
-      const message = apiMessage(e, 'La borne ne joint plus le serveur. Adressez-vous à l’accueil.');
+      // Les messages du serveur sont en français : en anglais, une consigne générale.
+      const fr = this.kiosk.lang() === 'fr';
+      const message = fr ? apiMessage(e, this.t('kiosk.error.offline')) : this.t('kiosk.error.askReception');
       this.error.set(message);
       this.voice.speak(message);
     } finally {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import type { UiLanguage } from '@qms/shared';
 import { I18n } from '../core/i18n';
 
@@ -12,7 +12,7 @@ import { I18n } from '../core/i18n';
   host: { class: 'lang', role: 'group', '[attr.aria-label]': 'i18n.t("common.language")', '[class.dark]': 'dark()', '[class.compact]': 'compact()' },
   template: `
     @for (l of i18n.languages; track l) {
-      <button type="button" [attr.lang]="l" [attr.aria-pressed]="i18n.lang() === l" (click)="pick(l)">
+      <button type="button" [attr.lang]="l" [attr.aria-pressed]="current() === l" (click)="pick(l)">
         {{ compact() ? l.toUpperCase() : i18n.t($any('common.languageName.' + l)) }}
       </button>
     }
@@ -35,9 +35,12 @@ export class LanguageSwitch {
   protected readonly i18n = inject(I18n);
   readonly dark = input(false);
   readonly compact = input(false);
+  /** Langue affichée comme choisie ; par défaut celle de l'interface (la borne passe celle du visiteur). */
+  readonly value = input<UiLanguage | null>(null);
   readonly choose = output<UiLanguage>();
+  protected readonly current = computed(() => this.value() ?? this.i18n.lang());
 
   protected pick(l: UiLanguage): void {
-    if (l !== this.i18n.lang()) this.choose.emit(l);
+    if (l !== this.current()) this.choose.emit(l);
   }
 }

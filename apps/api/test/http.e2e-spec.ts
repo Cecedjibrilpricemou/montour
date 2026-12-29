@@ -4,6 +4,8 @@ import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency, service, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 import type { Db } from '../src/db/db.module.js';
+import { services, tickets } from '../src/db/schema.js';
+import { eq } from 'drizzle-orm';
 
 describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () => {
   let app: INestApplication;
@@ -104,7 +106,35 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
       const res = await http.get(`/api/agencies/${bank.agency.id}/kiosk`).expect(200);
       expect(res.body.services.map((s: { prefix: string }) => s.prefix)).toEqual(['C', 'O', 'K', 'R']);
       expect(res.body.priorities).toContain('VIP');
-      expect(res.body.languages).toEqual(['fr', 'sus', 'emk', 'fuf']);
+      // français et anglais seulement : les langues locales attendent leurs textes et leurs voix
+      expect(res.body.languages).toEqual(['fr', 'en']);
+      expect(res.body.services[0].name).toEqual({ fr: 'Caisse', en: 'Cash desk' });
+    });
+
+    it('attente par service, pour les tuiles : personnes en attente et minutes estimées', async () => {
+      const caisse = service(bank, 'C');
+      for (let i = 0; i < 3; i++) await http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: caisse.id }).expect(201);
+      const res = await http.get(`/api/agencies/${bank.agency.id}/kiosk`).expect(200);
+      const tile = (p: string) => res.body.services.find((s: { prefix: string }) => s.prefix === p);
+      // aucun guichet ouvert : l'estimation compte un guichet
+      expect(tile('C')).toMatchObject({ waiting: 3, estimatedWaitMinutes: 3 * caisse.avgServiceMinutes });
+      expect(tile('O')).toMatchObject({ waiting: 0, estimatedWaitMinutes: 0 });
+    });
+
+    it('ticket pris en anglais : nom du service en anglais (français si le client ne l’a pas traduit)', async () => {
+      const en = await http
+        .post(`/api/agencies/${bank.agency.id}/tickets`)
+        .send({ serviceId: service(bank, 'C').id, language: 'en' })
+        .expect(201);
+      expect(en.body.serviceName).toBe('Cash desk');
+      const [row] = await db.select().from(tickets).where(eq(tickets.id, en.body.id));
+      expect(row.language).toBe('en');
+      await db.update(services).set({ name: { fr: 'Crédit' } }).where(eq(services.id, service(bank, 'K').id));
+      const fr = await http
+        .post(`/api/agencies/${bank.agency.id}/tickets`)
+        .send({ serviceId: service(bank, 'K').id, language: 'en' })
+        .expect(201);
+      expect(fr.body.serviceName).toBe('Crédit');
     });
 
     it('prend un ticket : numéro, service, personnes devant, attente (slide 1)', async () => {

@@ -20,10 +20,10 @@ export const BANK_TEMPLATE: SectorTemplate = {
   sector: 'BANK',
   label: 'Banque',
   services: [
-    { prefix: 'C', name: { fr: 'Caisse' }, icon: 'cash', color: '#1f6feb', avgServiceMinutes: 4 },
-    { prefix: 'O', name: { fr: 'Ouverture de compte' }, icon: 'account-new', color: '#2da44e', avgServiceMinutes: 20 },
-    { prefix: 'K', name: { fr: 'Crédit' }, icon: 'credit', color: '#bf8700', avgServiceMinutes: 25 },
-    { prefix: 'R', name: { fr: 'Réclamation' }, icon: 'complaint', color: '#cf222e', avgServiceMinutes: 10 },
+    { prefix: 'C', name: { fr: 'Caisse', en: 'Cash desk' }, icon: 'cash', color: '#1f6feb', avgServiceMinutes: 4 },
+    { prefix: 'O', name: { fr: 'Ouverture de compte', en: 'Open an account' }, icon: 'account-new', color: '#2da44e', avgServiceMinutes: 20 },
+    { prefix: 'K', name: { fr: 'Crédit', en: 'Loans' }, icon: 'credit', color: '#bf8700', avgServiceMinutes: 25 },
+    { prefix: 'R', name: { fr: 'Réclamation', en: 'Complaints' }, icon: 'complaint', color: '#cf222e', avgServiceMinutes: 10 },
   ],
   rules: {
     ...COMMON,
@@ -42,11 +42,11 @@ export const HOSPITAL_TEMPLATE: SectorTemplate = {
   sector: 'HOSPITAL',
   label: 'Hôpital',
   services: [
-    { prefix: 'U', name: { fr: 'Urgences' }, icon: 'emergency', color: '#cf222e', avgServiceMinutes: 15 },
-    { prefix: 'M', name: { fr: 'Consultation' }, icon: 'doctor', color: '#2da44e', avgServiceMinutes: 15 },
-    { prefix: 'L', name: { fr: 'Laboratoire' }, icon: 'lab', color: '#8250df', avgServiceMinutes: 8 },
-    { prefix: 'P', name: { fr: 'Pharmacie' }, icon: 'pharmacy', color: '#bf8700', avgServiceMinutes: 5 },
-    { prefix: 'C', name: { fr: 'Caisse' }, icon: 'cash', color: '#57606a', avgServiceMinutes: 3 },
+    { prefix: 'U', name: { fr: 'Urgences', en: 'Emergency' }, icon: 'emergency', color: '#cf222e', avgServiceMinutes: 15 },
+    { prefix: 'M', name: { fr: 'Consultation', en: 'Consultation' }, icon: 'doctor', color: '#2da44e', avgServiceMinutes: 15 },
+    { prefix: 'L', name: { fr: 'Laboratoire', en: 'Laboratory' }, icon: 'lab', color: '#8250df', avgServiceMinutes: 8 },
+    { prefix: 'P', name: { fr: 'Pharmacie', en: 'Pharmacy' }, icon: 'pharmacy', color: '#bf8700', avgServiceMinutes: 5 },
+    { prefix: 'C', name: { fr: 'Caisse', en: 'Cash desk' }, icon: 'cash', color: '#57606a', avgServiceMinutes: 3 },
   ],
   rules: {
     ...COMMON,
@@ -60,9 +60,9 @@ export const CLINIC_TEMPLATE: SectorTemplate = {
   sector: 'CLINIC',
   label: 'Clinique',
   services: [
-    { prefix: 'M', name: { fr: 'Consultation' }, icon: 'doctor', color: '#2da44e', avgServiceMinutes: 20 },
-    { prefix: 'L', name: { fr: 'Laboratoire' }, icon: 'lab', color: '#8250df', avgServiceMinutes: 8 },
-    { prefix: 'C', name: { fr: 'Caisse' }, icon: 'cash', color: '#57606a', avgServiceMinutes: 3 },
+    { prefix: 'M', name: { fr: 'Consultation', en: 'Consultation' }, icon: 'doctor', color: '#2da44e', avgServiceMinutes: 20 },
+    { prefix: 'L', name: { fr: 'Laboratoire', en: 'Laboratory' }, icon: 'lab', color: '#8250df', avgServiceMinutes: 8 },
+    { prefix: 'C', name: { fr: 'Caisse', en: 'Cash desk' }, icon: 'cash', color: '#57606a', avgServiceMinutes: 3 },
   ],
   rules: {
     ...COMMON,

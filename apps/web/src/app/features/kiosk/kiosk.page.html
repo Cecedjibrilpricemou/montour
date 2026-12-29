@@ -1,18 +1,42 @@
 @if (config(); as cfg) {
-  <main class="kiosk" [attr.lang]="lang()">
+  <main class="kiosk" [attr.lang]="lang()" [attr.data-step]="step()">
+    @if (stage()) {
+      <header class="head">
+        <div class="top">
+          <p class="agency">
+            <span class="ticket-mark" aria-hidden="true"><app-icon name="ticket" [size]="30" [stroke]="1.75" /></span>
+            {{ cfg.agencyName }}
+          </p>
+          <p class="clock">{{ clock().toLocaleTimeString(kiosk.locale(), { hour: '2-digit', minute: '2-digit' }) }}</p>
+        </div>
+        <ol class="stops" [attr.aria-label]="stage() === 1 ? fr('kiosk.steps') + ' / ' + en('kiosk.steps') : t('kiosk.steps')">
+          <li class="stop" [class.on]="stage() === 1" [class.past]="stage() > 1" [attr.aria-current]="stage() === 1 ? 'step' : null">
+            <i aria-hidden="true"></i>{{ stage() === 1 ? fr('kiosk.step.language') + ' / ' + en('kiosk.step.language') : t('kiosk.step.language') }}
+          </li>
+          <li class="stop" [class.on]="stage() === 2" [class.past]="stage() > 2" [attr.aria-current]="stage() === 2 ? 'step' : null">
+            <i aria-hidden="true"></i>{{ t('kiosk.step.service') }}
+          </li>
+          <li class="stop" [class.on]="stage() === 3" [attr.aria-current]="stage() === 3 ? 'step' : null">
+            <i aria-hidden="true"></i>{{ t('kiosk.step.ticket') }}
+          </li>
+        </ol>
+      </header>
+    }
+
     @switch (step()) {
       @case ('language') {
-        <header class="welcome">
-          <span class="ticket-mark" aria-hidden="true"><app-icon name="ticket" [size]="44" [stroke]="1.75" /></span>
-          <p class="agency">{{ cfg.agencyName }}</p>
-          <h1>Bienvenue</h1>
-          <p class="invite">Choisissez votre langue pour prendre un ticket</p>
-        </header>
+        <section class="welcome">
+          <h1>{{ fr('kiosk.home.welcome') }}<span lang="en">{{ en('kiosk.home.welcome') }}</span></h1>
+          <p class="invite">{{ fr('kiosk.home.invite') }}<br /><span lang="en">{{ en('kiosk.home.invite') }}</span></p>
+        </section>
         <div class="languages" role="list">
-          @for (l of cfg.languages; track l) {
-            <button type="button" class="language" role="listitem" (click)="chooseLanguage(l)">
-              <app-icon name="speaker" [size]="40" />
-              <span>{{ languageNames[l] }}</span>
+          @for (l of languages(); track l) {
+            <button type="button" class="language" role="listitem" [attr.lang]="l" (click)="chooseLanguage(l)">
+              <span class="language-text">
+                <span class="language-name">{{ languageNames[l] }}</span>
+                <small>{{ l === 'en' ? en('kiosk.home.continue') : fr('kiosk.home.continue') }}</small>
+              </span>
+              <app-icon name="speaker" [size]="44" />
             </button>
           }
         </div>
@@ -20,15 +44,15 @@
           <button type="button" class="appointment" (click)="openVisit()">
             <app-icon name="clock" [size]="40" />
             <span class="appointment-text">
-              <span>J’ai un rendez-vous</span>
-              <small>Scannez le QR code reçu par e-mail ou tapez votre code</small>
+              <span>{{ fr('kiosk.home.appointment') }}</span>
+              <small lang="en">{{ en('kiosk.home.appointment') }}</small>
             </span>
           </button>
           <button type="button" class="appointment" (click)="openWalkIn()">
             <app-icon name="user" [size]="40" />
             <span class="appointment-text">
-              <span>Je viens voir quelqu’un</span>
-              <small>Sans rendez-vous : nous prévenons la personne</small>
+              <span>{{ fr('kiosk.home.walkIn') }}</span>
+              <small lang="en">{{ en('kiosk.home.walkIn') }}</small>
             </span>
           </button>
         </div>
@@ -36,78 +60,90 @@
 
       @case ('visit') {
         <nav class="bar">
-          <button type="button" class="back" (click)="home()"><app-icon name="back" [size]="32" /> Retour</button>
-          <span class="bar-end"><ng-container *ngTemplateOutlet="listen" /></span>
+          <button type="button" class="back" (click)="home()"><app-icon name="back" [size]="32" /> {{ t('kiosk.back') }}</button>
+          <span class="bar-end">
+            <app-language-switch class="kiosk-lang" [value]="lang()" [attr.aria-label]="t('kiosk.language')" (choose)="switchLanguage($event)" />
+            <ng-container *ngTemplateOutlet="listen" />
+          </span>
         </nav>
         <app-kiosk-visit [agencyId]="agencyId()" (closed)="home()" />
       }
 
       @case ('walkin') {
         <nav class="bar">
-          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
-          <span class="bar-end"><ng-container *ngTemplateOutlet="listen" /></span>
+          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> {{ t('kiosk.back') }}</button>
+          <span class="bar-end">
+            <app-language-switch class="kiosk-lang" [value]="lang()" [attr.aria-label]="t('kiosk.language')" (choose)="switchLanguage($event)" />
+            <ng-container *ngTemplateOutlet="listen" />
+          </span>
         </nav>
         <app-kiosk-walkin [agencyId]="agencyId()" (closed)="home()" />
       }
 
       @case ('service') {
         <nav class="bar">
-          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
-          <span class="bar-end">
-            @if (speaks()) { <ng-container *ngTemplateOutlet="listen" /> }
-            <span class="current-lang">{{ languageNames[lang()] }}</span>
-          </span>
+          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> {{ t('kiosk.back') }}</button>
+          <span class="bar-end"><ng-container *ngTemplateOutlet="listen" /></span>
         </nav>
-        <h1 class="question">Choisissez votre service</h1>
+        <h1 class="question">{{ t('kiosk.service.question') }}</h1>
+        <p class="lead">{{ t('kiosk.service.lead') }}</p>
         <div class="tiles" [attr.data-density]="layout().density"
           [style.--cols]="layout().cols" [style.--rows]="layout().rows">
           @for (s of pageServices(); track s.id) {
             <button type="button" class="tile" [style.--tile]="s.color" (click)="chooseService(s)">
+              <span class="letter" aria-hidden="true">{{ s.prefix }}</span>
               <span class="pictogram"><app-icon [name]="s.icon" [size]="iconSize()" [stroke]="1.75" /></span>
               <span class="tile-text">
                 <span class="tile-name">{{ tr(s.name, lang()) }}</span>
-                @if (tr(s.name, lang()) !== s.name.fr) {
-                  <span class="tile-fr">{{ s.name.fr }}</span>
+                @if (s.waiting !== undefined) {
+                  <span class="wait" [class.quiet]="s.waiting === 0">
+                    @if (s.waiting === 0) {
+                      <strong>{{ t('kiosk.wait.none') }}</strong><span>{{ t('kiosk.wait.nobody') }}</span>
+                    } @else {
+                      <strong>{{ t('kiosk.wait.about', { n: s.estimatedWaitMinutes ?? 0 }) }}</strong><span>{{ tn('kiosk.wait.ahead', s.waiting) }}</span>
+                    }
+                  </span>
                 }
               </span>
             </button>
           }
         </div>
         @if (layout().pages > 1) {
-          <nav class="pager" aria-label="Pages des services">
+          <nav class="pager" [attr.aria-label]="t('kiosk.pager.label')">
             <button type="button" class="pager-btn" [disabled]="page() === 0" (click)="goToPage(-1)">
-              <app-icon name="back" [size]="32" /> Services précédents
+              <app-icon name="back" [size]="32" /> {{ t('kiosk.pager.previous') }}
             </button>
-            <span class="pager-count" aria-live="polite">Page {{ page() + 1 }} sur {{ layout().pages }}</span>
+            <span class="pager-count" aria-live="polite">{{ t('kiosk.pager.count', { page: page() + 1, pages: layout().pages }) }}</span>
             <button type="button" class="pager-btn next" [disabled]="page() === layout().pages - 1" (click)="goToPage(1)">
-              Autres services <app-icon name="back" [size]="32" class="flip" />
+              {{ t('kiosk.pager.next') }} <app-icon name="back" [size]="32" class="flip" />
             </button>
           </nav>
         }
+        <p class="note"><app-icon name="printer" [size]="28" /> {{ t('kiosk.service.note') }}</p>
       }
 
       @case ('priority') {
         <nav class="bar">
-          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> Retour</button>
+          <button type="button" class="back" (click)="back()"><app-icon name="back" [size]="32" /> {{ t('kiosk.back') }}</button>
           <span class="bar-end">
-            @if (speaks()) { <ng-container *ngTemplateOutlet="listen" /> }
+            <ng-container *ngTemplateOutlet="listen" />
             <span class="current-lang">{{ tr(service()!.name, lang()) }}</span>
           </span>
         </nav>
-        <h1 class="question">Êtes-vous dans l’une de ces situations ?</h1>
+        <h1 class="question">{{ t('kiosk.priority.question') }}</h1>
         <div class="priorities">
           <button type="button" class="priority none" [disabled]="busy()" (click)="take('NORMAL')">
             <app-icon name="check" [size]="56" />
             <span class="none-text">
-              <span>Non, prendre mon ticket</span>
-              <small>Aucune de ces situations</small>
+              <span>{{ t('kiosk.priority.none') }}</span>
+              <small>{{ t('kiosk.priority.noneHelp') }}</small>
             </span>
           </button>
-          <p class="yes">Oui, je suis :</p>
+          <p class="yes">{{ t('kiosk.priority.yes') }}</p>
           @for (p of priorities(); track p) {
             <button type="button" class="priority" [class.urgent]="p === 'EMERGENCY'" [disabled]="busy()" (click)="take(p)">
               <app-icon [name]="priorityIcons[p] ?? 'none'" [size]="56" />
-              <span>{{ priorityLabels[p] }}</span>
+              <span>{{ priorityLabel(p) }}</span>
             </button>
           }
         </div>
@@ -120,24 +156,18 @@
               <p class="ticket-service">{{ r.serviceName }}</p>
               <p class="ticket-number">{{ r.number }}</p>
               <p class="ticket-ahead">
-                @if (r.peopleAhead === 0) {
-                  Vous êtes le prochain
-                } @else if (r.peopleAhead === 1) {
-                  1 personne devant vous
-                } @else {
-                  {{ r.peopleAhead }} personnes devant vous
-                }
+                {{ r.peopleAhead === 0 ? t('kiosk.ticket.next') : tn('kiosk.wait.ahead', r.peopleAhead) }}
               </p>
-              <p class="ticket-wait">Attente estimée : {{ r.estimatedWaitMinutes }} min</p>
+              <p class="ticket-wait">{{ t('kiosk.ticket.wait', { n: r.estimatedWaitMinutes }) }}</p>
             </div>
             @if (printFailed()) {
-              <p class="hint warn" role="alert"><app-icon name="printer" [size]="28" /> Le ticket n’a pas pu être imprimé. Notez votre numéro : il sera appelé à l’écran.</p>
+              <p class="hint warn" role="alert"><app-icon name="printer" [size]="28" /> {{ t('kiosk.ticket.notPrinted') }}</p>
             } @else {
-              <p class="hint"><app-icon name="printer" [size]="28" /> Prenez votre ticket. Votre numéro sera appelé à l’écran.</p>
+              <p class="hint"><app-icon name="printer" [size]="28" /> {{ t('kiosk.ticket.take') }}</p>
             }
             <div class="ticket-actions">
-              @if (speaks()) { <ng-container *ngTemplateOutlet="listen" /> }
-              <button type="button" class="done" (click)="home()"><app-icon name="check" [size]="32" /> Terminé</button>
+              <ng-container *ngTemplateOutlet="listen" />
+              <button type="button" class="done" (click)="home()"><app-icon name="check" [size]="32" /> {{ t('kiosk.done') }}</button>
             </div>
           </section>
         }
@@ -145,11 +175,11 @@
 
       @case ('error') {
         <section class="error-screen" role="alert">
-          <h1>Le ticket n’a pas pu être pris</h1>
+          <h1>{{ t('kiosk.error.title') }}</h1>
           <p>{{ error() }}</p>
           <div class="error-actions">
-            <button type="button" class="done" (click)="retry()" [disabled]="busy()">Réessayer</button>
-            <button type="button" class="back" (click)="home()">Accueil</button>
+            <button type="button" class="done" (click)="retry()" [disabled]="busy()">{{ t('kiosk.error.retry') }}</button>
+            <button type="button" class="back" (click)="home()">{{ t('kiosk.error.home') }}</button>
           </div>
         </section>
       }
@@ -157,10 +187,14 @@
   </main>
 } @else {
   <main class="kiosk loading" aria-busy="true">
-    <p>{{ unavailable() ? 'Borne momentanément indisponible. Adressez-vous à l’accueil.' : 'Chargement…' }}</p>
+    @if (unavailable()) {
+      <p>{{ fr('kiosk.unavailable') }}<br /><span lang="en">{{ en('kiosk.unavailable') }}</span></p>
+    } @else {
+      <p>{{ fr('kiosk.loading') }}</p>
+    }
   </main>
 }
 
 <ng-template #listen>
-  <button type="button" class="listen" (click)="replay()"><app-icon name="speaker" [size]="32" /> Réécouter</button>
+  <button type="button" class="listen" (click)="replay()"><app-icon name="speaker" [size]="32" /> {{ t('kiosk.listen') }}</button>
 </ng-template>

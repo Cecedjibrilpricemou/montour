@@ -19,7 +19,7 @@ import {
 } from 'drizzle-orm';
 import {
   InvalidTransitionError,
-  LANGUAGES,
+  UI_LANGUAGES,
   TicketAction,
   estimateWaitMinutes,
   nextStatus,
@@ -796,18 +796,42 @@ export class QueueService {
       .from(services)
       .where(and(eq(services.agencyId, agencyId), eq(services.active, true)))
       .orderBy(asc(services.sortOrder));
+    const ids = list.map((s) => s.id);
+    const waiting = new Map<string, number>();
+    const open = new Map<string, number>();
+    if (ids.length) {
+      const w = await this.db
+        .select({ serviceId: tickets.serviceId, n: count() })
+        .from(tickets)
+        .where(and(inArray(tickets.serviceId, ids), inArray(tickets.status, ['WAITING', 'OFFERED'])))
+        .groupBy(tickets.serviceId);
+      for (const r of w) waiting.set(r.serviceId, Number(r.n));
+      const o = await this.db
+        .select({ serviceId: counterServices.serviceId, n: count() })
+        .from(counters)
+        .innerJoin(counterServices, eq(counterServices.counterId, counters.id))
+        .where(and(inArray(counterServices.serviceId, ids), eq(counters.status, 'OPEN')))
+        .groupBy(counterServices.serviceId);
+      for (const r of o) open.set(r.serviceId, Number(r.n));
+    }
     return {
       agencyId,
       agencyName: agency.name,
-      services: list.map((s) => ({
-        id: s.id,
-        prefix: s.prefix,
-        name: s.name,
-        icon: s.icon,
-        color: s.color,
-      })),
+      services: list.map((s) => {
+        const people = waiting.get(s.id) ?? 0;
+        return {
+          id: s.id,
+          prefix: s.prefix,
+          name: s.name,
+          icon: s.icon,
+          color: s.color,
+          // Pour les tuiles de la borne : l'attente qu'aurait un ticket pris maintenant.
+          waiting: people,
+          estimatedWaitMinutes: estimateWaitMinutes(people, s.avgServiceMinutes, open.get(s.id) ?? 0),
+        };
+      }),
       priorities: rules.priorities,
-      languages: [...LANGUAGES],
+      languages: [...UI_LANGUAGES],
     };
   }
 
@@ -956,7 +980,8 @@ export class QueueService {
       id: r.ticket.id,
       number: r.ticket.number,
       serviceId: r.ticket.serviceId,
-      serviceName: s.name.fr,
+      // Dans la langue choisie à la borne, en français si le service n'est pas traduit.
+      serviceName: (r.ticket.language !== 'fr' && s.name[r.ticket.language]) || s.name.fr,
       priority: r.ticket.priority,
       peopleAhead: r.peopleAhead,
       estimatedWaitMinutes: r.estimatedWaitMinutes,

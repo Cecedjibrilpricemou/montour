@@ -78,7 +78,8 @@ class Builder {
 
 /** Ticket court de la borne : agence, numéro en très grand, service, heure, coupe. */
 export function encodeTicket(t: PrintableTicket, now: Date = new Date(t.createdAt)): Uint8Array {
-  const date = now.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  const locale = t.language === 'en' ? 'en-GB' : 'fr-FR';
+  const date = now.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
   return new Builder()
     .raw(ESC, 0x40) // initialisation
     .raw(ESC, 0x74, CP858_TABLE)

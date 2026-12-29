@@ -32,7 +32,7 @@ describe('Borne : je viens voir quelqu’un (sans rendez-vous)', () => {
   let fixture: ComponentFixture<KioskPage>;
   let http: HttpTestingController;
   let el: HTMLElement;
-  const voice = { speak: vi.fn(), stop: vi.fn() };
+  const voice = { speak: vi.fn(), stop: vi.fn(), use: vi.fn() };
 
   const flush = async () => {
     await Promise.resolve();
@@ -104,7 +104,7 @@ describe('Borne : je viens voir quelqu’un (sans rendez-vous)', () => {
 
   it('accueil : « Je viens voir quelqu’un » à côté de « J’ai un rendez-vous » ; la liste des personnes s’affiche', async () => {
     expect(button(/J’ai un rendez-vous/)).toBeTruthy();
-    expect(button(/Je viens voir quelqu’un/).textContent).toContain('Sans rendez-vous');
+    expect(button(/Je viens voir quelqu’un/).textContent).toContain('I’m here to see someone');
     await open();
     expect(h1()).toBe('Qui venez-vous voir ?');
     expect(el.textContent).toContain('Étape 1 sur 4');

@@ -10,6 +10,8 @@ export interface PrintableTicket {
   estimatedWaitMinutes: number;
   /** Date ISO de prise du ticket. */
   createdAt: string;
+  /** Langue choisie à la borne : celle de la date imprimée (français par défaut). */
+  language?: 'fr' | 'en';
 }
 
 export interface KioskBridge {
