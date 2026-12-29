@@ -109,6 +109,7 @@ export class VisitAnswerPageDto {
   @ApiProperty({ enum: ['INVITED', 'WALK_IN'] }) kind: VisitKind;
   @ApiProperty({ enum: VISIT_STATUSES }) status: VisitStatus;
   @ApiProperty() hostName: string;
+  @ApiProperty({ enum: ['fr', 'en'], description: 'Langue de l’interface choisie par l’hôte' }) language: string;
   @ApiProperty({ format: 'uuid', description: 'Agence : couleurs du client sur la page' }) agencyId: string;
   @ApiProperty() agencyName: string;
   @ApiPropertyOptional({ nullable: true, description: 'Heure prévue (rendez-vous) ; null sans rendez-vous' }) scheduledAt: Date | null;

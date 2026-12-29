@@ -207,6 +207,8 @@ export interface VisitAnswerPage {
   kind: 'INVITED' | 'WALK_IN';
   status: VisitStatus;
   hostName: string;
+  /** Langue de l'interface choisie par l'hôte. */
+  language?: UiLanguage;
   agencyId: string;
   agencyName: string;
   scheduledAt: string | null;
@@ -293,6 +295,15 @@ export interface Ticket {
   calledAt: string | null;
   servingAt: string | null;
   closedAt: string | null;
+}
+
+/** Poste agent : la file des services de son guichet, les prochains, sa journée. */
+export interface AgentDesk {
+  queue: { serviceId: string; prefix: string; color: string; waiting: number; oldestAt: string | null }[];
+  next: { number: string; serviceId: string; priority: TicketPriority; createdAt: string }[];
+  servedToday: number;
+  /** Durée moyenne de service, en minutes ; null sans client servi. */
+  averageMinutes: number | null;
 }
 
 export interface Call {

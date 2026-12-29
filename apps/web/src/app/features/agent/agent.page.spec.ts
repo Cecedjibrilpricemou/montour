@@ -8,7 +8,8 @@ import { AuthStore } from '../../core/auth.store';
 import { SOCKET_FACTORY } from '../../core/realtime';
 import { Announcer } from '../../core/announcer';
 import { FakeSocket, fakeSocketFactory } from '../../../testing/fake-socket';
-import type { Counter, ServiceAdmin, Ticket } from '../../core/models';
+import type { AgentDesk, Counter, ServiceAdmin, Ticket } from '../../core/models';
+import { I18n } from '../../core/i18n';
 
 const ME = 'u-agent';
 const COUNTERS: Counter[] = [
@@ -27,7 +28,7 @@ const svc = (id: string, prefix: string, fr: string): ServiceAdmin => ({
   active: true,
   sortOrder: 0,
 });
-const SERVICES: ServiceAdmin[] = [svc('s-c', 'C', 'Caisse'), svc('s-k', 'K', 'Crédit'), { ...svc('s-x', 'X', 'Fermé'), active: false }];
+const SERVICES: ServiceAdmin[] = [{ ...svc('s-c', 'C', 'Caisse'), name: { fr: 'Caisse', en: 'Cash desk' } }, svc('s-k', 'K', 'Crédit'), { ...svc('s-x', 'X', 'Fermé'), active: false }];
 const ticket = (over: Partial<Ticket> = {}): Ticket => ({
   id: 't1',
   agencyId: 'a1',
@@ -47,6 +48,20 @@ const ticket = (over: Partial<Ticket> = {}): Ticket => ({
   closedAt: null,
   ...over,
 });
+
+const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+const DESK: AgentDesk = {
+  queue: [
+    { serviceId: 's-c', prefix: 'C', color: '#1f6feb', waiting: 2, oldestAt: minutesAgo(14) },
+    { serviceId: 's-k', prefix: 'K', color: '#8a6d00', waiting: 1, oldestAt: minutesAgo(6) },
+  ],
+  next: [
+    { number: 'C-046', serviceId: 's-c', priority: 'NORMAL', createdAt: minutesAgo(14) },
+    { number: 'K-012', serviceId: 's-k', priority: 'PREGNANT', createdAt: minutesAgo(6) },
+  ],
+  servedToday: 23,
+  averageMinutes: 4,
+};
 
 describe('Poste agent (slides 3 et 6)', () => {
   let fixture: ComponentFixture<AgentPage>;
@@ -71,7 +86,7 @@ describe('Poste agent (slides 3 et 6)', () => {
     await flush();
   };
 
-  const setup = async (counters = COUNTERS, current: Ticket | null = null) => {
+  const setup = async (counters = COUNTERS, current: Ticket | null = null, desk: AgentDesk = DESK) => {
     sockets = [];
     localStorage.clear();
     TestBed.configureTestingModule({
@@ -100,6 +115,13 @@ describe('Poste agent (slides 3 et 6)', () => {
     http.expectOne('/api/agencies/a1/reject-reasons').flush([{ id: 'r1', label: 'Dossier incomplet' }]);
     http.expectOne('/api/agencies/a1/services').flush(SERVICES);
     http.expectOne('/api/agent/current').flush(current);
+    http.expectOne('/api/agent/desk').flush(desk);
+    await flush();
+  };
+  /** Le panneau de la file est relu après chaque action réussie. */
+  const flushDesk = () => http.match('/api/agent/desk').forEach((r) => r.flush(DESK));
+  const key = async (k: string) => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
     await flush();
   };
 
@@ -120,7 +142,10 @@ describe('Poste agent (slides 3 et 6)', () => {
     await flush();
   };
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    flushDesk();
+    http.verify();
+  });
 
   it("sans guichet : propose d'ouvrir un guichet libre, pas celui d'un collègue", async () => {
     await setup();
@@ -142,6 +167,8 @@ describe('Poste agent (slides 3 et 6)', () => {
     expect(toasts('error')).toEqual(['C-045 : client non accepté — Ce ticket a été proposé à un autre agent']);
     http.expectOne('/api/agencies/a1/counters').flush([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }, COUNTERS[1]]);
     http.expectOne('/api/agent/current').flush(null);
+    await flush();
+    flushDesk();
     await flush();
     expect(el.textContent).not.toContain('Une personne vous attend');
   });
@@ -315,6 +342,81 @@ describe('Poste agent (slides 3 et 6)', () => {
     http.expectOne('/api/agencies/a1/counters').flush([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }]);
     http.expectOne('/api/agent/current').flush(null);
     await flush();
+    flushDesk();
+    await flush();
     expect(el.textContent).not.toContain('Hors ligne');
+  });
+
+  it('panneau de la file : personnes par service, plus longue attente, prochains dans l’ordre, journée', async () => {
+    await setup([{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }]);
+    const queue = el.querySelector('[data-testid=my-queue]')!.textContent!;
+    expect(queue).toContain('Ma file');
+    expect(queue).toContain('3 personnes');
+    expect(queue).toContain('Plus longue attente 14 min');
+    expect(el.querySelector('[data-testid=my-queue] .n.late')!.textContent!.trim()).toBe('2');
+    const next = el.querySelector('[data-testid=next]')!.textContent!;
+    expect(next.indexOf('C-046')).toBeLessThan(next.indexOf('K-012'));
+    expect(next).toContain('Femme enceinte');
+    const day = el.querySelector('[data-testid=day]')!.textContent!;
+    expect(day).toContain('23');
+    expect(day).toContain('4 min');
+  });
+
+  it('client au guichet : chrono, faits, parcours du ticket et prochain pour l’agent', async () => {
+    const calledAt = minutesAgo(3);
+    await setup(
+      [{ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME }],
+      ticket({ status: 'SERVING', callCount: 1, agentId: ME, offeredToUserId: null, priority: 'ELDERLY', createdAt: minutesAgo(15), calledAt, servingAt: calledAt }),
+    );
+    expect(el.textContent).toContain('Au guichet depuis');
+    expect(el.textContent).toContain('Personne âgée, passe en priorité');
+    expect(el.querySelector('.facts')!.textContent).toContain('12 min');
+    expect(el.querySelector('.facts')!.textContent).toContain('1 fois');
+    expect(el.querySelector('.facts')!.textContent).toContain('C-046');
+    const steps = [...el.querySelectorAll('.rail .st')];
+    expect(steps.map((s) => s.className.includes('done'))).toEqual([true, true, false, false]);
+    expect(steps[2]!.getAttribute('aria-current')).toBe('step');
+  });
+
+  it('raccourcis clavier : Entrée accepte, R rappelle, A marque absent ; rien pendant un formulaire', async () => {
+    await setup();
+    await openCounter();
+    flushDesk();
+    await offer();
+    await key('Enter');
+    http.expectOne('/api/tickets/t1/accept').flush(ticket({ status: 'CALLED', callCount: 1, agentId: ME, offeredToUserId: null, calledAt: new Date().toISOString() }));
+    await flush();
+    flushDesk();
+    await key('r');
+    http.expectOne('/api/tickets/t1/recall').flush(ticket({ status: 'CALLED', callCount: 2, agentId: ME, offeredToUserId: null }));
+    await flush();
+    flushDesk();
+    await click('Mettre en attente');
+    await key('a');
+    http.expectNone('/api/tickets/t1/no-show');
+    await click('Retour');
+    await key('a');
+    http.expectOne('/api/tickets/t1/no-show').flush(ticket({ status: 'NO_SHOW' }));
+    await flush();
+  });
+
+  it('interface en anglais : textes, nom anglais du service, notifications', async () => {
+    await setup();
+    TestBed.inject(I18n).use('en');
+    await flush();
+    expect(el.textContent).toContain('Choose your counter');
+    await click('Open Guichet 1');
+    http.expectOne('/api/counters/c1/open').flush({ ...COUNTERS[0], status: 'OPEN', currentAgentId: ME });
+    await flush();
+    expect(toasts('success')).toEqual(['Guichet 1 open — Customers for your services will now be offered to you.']);
+    expect(el.textContent).toContain('Waiting for the next customer');
+    expect(el.textContent).toContain('My queue');
+    expect(el.textContent).toContain('Longest wait 14 min');
+    await offer(ticket({ language: 'en' }));
+    expect(el.textContent).toContain('Someone is waiting for you');
+    expect(el.textContent).toContain('Cash desk');
+    expect(el.textContent).toContain('in English');
+    expect(button('Accept')).toBeDefined();
+    expect(button('Reject')).toBeDefined();
   });
 });

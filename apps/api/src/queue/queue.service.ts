@@ -1002,6 +1002,78 @@ export class QueueService {
     return t ?? null;
   }
 
+  /**
+   * Poste agent : personnes en attente dans les services de son guichet (et depuis quand),
+   * trois prochains dans l'ordre de passage, clients servis aujourd'hui et durée moyenne.
+   */
+  async agentDesk(agentId: string) {
+    const [me] = await this.db
+      .select({ agencyId: users.agencyId, timezone: agencies.timezone })
+      .from(users)
+      .leftJoin(agencies, eq(agencies.id, users.agencyId))
+      .where(eq(users.id, agentId));
+    const empty = { queue: [], next: [], servedToday: 0, averageMinutes: null as number | null };
+    if (!me?.agencyId) return empty;
+
+    const day = serviceDayOf(new Date(), me.timezone ?? 'Africa/Conakry');
+    const [served] = await this.db
+      .select({
+        n: count(),
+        avg: sql<string | null>`round(avg(extract(epoch from ${ticketSteps.closedAt} - ${ticketSteps.servingAt}) / 60)::numeric, 1)`,
+      })
+      .from(ticketSteps)
+      .innerJoin(tickets, eq(tickets.id, ticketSteps.ticketId))
+      .where(
+        and(
+          eq(ticketSteps.agentId, agentId),
+          eq(ticketSteps.outcome, 'DONE'),
+          eq(tickets.agencyId, me.agencyId),
+          eq(tickets.serviceDay, day),
+        ),
+      );
+    const servedToday = Number(served?.n ?? 0);
+    const averageMinutes = servedToday && served?.avg != null ? Number(served.avg) : null;
+
+    const [counter] = await this.db
+      .select({ id: counters.id })
+      .from(counters)
+      .where(and(eq(counters.currentAgentId, agentId), inArray(counters.status, ['OPEN', 'PAUSED'])));
+    if (!counter) return { ...empty, servedToday, averageMinutes };
+
+    const list = await this.db
+      .select({ id: services.id, prefix: services.prefix, color: services.color })
+      .from(services)
+      .innerJoin(counterServices, eq(counterServices.serviceId, services.id))
+      .where(and(eq(counterServices.counterId, counter.id), eq(services.active, true)))
+      .orderBy(asc(services.sortOrder));
+    const ids = list.map((s) => s.id);
+    // Le ticket proposé à l'agent est déjà sur son poste : il ne compte plus dans sa file.
+    const rows = ids.length
+      ? await this.db
+          .select()
+          .from(tickets)
+          .where(
+            and(
+              inArray(tickets.serviceId, ids),
+              or(
+                eq(tickets.status, 'WAITING'),
+                and(eq(tickets.status, 'OFFERED'), sql`${tickets.offeredToUserId} is distinct from ${agentId}`),
+              ),
+            ),
+          )
+      : [];
+    const rules = await this.rulesOf(this.db, me.agencyId);
+    const queue = list.map((s) => {
+      const mine = rows.filter((t) => t.serviceId === s.id);
+      const oldest = mine.reduce<Date | null>((o, t) => (!o || t.createdAt < o ? t.createdAt : o), null);
+      return { serviceId: s.id, prefix: s.prefix, color: s.color, waiting: mine.length, oldestAt: oldest?.toISOString() ?? null };
+    });
+    const next = sortQueue(rows.filter((t) => t.status === 'WAITING'), new Date(), rules.priorityBonus)
+      .slice(0, 3)
+      .map((t) => ({ number: t.number, serviceId: t.serviceId, priority: t.priority, createdAt: t.createdAt.toISOString() }));
+    return { queue, next, servedToday, averageMinutes };
+  }
+
   /** Reçu imprimé et renvoyé à la borne. */
   async toReceipt(r: TakeTicketResult) {
     const [s] = await this.db

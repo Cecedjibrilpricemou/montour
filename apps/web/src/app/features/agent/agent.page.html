@@ -2,29 +2,29 @@
   <div class="where">
     @if (counter(); as c) {
       <h1>{{ c.label }}</h1>
-      <span class="state" [class.paused]="c.status === 'PAUSED'"><span class="dot"></span>{{ c.status === 'PAUSED' ? 'En pause' : 'Ouvert' }}</span>
-      @if (servicePrefixes(c); as p) { <span class="lines" [attr.aria-label]="'Services ' + p">@for (l of p.split(' '); track l) {<span class="svc" [style.background]="lineColor(l)">{{ l }}</span>}</span> }
+      <span class="state" [class.paused]="c.status === 'PAUSED'"><span class="dot"></span>{{ t(c.status === 'PAUSED' ? 'agent.status.PAUSED' : 'agent.status.OPEN') }}</span>
+      @if (servicePrefixes(c); as p) { <span class="lines" [attr.aria-label]="t('agent.services', { list: p })">@for (l of p.split(' '); track l) {<span class="svc" [style.background]="lineColor(l)">{{ l }}</span>}</span> }
     } @else {
-      <h1>Poste agent</h1>
+      <h1>{{ t('agent.title') }}</h1>
     }
     @if (!connected()) {
-      <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> Hors ligne, reconnexion…</span>
+      <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> {{ t('agent.offline') }}</span>
     }
   </div>
-  @if (counter(); as c) {
-    <div class="tools">
+  <div class="tools">
+    @if (counter(); as c) {
       @if (c.status === 'PAUSED') {
-        <button class="btn btn-primary" type="button" (click)="resume()" [disabled]="busy()"><app-icon name="play" [size]="18" /> Reprendre</button>
+        <button class="btn btn-primary" type="button" (click)="resume()" [disabled]="busy()"><app-icon name="play" [size]="18" /> {{ t('agent.resume') }}</button>
       } @else {
         <button class="btn" type="button" (click)="pause()" [disabled]="busy() || engaged()">
-          <app-icon name="pause" [size]="18" /> Pause
+          <app-icon name="pause" [size]="18" /> {{ t('agent.pause') }}
         </button>
       }
       <button class="btn" type="button" (click)="closeCounter()" [disabled]="busy() || engaged()">
-        <app-icon name="door" [size]="18" /> Fermer le guichet
+        <app-icon name="door" [size]="18" /> {{ t('agent.closeCounter') }}
       </button>
-    </div>
-  }
+    }
+  </div>
 </header>
 
 <div class="desk" aria-live="polite">
@@ -36,165 +36,221 @@
     <div class="loading" aria-busy="true"><span class="skeleton" style="height: 2.4rem; width: 40%"></span><span class="skeleton" style="height: 4.5rem"></span><span class="skeleton" style="height: 4.5rem"></span></div>
   } @else if (!counter()) {
     <section class="choose">
-      <h2>Choisissez votre guichet</h2>
+      <h2>{{ t('agent.choose.title') }}</h2>
       @if (freeCounters().length) {
-        <p class="quiet">Le guichet choisi s’ouvre à votre nom ; les clients de ses services vous seront proposés.</p>
+        <p class="quiet">{{ t('agent.choose.help') }}</p>
         <ul>
           @for (c of freeCounters(); track c.id) {
             <li>
-              <button class="counter" type="button" (click)="openCounter(c)" [disabled]="busy()"><span class="label">Ouvrir {{ c.label }}</span><app-icon name="chevron-right" [size]="22" /></button>
-              <span class="lines" [attr.aria-label]="'Services ' + servicePrefixes(c)">@for (l of servicePrefixes(c).split(' '); track l) { @if (l) {<span class="svc" [style.background]="lineColor(l)">{{ l }}</span>} }</span>
+              <button class="counter" type="button" (click)="openCounter(c)" [disabled]="busy()"><span class="label">{{ t('agent.choose.open', { label: c.label }) }}</span><app-icon name="chevron-right" [size]="22" /></button>
+              <span class="lines" [attr.aria-label]="t('agent.services', { list: servicePrefixes(c) })">@for (l of servicePrefixes(c).split(' '); track l) { @if (l) {<span class="svc" [style.background]="lineColor(l)">{{ l }}</span>} }</span>
             </li>
           }
         </ul>
       } @else {
-        <div class="empty panel"><app-icon name="door" [size]="36" /><strong>Tous les guichets sont occupés</strong><span>Demandez au chef d’agence d’en libérer un.</span></div>
+        <div class="empty panel"><app-icon name="door" [size]="36" /><strong>{{ t('agent.choose.noneTitle') }}</strong><span>{{ t('agent.choose.noneHelp') }}</span></div>
       }
     </section>
-  } @else if (counter()!.status === 'PAUSED' && !ticket()) {
-    <section class="idle">
-      <app-icon name="pause" [size]="40" />
-      <p class="headline">Guichet en pause</p>
-      <p class="quiet">Aucun client ne vous est proposé. Appuyez sur « Reprendre » pour recevoir le suivant.</p>
-    </section>
-  } @else if (ticket(); as t) {
-    <section class="ticket" [class.offer]="t.status === 'OFFERED'">
-      @switch (t.status) {
-        @case ('OFFERED') {
-          <p class="kicker"><app-icon name="bell" [size]="22" /> Une personne vous attend</p>
-        }
-        @case ('CALLED') {
-          <p class="kicker">Appel {{ t.callCount }} sur {{ maxCalls }}</p>
-        }
-        @case ('SERVING') {
-          <p class="kicker">Au guichet</p>
-        }
-      }
-      <p class="number">{{ t.number }}</p>
-      <p class="service">{{ serviceName(t.serviceId) }}</p>
-      @if (t.priority !== 'NORMAL') {
-        <p class="priority" [class.emergency]="t.priority === 'EMERGENCY'">{{ priorityLabels[t.priority] }}</p>
-      }
-
-      @if (t.status === 'OFFERED') {
-        <div class="countdown" role="timer" [attr.aria-label]="secondsLeft() + ' secondes pour répondre'">
-          <span class="track"><span class="fill" [style.transform]="'scaleX(' + offerShare() + ')'"></span></span>
-          <span class="secs">{{ secondsLeft() }} s</span>
-        </div>
-      }
-    </section>
-
-    <section class="actions">
-      @if (holding()) {
-        <form class="reject" (submit)="$event.preventDefault(); hold()">
-          <h2>Mettre {{ t.number }} en attente</h2>
-          <p class="quiet">Le client garde sa place. L’accueil ou le chef d’agence le remettra en file.</p>
-          <div class="field">
-            <label for="hold-comment">Motif (facultatif)</label>
-            <textarea id="hold-comment" name="holdComment" rows="2" maxlength="500" [value]="holdComment()" (input)="holdComment.set(val($event))"></textarea>
+  } @else {
+    <div class="work">
+      @if (counter()!.status === 'PAUSED' && !ticket()) {
+        <section class="idle">
+          <app-icon name="pause" [size]="40" />
+          <p class="headline">{{ t('agent.paused.title') }}</p>
+          <p class="quiet">{{ t('agent.paused.help') }}</p>
+        </section>
+      } @else if (ticket(); as tk) {
+        <section class="current" [class.offer]="tk.status === 'OFFERED'">
+          <div class="band">
+            <app-flaps class="number" [value]="tk.number" />
+            <div class="who">
+              @switch (tk.status) {
+                @case ('OFFERED') { <p class="kicker"><app-icon name="bell" [size]="20" /> {{ t('agent.offered') }}</p> }
+                @case ('CALLED') { <p class="kicker">{{ t('agent.call', { n: tk.callCount, max: maxCalls }) }}</p> }
+                @case ('SERVING') { <p class="kicker">{{ t('agent.serving') }}</p> }
+              }
+              <p class="service">@if (service(tk.serviceId); as s) {<span class="letter" [style.background]="s.color">{{ s.prefix }}</span>}{{ serviceName(tk.serviceId) }}</p>
+              <p class="sub">{{ t('agent.takenAt', { time: time(tk.createdAt), language: ticketLanguage(tk) }) }}</p>
+              @if (tk.priority !== 'NORMAL') {
+                <p class="prio" [class.emergency]="tk.priority === 'EMERGENCY'">{{ t('agent.priority', { label: priorityLabel(tk.priority) }) }}</p>
+              }
+            </div>
+            @if (clock(); as k) {
+              <div class="timer" role="timer"><small>{{ k.label }}</small><b>{{ k.value }}</b></div>
+            }
+            @if (tk.status === 'OFFERED') {
+              <div class="countdown" role="timer" [attr.aria-label]="t('agent.secondsLeft', { n: secondsLeft() })">
+                <span class="track"><span class="fill" [style.transform]="'scaleX(' + offerShare() + ')'"></span></span>
+                <span class="secs">{{ secondsLeft() }} s</span>
+              </div>
+            }
           </div>
-          <div class="row">
-            <button class="btn btn-primary" type="submit" [disabled]="busy()">Confirmer la mise en attente</button>
-            <button class="btn" type="button" (click)="holding.set(false)">Retour</button>
+
+          <dl class="facts">
+            <div><dt>{{ t('agent.facts.waited') }}</dt><dd>{{ t('agent.minutes', { n: waited() }) }}</dd></div>
+            <div><dt>{{ t('agent.facts.called') }}</dt><dd>{{ tn('agent.calledTimes', tk.callCount) }}</dd></div>
+            <div><dt>{{ t('agent.facts.next') }}</dt><dd>{{ next()[0]?.number ?? '—' }}</dd></div>
+          </dl>
+
+          <div class="path">
+            <h3>{{ t('agent.path.title') }}</h3>
+            <ol class="rail" [style.--share]="pathShare()">
+              @for (s of path(); track $index) {
+                <li class="st" [class.done]="s.done" [class.on]="s.on" [attr.aria-current]="s.on ? 'step' : null"><i aria-hidden="true"></i><b>{{ s.time }}</b>{{ s.label }}</li>
+              }
+            </ol>
           </div>
-        </form>
-      } @else {
-      @switch (t.status) {
-        @case ('OFFERED') {
-          @if (!rejecting()) {
-            <button class="btn btn-ok big" type="button" (click)="accept()" [disabled]="busy()">
-              <app-icon name="check" [size]="22" /> Accepter
-            </button>
-            <button class="btn big" type="button" (click)="rejecting.set(true)" [disabled]="busy()">
-              <app-icon name="close" [size]="22" /> Rejeter
-            </button>
-          } @else {
-            <form class="reject" (submit)="$event.preventDefault(); confirmReject()">
-              <h2>Rejeter {{ t.number }}</h2>
+
+          @if (holding()) {
+            <form class="reject" (submit)="$event.preventDefault(); hold()">
+              <h2>{{ t('agent.holdForm.title', { number: tk.number }) }}</h2>
+              <p class="quiet">{{ t('agent.holdForm.help') }}</p>
               <div class="field">
-                <label for="reason">Motif</label>
+                <label for="hold-comment">{{ t('agent.holdForm.comment') }}</label>
+                <textarea id="hold-comment" name="holdComment" rows="2" maxlength="500" [value]="holdComment()" (input)="holdComment.set(val($event))"></textarea>
+              </div>
+              <div class="row">
+                <button class="btn btn-primary" type="submit" [disabled]="busy()">{{ t('agent.holdForm.confirm') }}</button>
+                <button class="btn" type="button" (click)="holding.set(false)">{{ t('common.back') }}</button>
+              </div>
+            </form>
+          } @else if (rejecting()) {
+            <form class="reject" (submit)="$event.preventDefault(); confirmReject()">
+              <h2>{{ t('agent.rejectForm.title', { number: tk.number }) }}</h2>
+              <div class="field">
+                <label for="reason">{{ t('agent.rejectForm.reason') }}</label>
                 <select id="reason" name="reason" [value]="reasonId()" (change)="reasonId.set(val($event))">
-                  <option value="">Autre motif</option>
+                  <option value="">{{ t('agent.rejectForm.other') }}</option>
                   @for (r of reasons(); track r.id) {
                     <option [value]="r.id">{{ r.label }}</option>
                   }
                 </select>
               </div>
               <div class="field">
-                <label for="comment">Commentaire (obligatoire)</label>
+                <label for="comment">{{ t('agent.rejectForm.comment') }}</label>
                 <textarea id="comment" name="comment" rows="2" maxlength="500" required [value]="comment()" (input)="comment.set(val($event))"></textarea>
               </div>
               <fieldset>
-                <legend>Que devient le client ?</legend>
-                @for (o of outcomes; track o.value) {
+                <legend>{{ t('agent.rejectForm.outcome') }}</legend>
+                @for (o of outcomes; track o) {
                   <label class="choice">
-                    <input type="radio" name="outcome" [value]="o.value" [checked]="outcome() === o.value" (change)="outcome.set(o.value)" />
-                    {{ o.label }}
+                    <input type="radio" name="outcome" [value]="o" [checked]="outcome() === o" (change)="outcome.set(o)" />
+                    {{ t($any('agent.outcome.' + o)) }}
                   </label>
                 }
               </fieldset>
               @if (outcome() === 'TRANSFER') {
                 <div class="field">
-                  <label for="target">Service de destination</label>
+                  <label for="target">{{ t('agent.target') }}</label>
                   <select id="target" name="target" [value]="target()" (change)="target.set(val($event))">
-                    <option value="">Choisir un service</option>
+                    <option value="">{{ t('agent.target.choose') }}</option>
                     @for (s of transferTargets(); track s.id) {
-                      <option [value]="s.id">{{ s.prefix }} : {{ s.name.fr }}</option>
+                      <option [value]="s.id">{{ s.prefix }} : {{ serviceName(s.id) }}</option>
                     }
                   </select>
                 </div>
               }
               <div class="row">
-                <button class="btn btn-primary" type="submit" [disabled]="busy() || !rejectValid()">Confirmer le rejet</button>
-                <button class="btn" type="button" (click)="rejecting.set(false)">Retour</button>
+                <button class="btn btn-primary" type="submit" [disabled]="busy() || !rejectValid()">{{ t('agent.rejectForm.confirm') }}</button>
+                <button class="btn" type="button" (click)="rejecting.set(false)">{{ t('common.back') }}</button>
               </div>
             </form>
-          }
-        }
-        @case ('CALLED') {
-          <button class="btn btn-ok big" type="button" (click)="start()" [disabled]="busy()">
-            <app-icon name="check" [size]="22" /> Le client est là
-          </button>
-          <button class="btn big" type="button" (click)="recall()" [disabled]="busy() || !canRecall()">
-            <app-icon name="speaker" [size]="22" /> Rappeler
-          </button>
-          <button class="btn big" type="button" (click)="startHold()" [disabled]="busy()">Mettre en attente</button>
-          <button class="btn btn-danger big" type="button" (click)="noShow()" [disabled]="busy()">Absent</button>
-        }
-        @case ('SERVING') {
-          @if (!transferring()) {
-            <button class="btn btn-ok big" type="button" (click)="finish()" [disabled]="busy()">
-              <app-icon name="check" [size]="22" /> Terminer
-            </button>
-            <button class="btn big" type="button" (click)="startTransfer()" [disabled]="busy() || !transferTargets().length">Transférer</button>
-            <button class="btn big" type="button" (click)="startHold()" [disabled]="busy()">Mettre en attente</button>
-          } @else {
+          } @else if (transferring()) {
             <form class="reject" (submit)="$event.preventDefault(); transfer()">
-              <h2>Transférer {{ t.number }}</h2>
+              <h2>{{ t('agent.transferForm.title', { number: tk.number }) }}</h2>
               <div class="field">
-                <label for="transfer-target">Service de destination</label>
+                <label for="transfer-target">{{ t('agent.target') }}</label>
                 <select id="transfer-target" name="target" [value]="target()" (change)="target.set(val($event))">
-                  <option value="">Choisir un service</option>
+                  <option value="">{{ t('agent.target.choose') }}</option>
                   @for (s of transferTargets(); track s.id) {
-                    <option [value]="s.id">{{ s.prefix }} : {{ s.name.fr }}</option>
+                    <option [value]="s.id">{{ s.prefix }} : {{ serviceName(s.id) }}</option>
                   }
                 </select>
               </div>
               <div class="row">
-                <button class="btn btn-primary" type="submit" [disabled]="busy() || !target()">Confirmer le transfert</button>
-                <button class="btn" type="button" (click)="transferring.set(false)">Retour</button>
+                <button class="btn btn-primary" type="submit" [disabled]="busy() || !target()">{{ t('agent.transferForm.confirm') }}</button>
+                <button class="btn" type="button" (click)="transferring.set(false)">{{ t('common.back') }}</button>
               </div>
             </form>
+          } @else {
+            <div class="actions">
+              @switch (tk.status) {
+                @case ('OFFERED') {
+                  <button class="act primary" type="button" aria-keyshortcuts="Enter" (click)="accept()" [disabled]="busy()">
+                    <span class="k"><app-icon name="check" [size]="22" /> {{ t('agent.accept') }}</span><kbd aria-hidden="true">{{ t('agent.key.enter') }}</kbd>
+                  </button>
+                  <button class="act" type="button" (click)="rejecting.set(true)" [disabled]="busy()">
+                    <span class="k"><app-icon name="close" [size]="20" /> {{ t('agent.reject') }}</span>
+                  </button>
+                }
+                @case ('CALLED') {
+                  <button class="act primary" type="button" aria-keyshortcuts="Enter" (click)="start()" [disabled]="busy()">
+                    <span class="k"><app-icon name="check" [size]="22" /> {{ t('agent.present') }}</span><kbd aria-hidden="true">{{ t('agent.key.enter') }}</kbd>
+                  </button>
+                  <button class="act" type="button" aria-keyshortcuts="R" (click)="recall()" [disabled]="busy() || !canRecall()">
+                    <span class="k"><app-icon name="speaker" [size]="20" /> {{ t('agent.recall') }}</span><kbd aria-hidden="true">R</kbd>
+                  </button>
+                  <button class="act" type="button" (click)="startHold()" [disabled]="busy()">
+                    <span class="k"><app-icon name="pause" [size]="20" /> {{ t('agent.hold') }}</span>
+                  </button>
+                  <button class="act absent" type="button" aria-keyshortcuts="A" (click)="noShow()" [disabled]="busy()">
+                    <span class="k"><app-icon name="close" [size]="20" /> {{ t('agent.noShow') }}</span><kbd aria-hidden="true">A</kbd>
+                  </button>
+                }
+                @case ('SERVING') {
+                  <button class="act primary" type="button" aria-keyshortcuts="Enter" (click)="finish()" [disabled]="busy()">
+                    <span class="k"><app-icon name="check" [size]="22" /> {{ t('agent.finish') }}</span><kbd aria-hidden="true">{{ t('agent.key.enter') }}</kbd>
+                  </button>
+                  <button class="act" type="button" aria-keyshortcuts="T" (click)="startTransfer()" [disabled]="busy() || !transferTargets().length">
+                    <span class="k"><app-icon name="transfer" [size]="20" /> {{ t('agent.transfer') }}</span><kbd aria-hidden="true">T</kbd>
+                  </button>
+                  <button class="act" type="button" (click)="startHold()" [disabled]="busy()">
+                    <span class="k"><app-icon name="pause" [size]="20" /> {{ t('agent.hold') }}</span>
+                  </button>
+                }
+              }
+            </div>
+            @if (tk.status === 'CALLED') {
+              <p class="note">{{ t('agent.note.called', { language: ticketLanguage(tk) }) }}</p>
+            }
           }
-        }
+        </section>
+      } @else {
+        <section class="idle waiting">
+          <span class="pulse" aria-hidden="true"><app-icon name="bell" [size]="34" /></span>
+          <p class="headline">{{ t('agent.idle.title') }}</p>
+          <p class="quiet">{{ t('agent.idle.help') }}</p>
+        </section>
       }
-      }
-    </section>
-  } @else {
-    <section class="idle waiting">
-      <span class="pulse" aria-hidden="true"><app-icon name="bell" [size]="34" /></span>
-      <p class="headline">En attente du prochain client</p>
-      <p class="quiet">Le prochain client vous sera proposé ici, avec un signal sonore.</p>
-    </section>
+
+      <aside class="side">
+        <section class="card" data-testid="my-queue">
+          <h2>{{ t('agent.queue.title') }} <span>{{ tn('agent.queue.people', queueTotal()) }}</span></h2>
+          @for (q of queue(); track q.serviceId) {
+            <div class="q">
+              <span class="letter" [style.background]="q.color">{{ q.prefix }}</span>
+              <div><b>{{ q.name }}</b><small>{{ q.help }}</small></div>
+              <span class="n" [class.late]="q.late">{{ q.waiting }}</span>
+            </div>
+          }
+        </section>
+        <section class="card" data-testid="next">
+          <h2>{{ t('agent.next.title') }} <span>{{ t('agent.next.order') }}</span></h2>
+          @for (n of next(); track n.number) {
+            <div class="next">
+              <b>{{ n.number }}</b>
+              <span>{{ n.service }} @if (n.tag) {<span class="tag">{{ n.tag }}</span>}</span>
+              <em>{{ t('agent.minutes', { n: n.minutes }) }}</em>
+            </div>
+          } @empty {
+            <p class="none">{{ t('agent.next.none') }}</p>
+          }
+        </section>
+        <section class="card day" data-testid="day">
+          <div><small>{{ t('agent.day.served') }}</small><b>{{ desk()?.servedToday ?? 0 }}</b></div>
+          <div><small>{{ t('agent.day.average') }}</small><b>{{ desk()?.averageMinutes != null ? t('agent.minutes', { n: desk()!.averageMinutes! }) : '—' }}</b></div>
+        </section>
+      </aside>
+    </div>
   }
 </div>

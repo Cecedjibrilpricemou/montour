@@ -1,10 +1,10 @@
 <header class="context">
   <div>
-    <h1>Mes visiteurs</h1>
-    <p class="lead">Annoncez vos visiteurs : leur carte à QR code part par e-mail. À leur arrivée, vous êtes prévenu ici et par e-mail.</p>
+    <h1>{{ t('visitors.title') }}</h1>
+    <p class="lead">{{ t('visitors.lead') }}</p>
   </div>
   @if (!creating()) {
-    <button class="btn btn-primary" type="button" (click)="openForm()"><app-icon name="plus" [size]="18" /> Nouveau rendez-vous</button>
+    <button class="btn btn-primary" type="button" (click)="openForm()"><app-icon name="plus" [size]="18" /> {{ t('visitors.new') }}</button>
   }
 </header>
 
@@ -13,13 +13,13 @@
     <div class="notice is-alert load-error" role="alert">
       <app-icon name="alert" [size]="18" />
       <span>{{ message }}</span>
-      <button class="btn btn-sm" type="button" (click)="load()">Réessayer</button>
+      <button class="btn btn-sm" type="button" (click)="load()">{{ t('visitors.retry') }}</button>
     </div>
   }
 
   @if (atReception().length) {
     <section class="reception" data-testid="at-reception" aria-labelledby="reception-title">
-      <h2 id="reception-title"><span class="pulse" aria-hidden="true"></span> À l’accueil maintenant</h2>
+      <h2 id="reception-title"><span class="pulse" aria-hidden="true"></span> {{ t('visitors.atReception') }}</h2>
       @for (v of atReception(); track v.id) {
         <article class="arrival">
           <div class="arrival-who">
@@ -27,8 +27,8 @@
             <p class="arrival-when">
               {{ arrival(v) }}
               @if (gap(v); as g) { <span class="badge {{ g.tone }}">{{ g.text }}</span> }
-              @if (v.status === 'WAITING' && v.waitUntil) { <span class="badge is-warn">Patiente jusqu’à {{ hm(v.waitUntil) }}</span> }
-              @if (v.kind === 'WALK_IN') { <span class="badge">Sans rendez-vous</span> }
+              @if (v.status === 'WAITING' && v.waitUntil) { <span class="badge is-warn">{{ t('visitors.waitUntil', { time: hm(v.waitUntil) }) }}</span> }
+              @if (v.kind === 'WALK_IN') { <span class="badge">{{ t('visitors.walkIn') }}</span> }
             </p>
             <p class="arrival-what">{{ v.purpose }}</p>
             <p class="arrival-contact"><app-icon name="smartphone" [size]="16" /> {{ v.visitorPhone }}</p>
@@ -36,22 +36,22 @@
           @if (refusing() === v.id) {
             <div class="refuse">
               <div class="field">
-                <label [attr.for]="'refus-' + v.id">Motif du refus, transmis par l’accueil</label>
-                <textarea [id]="'refus-' + v.id" rows="2" maxlength="300" placeholder="Par exemple : en réunion toute la journée, revenez jeudi."
+                <label [attr.for]="'refus-' + v.id">{{ t('visitors.refuseReason') }}</label>
+                <textarea [id]="'refus-' + v.id" rows="2" maxlength="300" [placeholder]="t('visitors.refusePlaceholder')"
                   [value]="refuseReason()" (input)="refuseReason.set(val($event))"></textarea>
               </div>
               <div class="actions">
-                <button class="btn" type="button" (click)="refusing.set(null)">Retour</button>
-                <button class="btn btn-danger" type="button" [disabled]="refuseReason().trim().length < 3 || busy() === v.id" (click)="refuse(v)">Confirmer le refus</button>
+                <button class="btn" type="button" (click)="refusing.set(null)">{{ t('common.back') }}</button>
+                <button class="btn btn-danger" type="button" [disabled]="refuseReason().trim().length < 3 || busy() === v.id" (click)="refuse(v)">{{ t('visitors.confirmRefuse') }}</button>
               </div>
             </div>
           } @else {
-            <div class="answers" role="group" [attr.aria-label]="'Répondre pour ' + v.visitorName">
-              <button class="btn btn-ok" type="button" [disabled]="busy() === v.id" (click)="accept(v)"><app-icon name="check" [size]="18" /> Recevoir</button>
+            <div class="answers" role="group" [attr.aria-label]="t('visitors.answerFor', { name: v.visitorName })">
+              <button class="btn btn-ok" type="button" [disabled]="busy() === v.id" (click)="accept(v)"><app-icon name="check" [size]="18" /> {{ t('visitors.receive') }}</button>
               @for (m of waits; track m) {
-                <button class="btn" type="button" [disabled]="busy() === v.id" (click)="wait(v, m)">Patienter {{ m }} min</button>
+                <button class="btn" type="button" [disabled]="busy() === v.id" (click)="wait(v, m)">{{ t('visitors.waitMinutes', { n: m }) }}</button>
               }
-              <button class="btn btn-danger" type="button" [disabled]="busy() === v.id" (click)="startRefuse(v)">Refuser</button>
+              <button class="btn btn-danger" type="button" [disabled]="busy() === v.id" (click)="startRefuse(v)">{{ t('visitors.refuse') }}</button>
             </div>
           }
         </article>
@@ -65,57 +65,57 @@
         <section class="panel" aria-labelledby="new-title">
           <div class="panel-head">
             <div>
-              <h2 id="new-title">Nouveau rendez-vous</h2>
-              <p class="sub">Le visiteur reçoit par e-mail sa carte : votre nom, la date, l’heure et son QR code.</p>
+              <h2 id="new-title">{{ t('visitors.new') }}</h2>
+              <p class="sub">{{ t('visitors.form.help') }}</p>
             </div>
           </div>
           <form class="panel-body form" (submit)="$event.preventDefault(); send()">
             @if (clientLevel()) {
               <div class="field span">
-                <label for="v-agency">Agence</label>
+                <label for="v-agency">{{ t('visitors.form.agency') }}</label>
                 <select id="v-agency" [value]="form.agencyId()" (change)="form.agencyId.set(val($event))">
-                  <option value="">Choisissez l’agence</option>
+                  <option value="">{{ t('visitors.form.chooseAgency') }}</option>
                   @for (a of agencies(); track a.id) { <option [value]="a.id">{{ a.name }}</option> }
                 </select>
               </div>
             }
             <div class="field">
-              <label for="v-name">Prénom et nom du visiteur</label>
+              <label for="v-name">{{ t('visitors.form.name') }}</label>
               <input id="v-name" autocomplete="off" maxlength="80" placeholder="Mariama Diallo" [value]="form.name()" (input)="form.name.set(val($event))"
                 (blur)="touched.touch('name')" [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'v-name-error' : null" />
               @if (nameError(); as e) { <span class="field-error" id="v-name-error">{{ e }}</span> }
             </div>
             <div class="field">
-              <label for="v-phone">Téléphone</label>
+              <label for="v-phone">{{ t('visitors.form.phone') }}</label>
               <app-phone-field inputId="v-phone" [value]="form.phone()" (valueChange)="form.phone.set($event)" (blurred)="touched.touch('phone')"
                 [invalid]="!!phoneError()" [describedBy]="phoneError() ? 'v-phone-error' : ''" />
               @if (phoneError(); as e) { <span class="field-error" id="v-phone-error">{{ e }}</span> }
             </div>
             <div class="field span">
-              <label for="v-email">E-mail du visiteur</label>
-              <input id="v-email" type="email" autocomplete="off" maxlength="254" placeholder="prenom.nom@exemple.com" [value]="form.email()" (input)="form.email.set(val($event))"
+              <label for="v-email">{{ t('visitors.form.email') }}</label>
+              <input id="v-email" type="email" autocomplete="off" maxlength="254" [placeholder]="t('visitors.form.emailPlaceholder')" [value]="form.email()" (input)="form.email.set(val($event))"
                 (blur)="touched.touch('email')" [attr.aria-invalid]="emailErr() ? true : null"
                 [attr.aria-describedby]="emailErr() ? 'v-email-error v-email-hint' : 'v-email-hint'" />
               @if (emailErr(); as e) { <span class="field-error" id="v-email-error">{{ e }}</span> }
-              <span class="hint" id="v-email-hint">La carte de rendez-vous (code et QR code) est envoyée à cette adresse. Sans e-mail, pas de carte.</span>
+              <span class="hint" id="v-email-hint">{{ t('visitors.form.emailHint') }}</span>
             </div>
             <div class="field span">
-              <label for="v-purpose">Motif de la visite</label>
-              <input id="v-purpose" autocomplete="off" maxlength="200" placeholder="Par exemple : signature du contrat" [value]="form.purpose()" (input)="form.purpose.set(val($event))" />
+              <label for="v-purpose">{{ t('visitors.form.purpose') }}</label>
+              <input id="v-purpose" autocomplete="off" maxlength="200" [placeholder]="t('visitors.form.purposePlaceholder')" [value]="form.purpose()" (input)="form.purpose.set(val($event))" />
             </div>
             <div class="field">
-              <label for="v-date">Date</label>
+              <label for="v-date">{{ t('visitors.form.date') }}</label>
               <input id="v-date" type="date" [min]="today" [value]="form.date()" (input)="form.date.set(val($event))" (change)="form.date.set(val($event))" />
             </div>
             <div class="field">
-              <label for="v-time">Heure</label>
+              <label for="v-time">{{ t('visitors.form.time') }}</label>
               <input id="v-time" type="time" [value]="form.time()" (input)="form.time.set(val($event))" (change)="form.time.set(val($event))" />
             </div>
-            <p class="hint span">Le code ne sert que ce jour-là. En avance ou en retard, vous êtes prévenu de l’écart et vous décidez.</p>
+            <p class="hint span">{{ t('visitors.form.codeHint') }}</p>
             <div class="actions span">
-              <button class="btn" type="button" (click)="closeForm()">Fermer</button>
+              <button class="btn" type="button" (click)="closeForm()">{{ t('visitors.form.close') }}</button>
               <button class="btn btn-primary" type="submit" [disabled]="!formReady() || sending()">
-                {{ sending() ? 'Envoi…' : 'Envoyer le rendez-vous' }}
+                {{ sending() ? t('visitors.form.sending') : t('visitors.form.send') }}
               </button>
             </div>
           </form>
@@ -123,16 +123,16 @@
       }
 
       <section class="panel" aria-labelledby="list-title">
-        <div class="panel-head"><h2 id="list-title">Rendez-vous</h2></div>
+        <div class="panel-head"><h2 id="list-title">{{ t('visitors.list') }}</h2></div>
         @if (visits() === null && !loadError()) {
           <div class="panel-body"><span class="skeleton" style="height: 3rem"></span></div>
         } @else if (!days().length) {
           <div class="empty">
             <app-icon name="clock" [size]="32" />
-            <strong>Aucun rendez-vous prévu</strong>
-            <p>Annoncez un visiteur : il recevra sa carte par e-mail et vous serez prévenu à son arrivée.</p>
+            <strong>{{ t('visitors.empty.title') }}</strong>
+            <p>{{ t('visitors.empty.help') }}</p>
             @if (!creating()) {
-              <button class="btn btn-primary" type="button" (click)="openForm()"><app-icon name="plus" [size]="18" /> Nouveau rendez-vous</button>
+              <button class="btn btn-primary" type="button" (click)="openForm()"><app-icon name="plus" [size]="18" /> {{ t('visitors.new') }}</button>
             }
           </div>
         } @else {
@@ -146,18 +146,18 @@
                     <span class="who">
                       <strong>{{ v.visitorName }}</strong>
                       <span class="muted">{{ v.purpose }}</span>
-                      @if (v.status === 'REFUSED' && v.answerComment) { <span class="muted">Motif : {{ v.answerComment }}</span> }
+                      @if (v.status === 'REFUSED' && v.answerComment) { <span class="muted">{{ t('visitors.reason', { text: v.answerComment }) }}</span> }
                     </span>
-                    <span class="badge {{ statusLabels[v.status].tone }}">{{ statusLabels[v.status].label }}</span>
+                    <span class="badge {{ statusLabels[v.status].tone }}">{{ t(statusLabels[v.status].key) }}</span>
                     @if (v.status === 'EXPECTED') {
                       @if (confirmingCancel() === v.id) {
-                        <div class="confirm" role="group" [attr.aria-label]="'Annuler le rendez-vous de ' + v.visitorName">
-                          <span>Annuler ce rendez-vous ? {{ v.visitorName }} sera prévenu par e-mail.</span>
-                          <button class="btn btn-sm" type="button" (click)="confirmingCancel.set(null)">Garder</button>
-                          <button class="btn btn-sm btn-danger" type="button" [disabled]="busy() === v.id" (click)="cancel(v)">Annuler le rendez-vous</button>
+                        <div class="confirm" role="group" [attr.aria-label]="t('visitors.cancelFor', { name: v.visitorName })">
+                          <span>{{ t('visitors.cancelQuestion', { name: v.visitorName }) }}</span>
+                          <button class="btn btn-sm" type="button" (click)="confirmingCancel.set(null)">{{ t('visitors.keep') }}</button>
+                          <button class="btn btn-sm btn-danger" type="button" [disabled]="busy() === v.id" (click)="cancel(v)">{{ t('visitors.cancelConfirm') }}</button>
                         </div>
                       } @else {
-                        <button class="btn btn-sm btn-ghost" type="button" (click)="confirmingCancel.set(v.id)">Annuler</button>
+                        <button class="btn btn-sm btn-ghost" type="button" (click)="confirmingCancel.set(v.id)">{{ t('visitors.cancel') }}</button>
                       }
                     }
                   </li>
@@ -171,11 +171,11 @@
 
     <aside class="panel messages" data-testid="messages" aria-labelledby="messages-title">
       <div class="panel-head">
-        <h2 id="messages-title">Messages</h2>
-        @if (alerts.unread()) { <span class="badge is-alert">{{ alerts.unread() }} non lu{{ alerts.unread() > 1 ? 's' : '' }}</span> }
+        <h2 id="messages-title">{{ t('visitors.messages') }}</h2>
+        @if (alerts.unread()) { <span class="badge is-alert">{{ tn('visitors.unread', alerts.unread()) }}</span> }
       </div>
       @if (!alerts.messages().length) {
-        <p class="panel-body muted">Les alertes d’arrivée de vos visiteurs s’afficheront ici, comme dans vos e-mails.</p>
+        <p class="panel-body muted">{{ t('visitors.messagesEmpty') }}</p>
       } @else {
         <ul class="notes">
           @for (n of alerts.messages(); track n.id) {
@@ -186,7 +186,7 @@
               </div>
               <p>{{ n.body }}</p>
               @if (!n.readAt) {
-                <button class="btn btn-sm btn-ghost" type="button" (click)="markRead(n.id)">Marquer comme lu</button>
+                <button class="btn btn-sm btn-ghost" type="button" (click)="markRead(n.id)">{{ t('visitors.markRead') }}</button>
               }
             </li>
           }

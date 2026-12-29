@@ -1,3 +1,4 @@
+import { I18n } from '../../core/i18n';
 import { TestBed } from '@angular/core/testing';
 import { renderPage } from '../../../testing/render-page';
 import type { VisitAnswerPage } from '../../core/models';
@@ -158,5 +159,17 @@ describe('Réponse depuis l’e-mail (/visite/…)', () => {
     p.http.expectOne(`/api/visits/by-token/${TOKEN}`).flush(page({ status: 'ACCEPTED' }));
     await p.flush();
     expect(p.el.querySelector('[role=status]')?.textContent?.trim()).toBe('Vous avez déjà répondu : vous recevez Alpha Bah.');
+  });
+
+  it('hôte qui a choisi l’anglais : la page lui parle en anglais', async () => {
+    const p = await setup('patienter-20', page({ language: 'en' }));
+    expect(TestBed.inject(I18n).lang()).toBe('en');
+    expect(p.el.querySelector('h1')?.textContent).toContain('Alpha Bah is at reception');
+    const text = p.el.textContent!;
+    expect(text).toContain('For Mariama Diallo');
+    expect(text).toContain('Arrived at 14:40, expected at 15:00');
+    expect(text).toContain('20 min early');
+    expect(text).toContain('Nothing is sent until you confirm.');
+    expect(confirm(p).textContent).toContain('Confirm: ask Alpha Bah to wait 20 min');
   });
 });

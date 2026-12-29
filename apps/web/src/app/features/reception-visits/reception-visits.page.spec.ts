@@ -1,3 +1,5 @@
+import { I18n } from '../../core/i18n';
+import { TestBed } from '@angular/core/testing';
 import { renderPage } from '../../../testing/render-page';
 import type { Visit } from '../../core/models';
 import { ReceptionVisitsPage } from './reception-visits.page';
@@ -255,5 +257,24 @@ describe('Accueil des visiteurs', () => {
     await p.click('Réessayer');
     await reload(p, [visit()]);
     expect(section(p, 'expected')!.textContent).toContain('Alpha Bah');
+  });
+
+  it('interface en anglais : consignes selon la réponse de l’hôte, attendus et terminés', async () => {
+    const p = await setup([
+      visit({ id: 'e1', visitorName: 'Awa Camara', scheduledAt: at('16:30') }),
+      visit({ id: 'r1', status: 'ARRIVED', arrivedAt: at('14:40') }),
+      visit({ id: 'w1', status: 'WAITING', visitorName: 'Moussa Keita', arrivedAt: at('13:00'), scheduledAt: at('13:00'), waitUntil: at('13:20') }),
+      visit({ id: 'l1', status: 'LEFT', visitorName: 'Binta Barry', arrivedAt: at('09:00'), scheduledAt: at('09:00') }),
+    ]);
+    TestBed.inject(I18n).use('en');
+    await p.flush();
+    expect(p.el.querySelector('h1')?.textContent).toContain('Visitor reception');
+    const present = section(p, 'present')!.textContent!;
+    expect(present).toContain('Waiting for Mariama Diallo’s answer.');
+    expect(present).toContain('Mariama Diallo asks the visitor to wait until 13:20.');
+    expect(present).toContain('20 min early');
+    expect(section(p, 'expected')!.textContent).toContain('For Mariama Diallo');
+    expect(section(p, 'done')!.textContent).toContain('Left');
+    expect(p.button('Record the arrival')).toBeTruthy();
   });
 });

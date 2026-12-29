@@ -14,29 +14,30 @@ import {
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/api-message';
 import { AuthStore } from '../../core/auth.store';
+import { I18n, type I18nKey } from '../../core/i18n';
 import type { Agency, Visit } from '../../core/models';
+import { gapText, ruleText } from '../../core/rule-text';
 import { Toaster } from '../../core/toast';
 import { TouchedFields } from '../../core/touched';
 import { VisitAlerts } from '../../core/visit-alerts';
 import { Icon } from '../../ui/icon';
 import { PhoneField } from '../../ui/phone-field';
 
-/** Libellé et teinte de badge de chaque état d'une visite. */
-export const VISIT_STATUS_LABELS: Record<VisitStatus, { label: string; tone: string }> = {
-  EXPECTED: { label: 'Attendu', tone: 'is-info' },
-  ARRIVED: { label: 'À l’accueil', tone: 'is-warn' },
-  WAITING: { label: 'Patiente', tone: 'is-warn' },
-  ACCEPTED: { label: 'Reçu', tone: 'is-ok' },
-  REFUSED: { label: 'Refusé', tone: 'is-alert' },
-  LEFT: { label: 'Reparti', tone: '' },
-  CANCELLED: { label: 'Annulé', tone: '' },
+/** Libellé (clé de traduction) et teinte de badge de chaque état d'une visite. */
+export const VISIT_STATUS_LABELS: Record<VisitStatus, { key: I18nKey; tone: string }> = {
+  EXPECTED: { key: 'visit.status.EXPECTED', tone: 'is-info' },
+  ARRIVED: { key: 'visit.status.ARRIVED', tone: 'is-warn' },
+  WAITING: { key: 'visit.status.WAITING', tone: 'is-warn' },
+  ACCEPTED: { key: 'visit.status.ACCEPTED', tone: 'is-ok' },
+  REFUSED: { key: 'visit.status.REFUSED', tone: 'is-alert' },
+  LEFT: { key: 'visit.status.LEFT', tone: '' },
+  CANCELLED: { key: 'visit.status.CANCELLED', tone: '' },
 };
 
 /** Jour local AAAA-MM-JJ. */
 function localDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /**
  * « Mes visiteurs » (slides 7 et 8) : chaque membre du personnel annonce ses visiteurs (la carte à
@@ -58,10 +59,13 @@ export class VisitorsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
 
   protected readonly statusLabels = VISIT_STATUS_LABELS;
   protected readonly waits = VISIT_WAIT_MINUTES;
-  protected readonly hm = hm;
+  protected readonly hm = (iso: string) => this.i18n.date(iso, { hour: '2-digit', minute: '2-digit' });
 
   protected readonly visits = signal<Visit[] | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -76,6 +80,7 @@ export class VisitorsPage implements OnInit {
       if (v.status === 'ARRIVED' || v.status === 'WAITING') continue;
       groups.set(v.visitDay, [...(groups.get(v.visitDay) ?? []), v]);
     }
+    this.i18n.lang();
     return [...groups].map(([day, list]) => ({ day, label: this.dayLabel(day), list }));
   });
 
@@ -95,10 +100,10 @@ export class VisitorsPage implements OnInit {
   };
   protected readonly today = localDay(new Date());
   protected readonly touched = new TouchedFields();
-  protected readonly nameError = computed(() => (this.touched.has('name') ? personNameError(this.form.name()) : null));
-  protected readonly emailErr = computed(() => (this.touched.has('email') ? emailError(this.form.email()) : null));
+  protected readonly nameError = computed(() => (this.touched.has('name') ? ruleText(this.i18n.lang(), personNameError(this.form.name())) : null));
+  protected readonly emailErr = computed(() => (this.touched.has('email') ? ruleText(this.i18n.lang(), emailError(this.form.email())) : null));
   protected readonly phoneError = computed(() =>
-    this.touched.has('phone') && !normalizeGuineaPhone(this.form.phone()) ? GUINEA_PHONE_ERROR : null,
+    this.touched.has('phone') && !normalizeGuineaPhone(this.form.phone()) ? ruleText(this.i18n.lang(), GUINEA_PHONE_ERROR) : null,
   );
   protected readonly formReady = computed(() => {
     const f = this.form;
@@ -181,22 +186,22 @@ export class VisitorsPage implements OnInit {
         purpose: f.purpose().trim(),
         scheduledAt: new Date(`${f.date()}T${f.time()}:00`).toISOString(),
       });
-      this.toast.success('Rendez-vous envoyé', `La carte (code et QR code) a été envoyée à ${created.cardSentTo}.`);
+      this.toast.success(this.t('visitors.toast.sent'), this.t('visitors.toast.sentText', { email: created.cardSentTo }));
       this.closeForm();
       await this.load();
     } catch (e) {
-      this.toast.failure('Rendez-vous non envoyé', e);
+      this.toast.failure(this.t('visitors.toast.notSent'), e);
     } finally {
       this.sending.set(false);
     }
   }
 
   protected async accept(v: Visit): Promise<void> {
-    await this.answer(v, { answer: 'ACCEPT' }, `L’accueil sait que vous recevez ${v.visitorName}.`);
+    await this.answer(v, { answer: 'ACCEPT' }, this.t('visitors.toast.accepted', { name: v.visitorName }));
   }
 
   protected async wait(v: Visit, minutes: number): Promise<void> {
-    await this.answer(v, { answer: 'WAIT', waitMinutes: minutes }, `L’accueil fait patienter ${v.visitorName} ${minutes} min.`);
+    await this.answer(v, { answer: 'WAIT', waitMinutes: minutes }, this.t('visitors.toast.waiting', { name: v.visitorName, n: minutes }));
   }
 
   protected startRefuse(v: Visit): void {
@@ -207,7 +212,7 @@ export class VisitorsPage implements OnInit {
   protected async refuse(v: Visit): Promise<void> {
     const comment = this.refuseReason().trim();
     if (comment.length < 3) return;
-    await this.answer(v, { answer: 'REFUSE', comment }, `L’accueil explique à ${v.visitorName} que vous ne pouvez pas le recevoir.`);
+    await this.answer(v, { answer: 'REFUSE', comment }, this.t('visitors.toast.refused', { name: v.visitorName }));
     this.refusing.set(null);
   }
 
@@ -216,10 +221,10 @@ export class VisitorsPage implements OnInit {
     this.busy.set(v.id);
     try {
       await this.api.answerVisit(v.id, body);
-      this.toast.success('Réponse envoyée', done);
+      this.toast.success(this.t('visitors.toast.answered'), done);
     } catch (e) {
       // Déjà répondu depuis l'e-mail, ou le visiteur est reparti : on montre l'état réel.
-      this.toast.failure('Réponse non envoyée', e);
+      this.toast.failure(this.t('visitors.toast.notAnswered'), e);
     } finally {
       this.busy.set(null);
     }
@@ -231,10 +236,10 @@ export class VisitorsPage implements OnInit {
     this.busy.set(v.id);
     try {
       await this.api.cancelVisit(v.id);
-      this.toast.success('Rendez-vous annulé', `${v.visitorName} est prévenu par e-mail.`);
+      this.toast.success(this.t('visitors.toast.cancelled'), this.t('visitors.toast.cancelledText', { name: v.visitorName }));
       this.confirmingCancel.set(null);
     } catch (e) {
-      this.toast.failure('Annulation impossible', e);
+      this.toast.failure(this.t('visitors.toast.notCancelled'), e);
     } finally {
       this.busy.set(null);
     }
@@ -245,27 +250,29 @@ export class VisitorsPage implements OnInit {
     try {
       await this.alerts.markRead(id);
     } catch (e) {
-      this.toast.failure('Message non marqué comme lu', e);
+      this.toast.failure(this.t('visitors.toast.notRead'), e);
     }
   }
 
   /** « Arrivé(e) à 10:02, prévu à 12:00 » ; sans rendez-vous, l'heure d'arrivée seule. */
   protected arrival(v: Visit): string {
     if (!v.arrivedAt) return '';
-    const base = `Arrivé(e) à ${hm(v.arrivedAt)}`;
-    return v.kind === 'INVITED' && v.scheduledAt ? `${base}, prévu à ${hm(v.scheduledAt)}` : base;
+    const time = this.hm(v.arrivedAt);
+    return v.kind === 'INVITED' && v.scheduledAt
+      ? this.t('visitors.arrivedScheduled', { time, scheduled: this.hm(v.scheduledAt) })
+      : this.t('visitors.arrived', { time });
   }
 
   /** Écart avec l'heure prévue (« en avance de 1 h 58 min »), pour décider ; null sans rendez-vous. */
   protected gap(v: Visit): { text: string; tone: string } | null {
     if (v.kind !== 'INVITED' || !v.scheduledAt || !v.arrivedAt) return null;
-    const text = arrivalGap(new Date(v.scheduledAt), new Date(v.arrivedAt));
-    return { text, tone: text === 'à l’heure' ? 'is-ok' : 'is-warn' };
+    const gap = arrivalGap(new Date(v.scheduledAt), new Date(v.arrivedAt));
+    return { text: gapText(this.i18n.lang(), gap), tone: gap === 'à l’heure' ? 'is-ok' : 'is-warn' };
   }
 
   protected when(iso: string): string {
     const d = new Date(iso);
-    return localDay(d) === this.today ? hm(iso) : `${new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(d)}, ${hm(iso)}`;
+    return localDay(d) === this.today ? this.hm(iso) : `${this.i18n.date(d, { day: 'numeric', month: 'long' })}, ${this.hm(iso)}`;
   }
 
   protected val(e: Event): string {
@@ -275,10 +282,10 @@ export class VisitorsPage implements OnInit {
   private dayLabel(day: string): string {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    if (day === this.today) return 'Aujourd’hui';
-    if (day === localDay(tomorrow)) return 'Demain';
+    if (day === this.today) return this.t('visitors.today');
+    if (day === localDay(tomorrow)) return this.t('visitors.tomorrow');
     const [y, m, d] = day.split('-').map(Number);
-    const label = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(y!, m! - 1, d!));
+    const label = this.i18n.date(new Date(y!, m! - 1, d!), { weekday: 'long', day: 'numeric', month: 'long' });
     return label.charAt(0).toUpperCase() + label.slice(1);
   }
 }

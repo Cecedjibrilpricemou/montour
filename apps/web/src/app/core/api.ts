@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import type { Language, RejectOutcome, TicketPriority, UiLanguage, VisitAnswer } from '@qms/shared';
-import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, NewVisit, NewWalkIn, Visit, VisitAnswerPage, VisitHost, VisitNotification, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
+import type { AgentDesk, ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, NewVisit, NewWalkIn, Visit, VisitAnswerPage, VisitHost, VisitNotification, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
 @Injectable({ providedIn: 'root' })
@@ -70,6 +70,7 @@ export class Api {
   pauseCounter = (id: string) => this.post<Counter>(`/api/counters/${id}/pause`);
   closeCounter = (id: string) => this.post<Counter>(`/api/counters/${id}/close`);
   currentTicket = async () => (await this.get<Ticket | null>('/api/agent/current')) || null;
+  agentDesk = () => this.get<AgentDesk>('/api/agent/desk');
   rejectReasons = (agencyId: string) => this.get<RejectReason[]>(`/api/agencies/${agencyId}/reject-reasons`);
   accept = (id: string) => this.post<Ticket>(`/api/tickets/${id}/accept`);
   reject = (id: string, body: { comment: string; reasonId?: string; outcome?: RejectOutcome; targetServiceId?: string }) =>

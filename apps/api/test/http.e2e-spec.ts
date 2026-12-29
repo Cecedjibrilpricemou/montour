@@ -218,6 +218,42 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
     });
   });
 
+  describe('Poste agent : file de ses services', () => {
+    it('file par service, trois prochains dans l’ordre, servis du jour et durée moyenne', async () => {
+      const token = await login('agent1@banque.test');
+      let desk = await http.get('/api/agent/desk').set('Cookie', token).expect(200);
+      expect(desk.body).toEqual({ queue: [], next: [], servedToday: 0, averageMinutes: null });
+
+      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Cookie', token).expect(201);
+      const take = (prefix: string) =>
+        http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, prefix).id }).expect(201);
+      const { body: first } = await take('C');
+      await take('K');
+      await take('C');
+
+      desk = await http.get('/api/agent/desk').set('Cookie', token).expect(200);
+      expect(desk.body.queue.map((q: { prefix: string }) => q.prefix)).toEqual(['C', 'O', 'K', 'R']);
+      const c = desk.body.queue.find((q: { prefix: string }) => q.prefix === 'C');
+      expect(c).toMatchObject({ serviceId: service(bank, 'C').id, color: service(bank, 'C').color, waiting: 1 });
+      expect(Date.parse(c.oldestAt)).not.toBeNaN();
+      expect(desk.body.queue.find((q: { prefix: string }) => q.prefix === 'O')).toMatchObject({ waiting: 0, oldestAt: null });
+      expect(desk.body.next.map((n: { number: string }) => n.number)).toEqual(['K-001', 'C-002']);
+      expect(desk.body.next[0]).toMatchObject({ serviceId: service(bank, 'K').id, priority: 'NORMAL' });
+
+      await http.post(`/api/tickets/${first.id}/accept`).set('Cookie', token).expect(201);
+      await http.post(`/api/tickets/${first.id}/start`).set('Cookie', token).expect(201);
+      await http.post(`/api/tickets/${first.id}/close`).set('Cookie', token).expect(201);
+      desk = await http.get('/api/agent/desk').set('Cookie', token).expect(200);
+      expect(desk.body.servedToday).toBe(1);
+      expect(typeof desk.body.averageMinutes).toBe('number');
+    });
+
+    it('réservé aux agents : 403 pour le chef d’agence', async () => {
+      const token = await login('chef@banque.test');
+      await http.get('/api/agent/desk').set('Cookie', token).expect(403);
+    });
+  });
+
   describe('Écran de guichet (slide 6)', () => {
     it('numéro en cours au guichet, ouvert ou fermé', async () => {
       const counterId = bank.counters[0].id;
