@@ -4,6 +4,7 @@ import argon2 from 'argon2';
 import { InjectDb, type Db } from '../db/db.module.js';
 import { agencies, organizations, userPhotos, users } from '../db/schema.js';
 import { UsersService } from '../auth/users.service.js';
+import type { UiLanguage } from '@qms/shared';
 import type { ProfileDto } from './profile.dto.js';
 
 /** Ce que chaque membre du personnel peut voir et changer de son propre compte. */
@@ -28,6 +29,7 @@ export class ProfileService {
         agencyId: users.agencyId,
         agencyName: agencies.name,
         photoUpdatedAt: userPhotos.updatedAt,
+        uiLanguage: users.uiLanguage,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -46,6 +48,11 @@ export class ProfileService {
 
   async rename(userId: string, fullName: string): Promise<ProfileDto> {
     await this.users.update(userId, { fullName });
+    return this.get(userId);
+  }
+
+  async setLanguage(userId: string, uiLanguage: UiLanguage): Promise<ProfileDto> {
+    await this.users.update(userId, { uiLanguage });
     return this.get(userId);
   }
 

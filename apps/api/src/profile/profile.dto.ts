@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, MinLength } from 'class-validator';
+import { IsIn, IsString, MinLength } from 'class-validator';
+import { UI_LANGUAGES, type UiLanguage } from '@qms/shared';
 import { PersonName } from '../contact-rules.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -23,6 +24,7 @@ export class ProfileDto {
   @ApiProperty({ description: 'Une photo est enregistrée (GET /api/me/photo)' }) hasPhoto: boolean;
   @ApiProperty({ nullable: true, description: 'Date de la photo (pour rafraîchir l’image)' }) photoUpdatedAt: Date | null;
   @ApiProperty() createdAt: Date;
+  @ApiProperty({ enum: UI_LANGUAGES, example: 'fr', description: 'Langue de son interface' }) uiLanguage: UiLanguage;
   @ApiProperty({ type: BrandColorsDto, nullable: true, description: 'Couleurs de son client ; null : celles de la plateforme' })
   brand: BrandColorsDto | null;
 }
@@ -31,6 +33,12 @@ export class UpdateProfileDto {
   @ApiProperty({ example: 'Mariama Diallo', description: 'Prénom et nom, 2 lettres au moins chacun' })
   @PersonName()
   fullName: string;
+}
+
+export class LanguageDto {
+  @ApiProperty({ enum: UI_LANGUAGES, example: 'en' })
+  @IsIn(UI_LANGUAGES, { message: 'Langue proposée : français (fr) ou anglais (en)' })
+  language: UiLanguage;
 }
 
 export class ChangePasswordDto {

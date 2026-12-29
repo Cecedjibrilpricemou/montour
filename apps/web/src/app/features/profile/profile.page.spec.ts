@@ -18,6 +18,7 @@ const ME: Profile = {
   photoUpdatedAt: null,
   createdAt: '2026-01-10T09:00:00Z',
   brand: null,
+  uiLanguage: 'fr',
 };
 const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A146) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0 Mobile Safari/537.36';
@@ -44,7 +45,7 @@ describe('Mon profil', () => {
       expect(describeDevice('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1').label).toBe('Safari sur iPhone ou iPad');
       expect(describeDevice('Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36 Edg/140.0').label).toBe('Edge sur Windows');
       expect(describeDevice('Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0').label).toBe('Firefox sur Linux');
-      expect(describeDevice('Mozilla/5.0 (Windows NT 10.0) Chrome/138 Electron/37.0 Safari/537.36').label).toBe('Borne QMS sur Windows');
+      expect(describeDevice('Mozilla/5.0 (Windows NT 10.0) Chrome/138 Electron/37.0 Safari/537.36').label).toBe('Borne MonTour sur Windows');
       expect(describeDevice(null).label).toBe('Appareil inconnu');
     });
 
@@ -70,6 +71,23 @@ describe('Mon profil', () => {
       expect(strength('Abcdefghijkl')).toBe(3);
       expect(strength('Abcdefghijk1!')).toBe(4);
     });
+  });
+
+  it('langue de l’interface : English traduit la page aussitôt et l’enregistre sur le compte', async () => {
+    const p = await setup();
+    const section = p.el.querySelector<HTMLElement>('[data-testid=language]')!;
+    expect(section.textContent).toContain('Langue de l’interface');
+    section.querySelector<HTMLButtonElement>('button[lang=en]')!.click();
+    p.fixture.detectChanges();
+    expect(p.el.querySelector('h1')!.textContent).toContain('My profile');
+    expect(p.el.querySelector('#pw-title')!.textContent).toContain('Password');
+    expect(p.el.querySelector('.roles')!.textContent).toContain('Administrator');
+    expect(p.el.querySelector('[data-testid=sessions]')!.textContent).toContain('This device');
+    expect(p.el.querySelector('[data-testid=sessions]')!.textContent).toContain('Chrome on Android');
+    const put = p.http.expectOne('/api/me/language');
+    expect(put.request.body).toEqual({ language: 'en' });
+    put.flush({ ...ME, uiLanguage: 'en' });
+    await p.flush();
   });
 
   it('carte d’identité : initiales, nom, e-mail, rôles, client et agence', async () => {

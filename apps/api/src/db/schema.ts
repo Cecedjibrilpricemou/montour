@@ -32,6 +32,7 @@ import type {
   SectorRules,
   TicketPriority,
   TicketStatus,
+  UiLanguage,
   VisitKind,
   VisitStatus,
 } from '@qms/shared';
@@ -124,6 +125,8 @@ export const users = pgTable('users', {
   passwordHash: text('password_hash').notNull(),
   roles: text('roles').array().$type<Role[]>().notNull(),
   active: boolean('active').notNull().default(true),
+  /** Langue de son interface, choisie par la personne (retrouvée sur tous ses appareils). */
+  uiLanguage: text('ui_language').$type<UiLanguage>().notNull().default('fr'),
   createdAt: createdAt(),
 });
 

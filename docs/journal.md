@@ -803,6 +803,25 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
   passage : points d'avancement tous pleins (classe `.dot` déjà définie ailleurs).
 - Tests : web 298/298 (12 nouveaux).
 
+### Refonte, lot 1 : français et anglais, nouvelle connexion (29/12/2026)
+- Projet renommé MonTour, dépôt public `montour` ; CI GitHub (Gitleaks, toutes les suites sur un
+  PostgreSQL jetable, build, image Docker) et déploiement Dokploy prêt mais éteint (`DEPLOY_ACTIVE`).
+- Langue de l'interface : français ou anglais (`core/i18n.ts`, un fichier de textes par langue ;
+  le compilateur refuse une clé anglaise manquante). Le changement s'applique aussitôt, dates
+  comprises. Choisie sur la page de connexion, elle est enregistrée sur le compte à la connexion ;
+  ensuite celle du compte s'applique sur tout appareil (`PUT /api/me/language`, colonne
+  `users.ui_language`, migration 0012). Soussou, maninka et poular restent dans les données, non
+  proposés tant qu'ils n'ont ni textes ni voix.
+- Connexion redessinée « tableau des départs » : numéro en tuiles coupées en deux (`ui/flaps.ts`,
+  réutilisé par les lots suivants), formulaire au bord perforé, bascule Français / English, état du
+  serveur de l'agence (`/api/health`), « Mot de passe oublié ? » qui renvoie vers l'administrateur
+  (seul l'administrateur réinitialise un mot de passe).
+- Menu, en-tête, menu du compte, déconnexion et « Mon profil » traduits ; marque MonTour.
+- Pas encore traduits (lots suivants) : borne, écrans, poste agent, visiteurs, supervision,
+  administration ; messages d'erreur renvoyés par le serveur ; titres d'onglet.
+- Vérifié : shared 67, borne 38, API 284, web 317 ; build ; rendu vérifié dans le navigateur
+  (connexion en anglais, langue retrouvée dans le profil et en base).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

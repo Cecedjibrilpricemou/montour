@@ -3,11 +3,14 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { LoginPage } from './login.page';
 import { AuthStore } from '../../core/auth.store';
+import { Api } from '../../core/api';
+import { I18n } from '../../core/i18n';
 
 describe('Connexion du personnel', () => {
   let fixture: ComponentFixture<LoginPage>;
   let el: HTMLElement;
   const auth = { login: vi.fn(), verifyOtp: vi.fn(), resendOtp: vi.fn(), homePath: vi.fn(() => '/agent'), isLoggedIn: vi.fn(() => false) };
+  const api = { health: vi.fn() };
   const challenge = { otpRequired: true, challenge: 'c'.repeat(43), email: 'a***1@banque.demo', expiresAt: '2026-12-26T10:10:00Z', resendInSeconds: 60, trustDays: 30 };
 
   const fill = (sel: string, v: string) => {
@@ -20,10 +23,54 @@ describe('Connexion du personnel', () => {
     auth.login.mockReset();
     auth.verifyOtp.mockReset();
     auth.resendOtp.mockReset();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthStore, useValue: auth }] });
+    localStorage.clear();
+    api.health.mockReset().mockResolvedValue({ status: 'ok', database: 'up', mode: 'agency', time: '2026-12-29T09:41:00Z' });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthStore, useValue: auth }, { provide: Api, useValue: api }] });
     fixture = TestBed.createComponent(LoginPage);
     el = fixture.nativeElement;
     fixture.detectChanges();
+  });
+
+  it('porte la marque MonTour', () => {
+    expect(el.textContent).toContain('MonTour');
+    expect(el.textContent).not.toContain('QMS');
+  });
+
+  it('Français ou English : la page change aussitôt, et le choix sera enregistré sur le compte', () => {
+    const english = [...el.querySelectorAll<HTMLButtonElement>('.lang button')].find((b) => b.textContent!.includes('English'))!;
+    expect(english.getAttribute('aria-pressed')).toBe('false');
+    english.click();
+    fixture.detectChanges();
+    expect(el.querySelector('h1')!.textContent).toContain('Sign in');
+    expect(el.querySelector('label[for=email]')!.textContent).toContain('Work email');
+    expect(el.querySelector<HTMLButtonElement>('button[type=submit]')!.textContent).toContain('Sign in');
+    expect(english.getAttribute('aria-pressed')).toBe('true');
+    expect(TestBed.inject(I18n).chosenBeforeLogin).toBe(true);
+  });
+
+  it('montre si le serveur de l’agence répond', async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid=server]')!.textContent).toContain('Serveur de l’agence joignable');
+  });
+
+  it('serveur injoignable : le dit, pour vérifier le réseau', async () => {
+    api.health.mockReset().mockRejectedValue(new Error('réseau'));
+    fixture = TestBed.createComponent(LoginPage);
+    el = fixture.nativeElement;
+    fixture.detectChanges();
+    await new Promise((r) => setTimeout(r));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid=server]')!.textContent).toContain('Serveur injoignable');
+  });
+
+  it('mot de passe oublié : explique qui peut le réinitialiser', () => {
+    const forgot = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.includes('Mot de passe oublié'))!;
+    expect(forgot.getAttribute('aria-expanded')).toBe('false');
+    forgot.click();
+    fixture.detectChanges();
+    expect(forgot.getAttribute('aria-expanded')).toBe('true');
+    expect(el.textContent).toContain('Demandez à votre administrateur');
   });
 
   it('connexion réussie : ouvre la page de son métier', async () => {

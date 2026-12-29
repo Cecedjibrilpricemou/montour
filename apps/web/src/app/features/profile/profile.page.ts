@@ -4,15 +4,18 @@ import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { Toaster } from '../../core/toast';
 import type { SessionInfo } from '../../core/models';
-import { ProfileStore, ROLE_LABELS } from '../../core/profile.store';
+import { I18n, translateFr, type I18nKey, type Translate } from '../../core/i18n';
+import { ProfileStore, roleLabel } from '../../core/profile.store';
+import { LanguageSwitch } from '../../ui/language-switch';
+import type { UiLanguage } from '@qms/shared';
 import { Icon } from '../../ui/icon';
 import { PHOTO_RESIZER } from '../../ui/photo';
 
 /** Navigateur et système lisibles à partir de l'en-tête User-Agent (sans dépendance). */
-export function describeDevice(ua: string | null): { label: string; mobile: boolean } {
-  if (!ua) return { label: 'Appareil inconnu', mobile: false };
+export function describeDevice(ua: string | null, t: Translate = translateFr): { label: string; mobile: boolean } {
+  if (!ua) return { label: t('device.unknown'), mobile: false };
   const browser = /Electron\//.test(ua)
-    ? 'Borne QMS'
+    ? t('device.kiosk')
     : /Edg\//.test(ua)
       ? 'Edge'
       : /OPR\//.test(ua)
@@ -27,7 +30,7 @@ export function describeDevice(ua: string | null): { label: string; mobile: bool
   const os = /Android/.test(ua)
     ? 'Android'
     : /iPhone|iPad|iPod/.test(ua)
-      ? 'iPhone ou iPad'
+      ? t('device.ios')
       : /Windows/.test(ua)
         ? 'Windows'
         : /Mac OS X|Macintosh/.test(ua)
@@ -35,25 +38,25 @@ export function describeDevice(ua: string | null): { label: string; mobile: bool
           : /Linux/.test(ua)
             ? 'Linux'
             : null;
-  const label = browser && os ? `${browser} sur ${os}` : (browser ?? os ?? ua.slice(0, 60));
+  const label = browser && os ? t('device.on', { browser, os }) : (browser ?? os ?? ua.slice(0, 60));
   return { label, mobile: /Android|iPhone|iPad|iPod|Mobile/.test(ua) };
 }
 
 /** « à l'instant », « il y a 5 min », « il y a 3 h », sinon la date. */
-export function since(iso: string, now = Date.now()): string {
+export function since(iso: string, now = Date.now(), t: Translate = translateFr, locale = 'fr-FR'): string {
   const min = Math.round((now - Date.parse(iso)) / 60_000);
-  if (min < 1) return 'à l’instant';
-  if (min < 60) return `il y a ${min} min`;
+  if (min < 1) return t('since.now');
+  if (min < 60) return t('since.min', { n: min });
   const h = Math.round(min / 60);
-  if (h < 24) return `il y a ${h} h`;
-  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  if (h < 24) return t('since.hour', { n: h });
+  return new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 }
 
 /** Adresse réseau lisible : « Ce poste » pour la machine locale, IPv4 sans le préfixe IPv6. */
-export function ipLabel(ip: string | null): string {
-  if (!ip) return 'Adresse inconnue';
+export function ipLabel(ip: string | null, t: Translate = translateFr): string {
+  if (!ip) return t('device.ipUnknown');
   const v4 = ip.replace(/^::ffff:/, '');
-  return v4 === '::1' || v4.startsWith('127.') ? 'Ce poste' : v4;
+  return v4 === '::1' || v4.startsWith('127.') ? t('device.thisPost') : v4;
 }
 
 /** Solidité indicative d'un mot de passe : 0 (trop court) à 4. */
@@ -65,7 +68,7 @@ export function strength(pw: string): number {
   if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score++;
   return Math.min(score, 4);
 }
-const STRENGTH_LABELS = ['Trop court', 'Faible', 'Moyen', 'Bon', 'Excellent'];
+
 
 /**
  * « Mon profil » : identité (photo, nom, e-mail, rôles, agence), nom modifiable, mot de passe,
@@ -74,7 +77,7 @@ const STRENGTH_LABELS = ['Trop court', 'Faible', 'Moyen', 'Bon', 'Excellent'];
 @Component({
   selector: 'app-profile',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
+  imports: [Icon, LanguageSwitch],
   templateUrl: './profile.page.html',
   styleUrl: './profile.page.scss',
 })
@@ -84,7 +87,9 @@ export class ProfilePage implements OnInit {
   private readonly resize = inject(PHOTO_RESIZER);
   protected readonly store = inject(ProfileStore);
   protected readonly p = this.store.profile;
-  protected readonly roleLabels = ROLE_LABELS;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly roleLabel = (r: string) => roleLabel(this.t, r);
 
   // Informations
   protected readonly fullName = signal('');
@@ -109,7 +114,7 @@ export class ProfilePage implements OnInit {
   protected readonly reveal = signal(false);
   protected readonly savingPw = signal(false);
   protected readonly score = computed(() => strength(this.next()));
-  protected readonly scoreLabel = computed(() => STRENGTH_LABELS[this.score()]);
+  protected readonly scoreLabel = computed(() => this.t(`profile.pw.strength.${this.score()}` as I18nKey));
   protected readonly mismatch = computed(() => !!this.confirm() && this.confirm() !== this.next());
   protected readonly pwValid = computed(
     () => !!this.current() && this.next().length >= 8 && this.next() === this.confirm(),
@@ -122,11 +127,19 @@ export class ProfilePage implements OnInit {
   protected readonly sessionsError = signal<string | null>(null);
   protected readonly closing = signal<string | null>(null);
   protected readonly others = computed(() => this.sessions().filter((s) => !s.current).length);
-  protected readonly describe = describeDevice;
-  protected readonly since = since;
-  protected readonly ipLabel = ipLabel;
+  protected readonly describe = (ua: string | null) => describeDevice(ua, this.t);
+  protected readonly since = (iso: string) => since(iso, Date.now(), this.t, this.i18n.locale());
+  protected readonly ipLabel = (ip: string | null) => ipLabel(ip, this.t);
   protected day(iso: string): string {
-    return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    return this.i18n.date(iso, { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  protected async chooseLanguage(lang: UiLanguage): Promise<void> {
+    try {
+      await this.store.chooseLanguage(lang);
+    } catch (e) {
+      this.toast.failure(this.t('shell.language.notSaved'), e);
+    }
   }
 
   async ngOnInit(): Promise<void> {
@@ -146,9 +159,9 @@ export class ProfilePage implements OnInit {
       const updated = await this.api.updateProfile(normalizePersonName(this.fullName()));
       this.store.set(updated);
       this.fullName.set(updated.fullName);
-      this.toast.success('Nom enregistré', `Vous apparaissez désormais sous le nom « ${updated.fullName} ».`);
+      this.toast.success(this.t('profile.info.saved'), this.t('profile.info.savedText', { name: updated.fullName }));
     } catch (e) {
-      this.toast.failure('Nom non enregistré', e);
+      this.toast.failure(this.t('profile.info.notSaved'), e);
     } finally {
       this.savingName.set(false);
     }
@@ -163,9 +176,9 @@ export class ProfilePage implements OnInit {
     try {
       await this.api.setUserPhoto('me', await this.resize(file));
       await this.store.load();
-      this.toast.success('Photo enregistrée', 'Elle apparaît dans votre compte et, si votre agence l’a choisi, sur l’écran de votre guichet.');
+      this.toast.success(this.t('profile.photo.saved'), this.t('profile.photo.hint'));
     } catch (err) {
-      this.toast.failure('Photo non enregistrée', err);
+      this.toast.failure(this.t('profile.photo.notSaved'), err);
     } finally {
       this.photoBusy.set(false);
     }
@@ -176,9 +189,9 @@ export class ProfilePage implements OnInit {
     try {
       await this.api.removeUserPhoto('me');
       await this.store.load();
-      this.toast.success('Photo retirée', 'Vos initiales la remplacent.');
+      this.toast.success(this.t('profile.photo.removed'), this.t('profile.photo.removedText'));
     } catch (err) {
-      this.toast.failure('Photo non retirée', err);
+      this.toast.failure(this.t('profile.photo.notRemoved'), err);
     } finally {
       this.photoBusy.set(false);
     }
@@ -192,10 +205,10 @@ export class ProfilePage implements OnInit {
       this.current.set('');
       this.next.set('');
       this.confirm.set('');
-      this.toast.success('Mot de passe changé', 'Vos autres appareils ont été déconnectés ; cet appareil reste connecté.');
+      this.toast.success(this.t('profile.pw.saved'), this.t('profile.pw.savedText'));
       await this.loadSessions();
     } catch (e) {
-      this.toast.failure('Mot de passe non changé', e);
+      this.toast.failure(this.t('profile.pw.notSaved'), e);
     } finally {
       this.savingPw.set(false);
     }
@@ -216,9 +229,9 @@ export class ProfilePage implements OnInit {
     try {
       await this.api.closeSession(s.id);
       this.sessions.update((list) => list.filter((x) => x.id !== s.id));
-      this.toast.success(`${describeDevice(s.userAgent).label} déconnecté`, 'Il devra se reconnecter avec votre mot de passe.');
+      this.toast.success(this.t('profile.dev.closed', { device: this.describe(s.userAgent).label }), this.t('profile.dev.closedText'));
     } catch (e) {
-      this.toast.failure('Appareil non déconnecté', e);
+      this.toast.failure(this.t('profile.dev.notClosed'), e);
     } finally {
       this.closing.set(null);
     }
@@ -230,11 +243,11 @@ export class ProfilePage implements OnInit {
       const { closed } = await this.api.closeOtherSessions();
       this.sessions.update((list) => list.filter((x) => x.current));
       this.toast.success(
-        closed > 1 ? `${closed} appareils déconnectés` : closed === 1 ? 'Un appareil déconnecté' : 'Aucun autre appareil connecté',
-        'Seul cet appareil reste connecté à votre compte.',
+        closed ? this.i18n.tn('profile.dev.closedMany', closed) : this.t('profile.dev.closedNone'),
+        this.t('profile.dev.closedManyText'),
       );
     } catch (e) {
-      this.toast.failure('Appareils non déconnectés', e);
+      this.toast.failure(this.t('profile.dev.notClosedMany'), e);
     } finally {
       this.closing.set(null);
     }

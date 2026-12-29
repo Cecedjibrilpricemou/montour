@@ -74,6 +74,20 @@ describe('Mon profil (/api/me)', () => {
     expect(logs).toHaveLength(1);
   });
 
+  it('ma langue d’interface : français par défaut, anglais au choix, gardée sur mon compte', async () => {
+    const me = await login();
+    expect((await http.get('/api/me').set('Cookie', me)).body.uiLanguage).toBe('fr');
+    const res = await http.put('/api/me/language').set('Cookie', me).send({ language: 'en' }).expect(200);
+    expect(res.body.uiLanguage).toBe('en');
+    // Retrouvée depuis un autre appareil.
+    const other = await login('Navigateur B');
+    expect((await http.get('/api/me').set('Cookie', other)).body.uiLanguage).toBe('en');
+    // Seules les langues de l’interface sont acceptées (les autres viendront plus tard).
+    await http.put('/api/me/language').set('Cookie', me).send({ language: 'sus' }).expect(400);
+    await http.put('/api/me/language').set('Cookie', me).send({}).expect(400);
+    await http.put('/api/me/language').send({ language: 'fr' }).expect(401);
+  });
+
   it('ma photo : envoyée, affichée dans mon profil, retirée', async () => {
     const me = await login();
     await http.put('/api/users/me/photo').set('Cookie', me).send({ image: PNG }).expect(204);

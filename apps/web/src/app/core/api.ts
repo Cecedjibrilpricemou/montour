@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import type { Language, RejectOutcome, TicketPriority, VisitAnswer } from '@qms/shared';
+import type { Language, RejectOutcome, TicketPriority, UiLanguage, VisitAnswer } from '@qms/shared';
 import type { ClientDocumentFile, CreatedAgency, Agency, Client, Counter, CounterDisplayState, Dashboard, Device, DisplayState, Health, KioskConfig, KioskVisit, NewService, NewVisit, NewWalkIn, Visit, VisitAnswerPage, VisitHost, VisitNotification, PlatformSettings, Profile, ProvisionRequest, Sector, SectorInput, ProvisionResult, RejectReason, ServiceAdmin, SessionInfo, SyncStatus, SyncedAgency, Ticket, TicketReceipt, User } from './models';
 
 /** Client de l'API du serveur local. Chaque méthode renvoie une promesse. */
@@ -18,6 +18,7 @@ export class Api {
   // Mon profil
   profile = () => this.get<Profile>('/api/me');
   updateProfile = (fullName: string) => this.patch<Profile>('/api/me', { fullName });
+  setLanguage = (language: UiLanguage) => this.put<Profile>('/api/me/language', { language });
   changePassword = (currentPassword: string, newPassword: string) =>
     this.post<void>('/api/me/password', { currentPassword, newPassword });
   mySessions = () => this.get<SessionInfo[]>('/api/me/sessions');
