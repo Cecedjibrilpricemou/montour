@@ -15,6 +15,10 @@ export const RealtimeEvent = {
   /** Équipement → serveur : signe de vie et état (papier, bourrage…). */
   DEVICE_HEARTBEAT: 'device.heartbeat',
   DEVICE_ALERT: 'device.alert',
+  /** Serveur → hôte : votre visiteur est à l'accueil (ou relance). */
+  VISIT_ALERT: 'visit.alert',
+  /** Serveur → agence : une visite a changé (écran de l'accueil). */
+  VISIT_UPDATED: 'visit.updated',
 } as const;
 export type RealtimeEvent = (typeof RealtimeEvent)[keyof typeof RealtimeEvent];
 

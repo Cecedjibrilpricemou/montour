@@ -39,6 +39,8 @@ import {
   ticketEvents,
   ticketSteps,
   tickets,
+  userPhotos,
+  users,
 } from '../db/schema.js';
 import { QueueEvents, type QueueEvent } from './queue-events.js';
 import type {
@@ -151,15 +153,13 @@ export class QueueService {
         })
         .returning();
 
-      await tx
-        .insert(ticketSteps)
-        .values({
-          id: newId(),
-          ticketId: t.id,
-          serviceId: service.id,
-          stepOrder: 1,
-          enteredAt: now,
-        });
+      await tx.insert(ticketSteps).values({
+        id: newId(),
+        ticketId: t.id,
+        serviceId: service.id,
+        stepOrder: 1,
+        enteredAt: now,
+      });
       await this.record(tx, t, 'CREATE', null, {});
       out.push(
         { type: 'ticket.updated', agencyId: t.agencyId, ticket: t },
@@ -237,20 +237,48 @@ export class QueueService {
   /**
    * Propose les tickets en attente aux agents libres des guichets ouverts.
    * Un verrou consultatif par agence évite que deux propositions simultanées choisissent le même ticket.
+   * Appelée après chaque ticket pris ou clôturé : elle doit rester légère quand personne n'est libre
+   * (cas courant aux heures d'affluence), et ne lit la file qu'une fois sinon.
    */
-  async dispatch(agencyId: string): Promise<TicketRow[]> {
-    // Sortie rapide, sans verrou : aucun guichet ouvert avec un agent, donc rien à proposer.
-    const [{ staffed }] = await this.db
-      .select({ staffed: count() })
-      .from(counters)
-      .where(
-        and(
-          eq(counters.agencyId, agencyId),
-          eq(counters.status, 'OPEN'),
-          isNotNull(counters.currentAgentId),
-        ),
-      );
-    if (!Number(staffed)) return [];
+  dispatch(agencyId: string): Promise<TicketRow[]> {
+    // Demandes regroupées par agence : une répartition en cours, au plus une autre en attente.
+    // Celle en attente démarre après la fin de la première, donc voit tous les changements déjà
+    // validés par les demandeurs ; sous affluence, N demandes simultanées coûtent deux passages
+    // au lieu de N passages en file derrière le verrou.
+    let state = this.dispatching.get(agencyId);
+    if (!state) {
+      state = { running: null, queued: null };
+      this.dispatching.set(agencyId, state);
+    }
+    const s = state;
+    if (!s.running) {
+      s.running = this.runDispatch(agencyId).finally(() => {
+        s.running = null;
+        if (!s.queued) this.dispatching.delete(agencyId);
+      });
+      return s.running;
+    }
+    s.queued ??= s.running
+      .catch(() => undefined)
+      .then(() => {
+        s.queued = null;
+        this.dispatching.set(agencyId, s);
+        return this.dispatch(agencyId);
+      });
+    return s.queued;
+  }
+
+  private readonly dispatching = new Map<
+    string,
+    {
+      running: Promise<TicketRow[]> | null;
+      queued: Promise<TicketRow[]> | null;
+    }
+  >();
+
+  private async runDispatch(agencyId: string): Promise<TicketRow[]> {
+    // Sortie rapide, sans verrou : aucun agent libre à un guichet ouvert, donc rien à proposer.
+    if (!(await this.hasFreeAgent(agencyId))) return [];
 
     const out: QueueEvent[] = [];
     const offered = await this.db.transaction(async (tx) => {
@@ -264,7 +292,11 @@ export class QueueService {
         .select()
         .from(counters)
         .where(
-          and(eq(counters.agencyId, agencyId), eq(counters.status, 'OPEN')),
+          and(
+            eq(counters.agencyId, agencyId),
+            eq(counters.status, 'OPEN'),
+            isNotNull(counters.currentAgentId),
+          ),
         )
         .orderBy(asc(counters.updatedAt));
 
@@ -274,68 +306,145 @@ export class QueueService {
         .where(
           and(
             eq(tickets.agencyId, agencyId),
-            or(
-              eq(tickets.status, 'OFFERED'),
-              inArray(tickets.status, ['CALLED', 'SERVING']),
-            ),
+            inArray(tickets.status, ['OFFERED', 'CALLED', 'SERVING']),
           ),
         );
       const busyAgents = new Set(
         busy.flatMap((b) => [b.offeredTo, b.agent]).filter(Boolean) as string[],
       );
+      const free = openCounters.filter(
+        (c) => !busyAgents.has(c.currentAgentId!),
+      );
+      if (!free.length) return [];
 
-      const result: TicketRow[] = [];
-      for (const counter of openCounters) {
-        const agentId = counter.currentAgentId;
-        if (!agentId || busyAgents.has(agentId)) continue;
+      // Services de chaque guichet libre, en une requête.
+      const links = await tx
+        .select({
+          counterId: counterServices.counterId,
+          serviceId: counterServices.serviceId,
+        })
+        .from(counterServices)
+        .where(
+          inArray(
+            counterServices.counterId,
+            free.map((c) => c.id),
+          ),
+        );
+      const servicesOf = new Map<string, Set<string>>();
+      for (const l of links) {
+        if (!servicesOf.has(l.counterId))
+          servicesOf.set(l.counterId, new Set());
+        servicesOf.get(l.counterId)!.add(l.serviceId);
+      }
+      const wanted = [...new Set(links.map((l) => l.serviceId))];
+      if (!wanted.length) return [];
 
-        const serviceIds = (
-          await tx
-            .select({ id: counterServices.serviceId })
-            .from(counterServices)
-            .where(eq(counterServices.counterId, counter.id))
-        ).map((s) => s.id);
-        if (!serviceIds.length) continue;
-
-        const waiting = await tx
+      // La file, lue et triée une seule fois ; chaque guichet prend le premier ticket qu'il peut traiter.
+      const queue = sortQueue(
+        await tx
           .select()
           .from(tickets)
           .where(
             and(
               eq(tickets.agencyId, agencyId),
               eq(tickets.status, 'WAITING'),
-              inArray(tickets.serviceId, serviceIds),
-              sql`not (${agentId}::uuid = any(${tickets.declinedBy}))`,
+              inArray(tickets.serviceId, wanted),
+            ),
+          ),
+        now,
+        rules.priorityBonus,
+      );
+      const taken = new Set<string>();
+
+      // Second passage, rare : tickets que l'agent a laissé passer (30 s sans réponse) mais n'a pas
+      // rejetés ni transférés. Sans autre agent pour les prendre, ils lui reviennent au lieu d'attendre sans fin.
+      const rejectedBy = async (agentId: string, ids: string[]) => {
+        if (!ids.length) return new Set<string>();
+        const rows = await tx
+          .select({ ticketId: ticketEvents.ticketId })
+          .from(ticketEvents)
+          .where(
+            and(
+              inArray(ticketEvents.ticketId, ids),
+              inArray(ticketEvents.type, ['REJECT', 'TRANSFER']),
+              eq(ticketEvents.actorUserId, agentId),
             ),
           );
-        const next = sortQueue(waiting, now, rules.priorityBonus)[0];
-        if (!next) continue;
+        return new Set(rows.map((r) => r.ticketId));
+      };
 
-        const row = await this.transition(
-          tx,
-          next,
-          TicketAction.OFFER,
-          {
-            offeredToUserId: agentId,
-            counterId: counter.id,
-            offerExpiresAt: new Date(
-              now.getTime() + rules.offerTimeoutSeconds * 1000,
-            ),
-          },
-          { counterId: counter.id, payload: { agentId } },
-        );
-        busyAgents.add(agentId);
-        result.push(row);
-        out.push(
-          { type: 'ticket.offered', agencyId, ticket: row, agentId },
-          { type: 'ticket.updated', agencyId, ticket: row },
-        );
+      const result: TicketRow[] = [];
+      for (const pass of ['first', 'ignored'] as const) {
+        for (const counter of free) {
+          const agentId = counter.currentAgentId!;
+          if (busyAgents.has(agentId)) continue;
+          const svc = servicesOf.get(counter.id);
+          if (!svc) continue;
+          let next: TicketRow | undefined;
+          if (pass === 'first') {
+            next = queue.find(
+              (t) =>
+                !taken.has(t.id) &&
+                svc.has(t.serviceId) &&
+                !(t.declinedBy ?? []).includes(agentId),
+            );
+          } else {
+            const ignored = queue.filter(
+              (t) =>
+                !taken.has(t.id) &&
+                svc.has(t.serviceId) &&
+                (t.declinedBy ?? []).includes(agentId),
+            );
+            const rejected = await rejectedBy(
+              agentId,
+              ignored.map((t) => t.id),
+            );
+            next = ignored.find((t) => !rejected.has(t.id));
+          }
+          if (!next) continue;
+          taken.add(next.id);
+
+          const row = await this.transition(
+            tx,
+            next,
+            TicketAction.OFFER,
+            {
+              offeredToUserId: agentId,
+              counterId: counter.id,
+              offerExpiresAt: new Date(
+                now.getTime() + rules.offerTimeoutSeconds * 1000,
+              ),
+            },
+            { counterId: counter.id, payload: { agentId } },
+          );
+          busyAgents.add(agentId);
+          result.push(row);
+          out.push(
+            { type: 'ticket.offered', agencyId, ticket: row, agentId },
+            { type: 'ticket.updated', agencyId, ticket: row },
+          );
+        }
       }
       if (result.length) out.push({ type: 'queue.changed', agencyId });
       return result;
     });
     this.events.emit(out);
     return offered;
+  }
+
+  /** Un agent est-il libre (guichet ouvert, ni ticket proposé ni client en cours) ? */
+  private async hasFreeAgent(agencyId: string): Promise<boolean> {
+    const rows = await this.db.execute(sql`
+      select 1 from ${counters} c
+      where c.agency_id = ${agencyId} and c.status = 'OPEN' and c.current_agent_id is not null
+        and not exists (
+          select 1 from ${tickets} t
+          where t.agency_id = ${agencyId}
+            and ((t.status = 'OFFERED' and t.offered_to_user_id = c.current_agent_id)
+              or (t.status in ('CALLED', 'SERVING') and t.agent_id = c.current_agent_id))
+        )
+      limit 1`);
+    return rows.rows.length > 0;
   }
 
   /** Propositions restées sans réponse (30 s) : rendues à la file et proposées à un autre agent. */
@@ -659,6 +768,22 @@ export class QueueService {
   }
 
   /** Configuration de la borne : services actifs, priorités du secteur, langues. */
+  /** Couleurs du client de l'agence (borne, écrans) ; nulles : celles de la plateforme. */
+  async agencyBrand(
+    agencyId: string,
+  ): Promise<{ color: string | null; accent: string | null }> {
+    const [row] = await this.db
+      .select({
+        color: organizations.brandColor,
+        accent: organizations.accentColor,
+      })
+      .from(agencies)
+      .innerJoin(organizations, eq(organizations.id, agencies.organizationId))
+      .where(eq(agencies.id, agencyId));
+    if (!row) throw new NotFoundException('Agence introuvable');
+    return row.color ? row : { color: null, accent: null };
+  }
+
   async kioskConfig(agencyId: string) {
     const [agency] = await this.db
       .select()
@@ -710,6 +835,94 @@ export class QueueService {
       .limit(limit);
     const recent = rows.map((r) => ({ ...r, serviceName: r.serviceName.fr }));
     return { current: recent[0] ?? null, recent };
+  }
+
+  /** Écran de guichet : libellé, ouvert ou fermé, numéro appelé ou en cours, agent présent (slide 6). */
+  async counterDisplay(agencyId: string, counterId: string) {
+    const [row] = await this.db
+      .select({ counter: counters, mode: agencies.counterAgentDisplay })
+      .from(counters)
+      .innerJoin(agencies, eq(agencies.id, counters.agencyId))
+      .where(and(eq(counters.id, counterId), eq(counters.agencyId, agencyId)));
+    if (!row) throw new NotFoundException('Guichet introuvable');
+    const { counter, mode } = row;
+    const [cur] = await this.db
+      .select({
+        ticketId: tickets.id,
+        number: tickets.number,
+        serviceName: services.name,
+        calledAt: tickets.calledAt,
+        callCount: tickets.callCount,
+      })
+      .from(tickets)
+      .innerJoin(services, eq(services.id, tickets.serviceId))
+      .where(
+        and(
+          eq(tickets.counterId, counterId),
+          inArray(tickets.status, ['CALLED', 'SERVING']),
+        ),
+      )
+      .orderBy(desc(tickets.calledAt))
+      .limit(1);
+    return {
+      label: counter.label,
+      status: counter.status,
+      current: cur
+        ? {
+            ...cur,
+            counterLabel: counter.label,
+            serviceName: cur.serviceName.fr,
+          }
+        : null,
+      agent: await this.counterAgent(agencyId, counter, mode),
+    };
+  }
+
+  /** Agent présent au guichet, selon le réglage de l'agence ; null si rien à montrer. */
+  private async counterAgent(
+    agencyId: string,
+    counter: typeof counters.$inferSelect,
+    mode: 'NONE' | 'NAME' | 'NAME_PHOTO',
+  ): Promise<{ name: string; photoUrl: string | null } | null> {
+    if (
+      mode === 'NONE' ||
+      counter.status === 'CLOSED' ||
+      !counter.currentAgentId
+    )
+      return null;
+    const [a] = await this.db
+      .select({ fullName: users.fullName, photoAt: userPhotos.updatedAt })
+      .from(users)
+      .leftJoin(userPhotos, eq(userPhotos.userId, users.id))
+      .where(eq(users.id, counter.currentAgentId));
+    if (!a) return null;
+    const photoUrl =
+      mode === 'NAME_PHOTO' && a.photoAt
+        ? `/api/agencies/${agencyId}/counters/${counter.id}/agent-photo?v=${a.photoAt.getTime()}`
+        : null;
+    return { name: shortName(a.fullName), photoUrl };
+  }
+
+  /** Photo de l'agent présent au guichet (mode « nom et photo » seulement). */
+  async counterAgentPhoto(
+    agencyId: string,
+    counterId: string,
+  ): Promise<{ mime: string; data: Buffer }> {
+    const [row] = await this.db
+      .select({ mime: userPhotos.mime, data: userPhotos.data })
+      .from(counters)
+      .innerJoin(agencies, eq(agencies.id, counters.agencyId))
+      .innerJoin(userPhotos, eq(userPhotos.userId, counters.currentAgentId))
+      .where(
+        and(
+          eq(counters.id, counterId),
+          eq(counters.agencyId, agencyId),
+          eq(agencies.counterAgentDisplay, 'NAME_PHOTO'),
+          inArray(counters.status, ['OPEN', 'PAUSED']),
+        ),
+      );
+    if (!row) throw new NotFoundException('Aucune photo à afficher');
+    return row;
   }
 
   /** Ticket proposé à l'agent ou en cours à son guichet. */
@@ -1018,4 +1231,11 @@ export class QueueService {
 
 function toSnake(s: string): string {
   return s.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+}
+
+/** « Mariama Sow Diallo » → « Mariama D. » : reconnaissable au guichet, sans nom complet affiché. */
+export function shortName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length < 2) return parts[0] ?? '';
+  return `${parts[0]} ${parts.at(-1)![0].toUpperCase()}.`;
 }

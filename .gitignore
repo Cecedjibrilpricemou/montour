@@ -10,3 +10,18 @@ coverage/
 apps/api/src/generated/
 .DS_Store
 Thumbs.db
+*.tsbuildinfo
+# Clés privées TLS : jamais dans le dépôt (sauf celles, factices, des tests)
+*.key
+!apps/api/test/tls/*.key
+apps/api/test/charge/resultats/
+
+# Serveur d’agence : sauvegardes et certificats restent sur la machine
+deploy/agence/sauvegardes/
+deploy/agence/sauvegardes-copie/
+deploy/agence/tls/
+deploy/web/sauvegardes/
+deploy/web/sauvegardes-copie/
+
+# Documents de travail (cahier des charges) : restent sur le poste
+*.pptx

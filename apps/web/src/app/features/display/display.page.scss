@@ -1,0 +1,127 @@
+/* Écran 43-55 pouces lu à 10-15 m : marine profond, numéros en jaune signalétique. */
+:host {
+  display: block;
+  height: 100dvh;
+  background: var(--brand);
+  color: var(--brand-ink);
+  overflow: hidden;
+}
+
+.board {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  grid-template-rows: 1fr auto;
+}
+
+.now {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4vw;
+}
+.now p {
+  margin: 0;
+}
+.number {
+  font-size: clamp(6rem, 19vw, 22rem);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: var(--signal);
+}
+/* Un seul moment animé : l'arrivée d'un nouvel appel. */
+.flash {
+  animation: call 1.6s ease-out both;
+}
+@keyframes call {
+  0%,
+  30% {
+    color: var(--signal-ink);
+    background: var(--signal);
+  }
+  100% {
+    color: var(--signal);
+    background: transparent;
+  }
+}
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 1.5vw;
+  font-size: clamp(2.5rem, 6vw, 7rem);
+  font-weight: 800;
+  margin-top: 2vh !important;
+}
+.arrow {
+  transform: rotate(180deg);
+  color: var(--signal);
+}
+.service {
+  font-size: clamp(1.5rem, 2.6vw, 3rem);
+  opacity: 0.8;
+}
+.idle {
+  font-size: clamp(2rem, 4vw, 4rem);
+  opacity: 0.7;
+  max-width: 18ch;
+}
+
+.history {
+  background: rgb(255 255 255 / 0.06);
+  padding: 4vh 3vw;
+  border-left: 2px solid rgb(255 255 255 / 0.12);
+}
+.history h2 {
+  font-size: clamp(1.25rem, 2vw, 2.25rem);
+  font-weight: 700;
+  opacity: 0.75;
+  margin-bottom: 2vh;
+}
+.history ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.history li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 2.2vh 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+}
+.h-number {
+  font-size: clamp(2rem, 4.5vw, 5rem);
+  font-weight: 800;
+}
+.h-counter {
+  font-size: clamp(1.25rem, 2.4vw, 2.75rem);
+  opacity: 0.85;
+}
+
+.foot {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5vh 3vw;
+  font-size: clamp(1rem, 1.6vw, 1.75rem);
+  background: rgb(0 0 0 / 0.2);
+}
+.offline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--signal);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .board {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+  .history {
+    border-left: 0;
+    border-top: 2px solid rgb(255 255 255 / 0.12);
+  }
+}

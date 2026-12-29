@@ -1,0 +1,30 @@
+:host { display: flex; flex-direction: column; flex: 1; }
+.context {
+  padding: 1rem max(clamp(1rem, 3vw, 2rem), calc((100% - 1280px) / 2 + clamp(1rem, 3vw, 2rem)));
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.title h1 { font-size: var(--t2); font-weight: 750; line-height: 1.1; }
+.title p { margin: 0.3rem 0 0; color: var(--ink-3); max-width: 70ch; }
+.content { display: grid; gap: 1.25rem; padding: clamp(1rem, 3vw, 2rem); max-width: 1280px; width: 100%; margin: 0 auto; }
+.grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); align-items: start; }
+.wide { grid-column: 1 / -1; }
+section.panel { padding: 1.1rem 1.25rem; }
+.panel h2 { display: flex; align-items: center; gap: 0.5rem; font-size: var(--t1); margin-bottom: 0.4rem; }
+dl { margin: 0; display: grid; }
+dl > div { display: grid; gap: 0.15rem; padding: 0.65rem 0; }
+dl > div + div { border-top: 1px solid var(--line); }
+dt { color: var(--ink-3); font-size: var(--t-1); font-weight: 600; }
+dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+dd small, .actions small { display: block; color: var(--ink-3); font-weight: 500; font-size: var(--t-1); }
+.state { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: var(--t-1); font-weight: 700; }
+.state.ok { background: var(--ok-soft); color: var(--ok); }
+.state.warn { background: var(--warn-soft); color: var(--warn); }
+.state.bad { background: var(--alert-soft); color: var(--alert); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin-top: 0.8rem; }
+.actions .btn { display: inline-flex; align-items: center; gap: 0.4rem; }
+.lists { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); margin-top: 0.8rem; }
+.list h3 { display: flex; align-items: center; gap: 0.4rem; font-size: var(--t0); margin: 0 0 0.4rem; }
+.list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.list li { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.4rem 0.6rem; border-radius: var(--r-s); background: var(--surface-2); font-size: var(--t-1); }
+.list li small { color: var(--ink-3); white-space: nowrap; }
+.list li.req small { color: var(--warn); font-weight: 700; }

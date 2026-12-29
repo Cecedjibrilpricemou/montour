@@ -1,0 +1,148 @@
+<header class="context">
+  <div class="title">
+    <h1>Paramètres</h1>
+    <p>Les secteurs proposés à la création d’un client. Chacun apporte ses services, ses priorités et les pièces de son dossier.</p>
+  </div>
+  <app-settings-tabs />
+</header>
+
+<div class="content">
+  @if (error(); as e) { <p class="banner" role="alert">{{ e }}</p> }
+
+  @if (draft(); as d) {
+    <form class="panel editor" data-testid="sector-editor" (submit)="$event.preventDefault(); save()" aria-labelledby="ed-title">
+      <h2 id="ed-title">{{ d.code ? 'Modifier « ' + d.label + ' »' : 'Nouveau secteur' }}</h2>
+      @if (d.code) {
+        <p class="hint">Les services et les priorités valent pour les clients et les agences créés ensuite : les clients existants gardent les leurs.
+          La liste des pièces s’applique à tous les clients du secteur.</p>
+      }
+
+      <div class="ed-grid">
+        <div class="field">
+          <label for="s-label">Nom du secteur</label>
+          <input id="s-label" autocomplete="off" placeholder="Ex. : École" maxlength="40" [value]="d.label" (input)="setLabel(val($event))" />
+        </div>
+        <div class="field">
+          <label for="s-plural">Au pluriel (menus, tableau de bord)</label>
+          <input id="s-plural" autocomplete="off" placeholder="Ex. : Écoles" maxlength="40" [value]="d.plural" (input)="setPlural(val($event))" />
+        </div>
+        <div class="field">
+          <label for="s-color">Couleur</label>
+          <div class="color">
+            <input type="color" class="swatch" [value]="d.color.length === 7 ? d.color : '#2c55b8'" (input)="setColor(val($event))" aria-label="Choisir la couleur dans la palette" />
+            <input id="s-color" maxlength="7" spellcheck="false" autocomplete="off" [value]="d.color" (input)="setColor(val($event))" />
+          </div>
+        </div>
+      </div>
+
+      <fieldset class="icons">
+        <legend>Pictogramme</legend>
+        <div class="icon-grid">
+          @for (i of sectorIcons; track i) {
+            <label class="icon-choice" [class.on]="d.icon === i" [style.--tone]="d.color">
+              <input type="radio" name="s-icon" class="visually-hidden" [value]="i" [checked]="d.icon === i" (change)="setIcon(i)" />
+              <app-icon [name]="i" [size]="22" />
+              <span>{{ sectorIconNames[i] }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Services proposés à la borne</legend>
+        <p class="hint">Créés dans chaque nouvelle agence d’un client du secteur ; son administrateur les ajuste ensuite.</p>
+        <div class="line-head svc-line" aria-hidden="true"><span>Lettre</span><span>Nom</span><span>Pictogramme</span><span>Couleur</span><span>Minutes</span><span></span></div>
+        @for (s of d.services; track $index; let i = $index) {
+          <div class="line svc-line field" [attr.data-svc]="i">
+            <input name="svc-prefix" maxlength="1" autocomplete="off" [value]="s.prefix" (input)="setPrefix(i, val($event))" [attr.aria-label]="'Lettre du service ' + (i + 1)" />
+            <input name="svc-name" maxlength="60" autocomplete="off" placeholder="Ex. : Inscription" [value]="s.name" (input)="setService(i, 'name', val($event))" [attr.aria-label]="'Nom du service ' + (i + 1)" />
+            <select name="svc-icon" [value]="s.icon" (change)="setService(i, 'icon', val($event))" [attr.aria-label]="'Pictogramme du service ' + (i + 1)">
+              @for (ic of serviceIcons; track ic) { <option [value]="ic" [selected]="s.icon === ic">{{ serviceIconNames[ic] }}</option> }
+            </select>
+            <input name="svc-color" type="color" class="swatch" [value]="s.color" (input)="setService(i, 'color', val($event).toLowerCase())" [attr.aria-label]="'Couleur du service ' + (i + 1)" />
+            <input name="svc-minutes" type="number" min="1" max="240" [value]="s.avgServiceMinutes" (input)="setService(i, 'avgServiceMinutes', +val($event))" [attr.aria-label]="'Durée moyenne du service ' + (i + 1) + ', en minutes'" />
+            <button type="button" class="btn small btn-ghost" [disabled]="d.services.length === 1" (click)="removeService(i)" [attr.aria-label]="'Retirer le service ' + (i + 1)">Retirer</button>
+          </div>
+        }
+        <button type="button" class="btn small add" [disabled]="d.services.length >= 12" (click)="addService()"><app-icon name="plus" [size]="15" /> Ajouter un service</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>File d’attente</legend>
+        <div class="checks">
+          @for (p of priorities; track p) {
+            <label class="check"><input type="checkbox" [checked]="d.priorities.includes(p)" (change)="togglePriority(p, $any($event.target).checked)" /> {{ priorityLabels[p] }}</label>
+          }
+        </div>
+        <label class="check journey">
+          <input type="checkbox" name="s-journey" [checked]="d.multiStepJourney" (change)="setJourney($any($event.target).checked)" />
+          Un même ticket passe d’un service à l’autre (comme à l’hôpital : accueil, consultation, caisse)
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Pièces du dossier</legend>
+        <p class="hint">Demandées à chaque client du secteur ; un client n’est créé qu’avec toutes ses pièces obligatoires.</p>
+        @for (doc of d.documents; track $index; let i = $index) {
+          <div class="line doc-line field" [attr.data-doc]="i">
+            <input name="doc-label" maxlength="120" autocomplete="off" placeholder="Ex. : Autorisation d’ouverture" [value]="doc.label" (input)="setDoc(i, 'label', val($event))" [attr.aria-label]="'Nom de la pièce ' + (i + 1)" />
+            <input name="doc-hint" maxlength="300" autocomplete="off" placeholder="Précision (validité, signataire…)" [value]="doc.hint" (input)="setDoc(i, 'hint', val($event))" [attr.aria-label]="'Précision sur la pièce ' + (i + 1)" />
+            <label class="check"><input type="checkbox" name="doc-required" [checked]="doc.required" (change)="setDoc(i, 'required', $any($event.target).checked)" /> Obligatoire</label>
+            <button type="button" class="btn small btn-ghost" (click)="removeDoc(i)" [attr.aria-label]="'Retirer la pièce ' + (i + 1)">Retirer</button>
+          </div>
+        } @empty {
+          <p class="quiet">Aucune pièce demandée pour l’instant.</p>
+        }
+        <button type="button" class="btn small add" [disabled]="d.documents.length >= 20" (click)="addDoc()"><app-icon name="plus" [size]="15" /> Ajouter une pièce</button>
+      </fieldset>
+
+      <div class="ed-actions">
+        @if (problem(); as pb) {
+          <p class="blocked" data-testid="sector-problem" role="status"><app-icon name="alert" [size]="16" /> {{ pb }}</p>
+        }
+        <button type="button" class="btn btn-ghost" (click)="draft.set(null)">Annuler</button>
+        <button type="submit" class="btn btn-primary" [disabled]="!!problem() || busy()">{{ d.code ? 'Enregistrer' : 'Créer le secteur' }}</button>
+      </div>
+    </form>
+  } @else {
+    <div class="bar">
+      <p class="hint">Un nouveau secteur apparaît aussitôt dans le menu Clients, le tableau de bord et la création d’un client.</p>
+      <button type="button" class="btn btn-primary" (click)="startNew()"><app-icon name="plus" [size]="18" /> Nouveau secteur</button>
+    </div>
+  }
+
+  <div class="sector-list" data-testid="sectors">
+    @for (s of sectors(); track s.code) {
+      <article class="panel sector-card" [attr.data-sector]="s.code" [class.off]="!s.active" [style.--tone]="s.color">
+        <span class="ico"><app-icon [name]="s.icon" [size]="24" /></span>
+        <div class="who">
+          <h3>{{ s.label }} <small>{{ s.plural }}</small></h3>
+          <p class="tags">
+            @if (s.builtIn) { <span class="tag">Fourni avec la plateforme</span> }
+            @if (!s.active) { <span class="tag off">Désactivé</span> }
+          </p>
+          <p class="facts">
+            {{ n(s.services.length, 'service', 'services') }} · {{ n(required(s), 'pièce obligatoire', 'pièces obligatoires') }}
+            @if (s.documents.length > required(s)) { + {{ n(s.documents.length - required(s), 'conseillée', 'conseillées') }} }
+            · {{ n(s.clients, 'client', 'clients') }}
+          </p>
+          <ul class="svc-dots" aria-label="Services">
+            @for (v of s.services; track v.prefix) { <li><span class="prefix" [style.background]="v.color">{{ v.prefix }}</span>{{ v.name.fr }}</li> }
+          </ul>
+        </div>
+        <div class="card-actions">
+          @if (confirming() === s.code) {
+            <button type="button" class="btn small btn-danger-solid" [disabled]="busy()" (click)="remove(s)">Confirmer la suppression</button>
+            <button type="button" class="btn small btn-ghost" (click)="confirming.set(null)">Annuler</button>
+          } @else {
+            <button type="button" class="btn small" [disabled]="busy()" (click)="edit(s)" [attr.aria-label]="'Modifier le secteur ' + s.label">Modifier</button>
+            <button type="button" class="btn small btn-ghost" [disabled]="busy()" (click)="toggle(s)">{{ s.active ? 'Désactiver' : 'Réactiver' }}</button>
+            @if (!s.builtIn && !s.clients) {
+              <button type="button" class="btn small btn-ghost danger" [disabled]="busy()" (click)="confirming.set(s.code)">Supprimer</button>
+            }
+          }
+        </div>
+      </article>
+    }
+  </div>
+</div>

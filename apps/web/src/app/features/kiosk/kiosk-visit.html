@@ -1,0 +1,53 @@
+@if (arrived(); as a) {
+  <section class="arrived" aria-live="assertive">
+    <span class="arrived-mark" aria-hidden="true"><app-icon name="check" [size]="72" [stroke]="2.25" /></span>
+    <h1>Bienvenue, {{ a.visitorName }}</h1>
+    <p class="arrived-lead">Nous avons prévenu {{ a.hostName }} de votre arrivée.</p>
+    <p class="arrived-next">Installez-vous : on viendra vous chercher.</p>
+    <button type="button" class="done" (click)="done()"><app-icon name="check" [size]="32" /> Terminé</button>
+  </section>
+} @else {
+  <h1 class="question">J’ai un rendez-vous</h1>
+  <div class="methods">
+    <section class="method scan" aria-labelledby="scan-title">
+      <h2 id="scan-title">Scannez votre QR code</h2>
+      <div class="viewfinder" [attr.data-camera]="camera()">
+        <video #video muted playsinline aria-hidden="true"></video>
+        <span class="corners" aria-hidden="true"></span>
+        @if (camera() === 'off') {
+          <p class="no-camera"><app-icon name="camera" [size]="48" /> Caméra indisponible : tapez votre code.</p>
+        }
+      </div>
+      <!-- Le refus s'affiche ici, à la place de la consigne : le clavier garde toute sa hauteur. -->
+      @if (error(); as message) {
+        <p class="problem" role="alert">
+          <app-icon name="alert" [size]="32" />
+          <span>{{ message }} <span class="problem-help">En cas de doute, adressez-vous à l’accueil.</span></span>
+        </p>
+      } @else {
+        <p class="help">Présentez devant la caméra le QR code reçu par e-mail, sur votre téléphone ou imprimé.</p>
+      }
+    </section>
+
+    <section class="method type" aria-labelledby="type-title">
+      <h2 id="type-title">Ou tapez votre code</h2>
+      <p class="code" data-testid="visit-code" aria-live="polite" [attr.aria-label]="'Code saisi : ' + (code() || 'aucun')">
+        @for (c of cells(); track $index) {
+          @if ($index === 4) { <span class="dash" aria-hidden="true">-</span> }
+          <span class="cell" [class.filled]="c">{{ c }}</span>
+        }
+      </p>
+      <div class="keys">
+        @for (k of keys; track k) {
+          <button type="button" class="key" [disabled]="busy() || complete()" (click)="press(k)">{{ k }}</button>
+        }
+        <button type="button" class="key erase" aria-label="Effacer" [disabled]="busy() || !code()" (click)="erase()">
+          <app-icon name="back" [size]="28" /> Effacer
+        </button>
+      </div>
+      <button type="button" class="validate" [disabled]="!complete() || busy()" (click)="submit()">
+        {{ busy() ? 'Vérification…' : 'Valider' }}
+      </button>
+    </section>
+  </div>
+}

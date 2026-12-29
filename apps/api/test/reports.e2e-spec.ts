@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import ExcelJS from 'exceljs';
-import { createTestApp, getDb, resetDb } from './helpers.js';
+import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency, service, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 import { QueueService } from '../src/queue/queue.service.js';
@@ -46,8 +46,8 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
     a1 = (await users.create({ ...base, email: 'a1@r.test', fullName: 'Aïssatou Bah', roles: ['AGENT'] })).id;
     a2 = (await users.create({ ...base, email: 'a2@r.test', fullName: 'Mamadou Camara', roles: ['AGENT'] })).id;
     await users.create({ ...base, email: 'chef@r.test', fullName: 'Chef', roles: ['SUPERVISOR'] });
-    chef = `Bearer ${(await http.post('/api/auth/login').send({ email: 'chef@r.test', password: PWD })).body.accessToken}`;
-    agentToken = `Bearer ${(await http.post('/api/auth/login').send({ email: 'a1@r.test', password: PWD })).body.accessToken}`;
+    chef = sessionCookie(await http.post('/api/auth/login').send({ email: 'chef@r.test', password: PWD }));
+    agentToken = sessionCookie(await http.post('/api/auth/login').send({ email: 'a1@r.test', password: PWD }));
 
     const q = app.get(QueueService);
     const c = app.get(CounterService);
@@ -79,7 +79,7 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
 
   describe('Tableau de bord', () => {
     it('chiffres de la journée : attente, servis, absents, guichets', async () => {
-      const res = await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Authorization', chef).expect(200);
+      const res = await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Cookie', chef).expect(200);
       expect(res.body).toMatchObject({
         serviceDay: today(),
         waiting: 1,
@@ -94,22 +94,24 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
     });
 
     it('par service : en attente et servis', async () => {
-      const res = await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Authorization', chef).expect(200);
+      const res = await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Cookie', chef).expect(200);
       const caisse = res.body.services.find((s: { prefix: string }) => s.prefix === 'C');
       expect(caisse).toMatchObject({ name: 'Caisse', waiting: 1, served: 2, noShow: 1 });
+      // La couleur de ligne du service, la même qu'à la borne.
+      expect(caisse.color).toMatch(/^#[0-9a-f]{6}$/i);
       const credit = res.body.services.find((s: { prefix: string }) => s.prefix === 'K');
       expect(credit).toMatchObject({ waiting: 0, served: 0 });
     });
 
     it('rapport par agent : servis et rejets (parade aux tickets ignorés, slide 18)', async () => {
-      const res = await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Authorization', chef).expect(200);
+      const res = await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Cookie', chef).expect(200);
       const byId = Object.fromEntries(res.body.agents.map((a: { agentId: string }) => [a.agentId, a]));
       expect(byId[a1]).toMatchObject({ fullName: 'Aïssatou Bah', served: 1, rejected: 1, noShow: 0 });
       expect(byId[a2]).toMatchObject({ fullName: 'Mamadou Camara', served: 1, rejected: 0, noShow: 1 });
     });
 
     it('accès : un agent ne voit pas le tableau de bord (403)', async () => {
-      await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Authorization', agentToken).expect(403);
+      await http.get(`/api/agencies/${bank.agency.id}/dashboard`).set('Cookie', agentToken).expect(403);
     });
   });
 
@@ -117,7 +119,7 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
     const url = (q: string) => `/api/agencies/${bank.agency.id}/reports?${q}`;
 
     it('JSON : période, lignes par jour et service, lignes par agent', async () => {
-      const res = await http.get(url(`from=${today()}&to=${today()}`)).set('Authorization', chef).expect(200);
+      const res = await http.get(url(`from=${today()}&to=${today()}`)).set('Cookie', chef).expect(200);
       expect(res.body.period).toEqual({ from: today(), to: today() });
       const row = res.body.services.find((r: { prefix: string }) => r.prefix === 'C');
       expect(row).toMatchObject({ serviceDay: today(), issued: 4, served: 2, noShow: 1, cancelled: 0 });
@@ -127,7 +129,7 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
     it('Excel : fichier .xlsx avec les feuilles Services et Agents', async () => {
       const res = await http
         .get(url(`from=${today()}&to=${today()}&format=xlsx`))
-        .set('Authorization', chef)
+        .set('Cookie', chef)
         .buffer(true)
         .parse(binary)
         .expect(200);
@@ -143,7 +145,7 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
     it('PDF : document valide', async () => {
       const res = await http
         .get(url(`from=${today()}&to=${today()}&format=pdf`))
-        .set('Authorization', chef)
+        .set('Cookie', chef)
         .buffer(true)
         .parse(binary)
         .expect(200);
@@ -153,13 +155,13 @@ describe('Tableau de bord en direct et rapports Excel / PDF (slides 6 et 18)', (
     });
 
     it('période invalide ou trop longue : 400', async () => {
-      await http.get(url('from=2026-12-31&to=2026-12-01')).set('Authorization', chef).expect(400);
-      await http.get(url('from=2025-01-01&to=2026-12-31')).set('Authorization', chef).expect(400);
-      await http.get(url('from=hier&to=2026-12-01')).set('Authorization', chef).expect(400);
+      await http.get(url('from=2026-12-31&to=2026-12-01')).set('Cookie', chef).expect(400);
+      await http.get(url('from=2025-01-01&to=2026-12-31')).set('Cookie', chef).expect(400);
+      await http.get(url('from=hier&to=2026-12-01')).set('Cookie', chef).expect(400);
     });
 
     it("par défaut : la journée en cours", async () => {
-      const res = await http.get(url('')).set('Authorization', chef).expect(200);
+      const res = await http.get(url('')).set('Cookie', chef).expect(200);
       expect(res.body.period).toEqual({ from: today(), to: today() });
     });
   });

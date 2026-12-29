@@ -1,0 +1,288 @@
+.context {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1.1rem max(clamp(1rem, 3vw, 2rem), calc((100% - 1120px) / 2 + clamp(1rem, 3vw, 2rem)));
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.context h1 {
+  font-size: var(--t2);
+  font-weight: 750;
+}
+.lead {
+  color: var(--ink-3);
+  max-width: 62ch;
+}
+.context-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.context-side select {
+  font-size: var(--t0);
+  font-weight: 650;
+  min-height: 40px;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-s);
+  background: var(--surface);
+}
+.agency {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.page {
+  display: grid;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.load-error {
+  align-items: center;
+}
+.load-error .btn {
+  margin-left: auto;
+}
+
+/*
+ * Le geste principal de l'accueil : lire la carte. Bandeau aux couleurs de l'écran d'appel
+ * (fond de la marque, jaune du signal au focus) ; le code s'écrit comme sur la carte.
+ */
+.checkin {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem clamp(1rem, 3vw, 1.75rem);
+  background: var(--brand);
+  color: var(--brand-ink, #fff);
+  border-radius: var(--r-m);
+}
+.checkin-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+}
+.checkin-field {
+  display: grid;
+  gap: 0.35rem;
+  flex: 1 1 18rem;
+}
+.checkin label {
+  font-weight: 700;
+}
+.checkin input {
+  min-height: 60px;
+  padding: 0.4rem 1rem;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: var(--r-s);
+  outline: none;
+}
+.checkin input::placeholder {
+  color: var(--ink-3);
+  opacity: 0.45;
+}
+.checkin input:focus {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 45%, transparent);
+}
+.checkin input[aria-invalid='true'] {
+  border-color: var(--alert);
+}
+.checkin .hint {
+  font-size: var(--t-1);
+  opacity: 0.85;
+}
+.checkin .btn-primary {
+  min-height: 60px;
+  background: var(--signal);
+  border-color: var(--signal);
+  color: #1a1a1a;
+}
+.checkin .btn-primary:disabled {
+  opacity: 0.55;
+}
+.checkin-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--r-s);
+  background: var(--alert-soft);
+  color: var(--alert);
+  font-weight: 650;
+}
+
+/* Formulaire « sans rendez-vous » */
+.panel-head h2 {
+  font-size: var(--t0);
+  font-weight: 750;
+}
+.sub {
+  color: var(--ink-3);
+  font-size: var(--t-1);
+}
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem 1rem;
+}
+.form .span {
+  grid-column: 1 / -1;
+}
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+@media (max-width: 600px) {
+  .form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Présents : la réponse de l'hôte dit à l'accueil quoi faire. */
+.present {
+  display: grid;
+  gap: 0.75rem;
+}
+.present h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--t1);
+  font-weight: 750;
+}
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7rem;
+  height: 1.7rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--t-1);
+  font-variant-numeric: tabular-nums;
+}
+.present-list {
+  display: grid;
+  gap: 0.6rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.visitor {
+  --tone: var(--signal);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding: 0.95rem 1.1rem 0.95rem 1.3rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 8px solid var(--tone);
+  border-radius: var(--r-m);
+}
+.visitor.is-warn {
+  --tone: var(--warn);
+}
+.visitor.is-ok {
+  --tone: var(--ok);
+}
+.visitor.is-alert {
+  --tone: var(--alert);
+}
+.visitor-who {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 22rem;
+}
+.visitor h3 {
+  font-size: var(--t1);
+  font-weight: 800;
+}
+.visitor-instruction {
+  font-weight: 700;
+  color: var(--ink);
+}
+.visitor.is-ok .visitor-instruction {
+  color: var(--ok);
+}
+.visitor.is-alert .visitor-instruction {
+  color: var(--alert);
+}
+.visitor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--ink-2);
+  font-size: var(--t-1);
+}
+.visitor-what {
+  color: var(--ink-3);
+  font-size: var(--t-1);
+}
+
+/* Attendus et terminés */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+  padding: 0.7rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.row.closed strong,
+.row.closed .time {
+  color: var(--ink-3);
+}
+.time {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.who {
+  display: grid;
+  min-width: 0;
+}
+.who .muted {
+  font-size: var(--t-1);
+}

@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { GuineaPhone } from '../contact-rules.js';
 import {
   IsIn,
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -44,11 +44,11 @@ export class TakeTicketDto {
   channel?: Channel;
 
   @ApiPropertyOptional({
-    example: '+224620000000',
-    description: 'Pour SMS ou réservation. Jamais affiché.',
+    example: '625-45-33-44',
+    description: 'Numéro guinéen, avec ou sans +224 ; enregistré « +224 625-45-33-44 ». Jamais affiché.',
   })
   @IsOptional()
-  @Matches(/^\+?[0-9 ]{8,16}$/)
+  @GuineaPhone()
   phone?: string;
 }
 
@@ -189,4 +189,24 @@ export class CounterDto {
   @ApiProperty({ example: 'Guichet 1' }) label: string;
   @ApiProperty({ enum: ['OPEN', 'PAUSED', 'CLOSED'] }) status: string;
   @ApiProperty({ nullable: true }) currentAgentId: string | null;
+}
+
+export class CounterDisplayDto {
+  @ApiProperty({ example: 'Guichet 3' }) label: string;
+  @ApiProperty({ enum: ['OPEN', 'PAUSED', 'CLOSED'] }) status: string;
+  @ApiProperty({ type: CallDto, nullable: true, description: 'Numéro appelé ou en cours à ce guichet' })
+  current: CallDto | null;
+
+  @ApiProperty({
+    nullable: true,
+    description: "Agent présent, selon le réglage de l'agence (`counterAgentDisplay`)",
+    example: { name: 'Mariama D.', photoUrl: '/api/agencies/…/counters/…/agent-photo?v=1767000000000' },
+  })
+  agent: { name: string; photoUrl: string | null } | null;
+}
+
+/** Couleurs du client d'une agence, pour la borne et les écrans. */
+export class BrandDto {
+  @ApiProperty({ nullable: true, type: String, example: '#c8102e' }) color: string | null;
+  @ApiProperty({ nullable: true, type: String, example: '#ffffff' }) accent: string | null;
 }

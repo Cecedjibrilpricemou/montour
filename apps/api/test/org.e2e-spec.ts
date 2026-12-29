@@ -68,6 +68,6 @@ describe("Paramétrage d'une agence à partir d'un modèle de secteur (slides 2 
         agencyName: 'T',
         counterCount: 1,
       }),
-    ).rejects.toThrow(/modèle/i);
+    ).rejects.toThrow(/secteur d’activité n’est pas proposé/i);
   });
 });

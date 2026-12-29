@@ -1,0 +1,76 @@
+# Plateforme QMS déployée avec Dokploy (service « Compose », source : ce dépôt Git,
+# chemin du fichier : deploy/dokploy/docker-compose.yml).
+# Dokploy fournit le HTTPS (Traefik, Let's Encrypt) : le domaine se règle dans l'onglet
+# « Domains » sur le service api, port 3004. Aucun port n'est publié ici.
+# Variables : onglet « Environment » de Dokploy (liste dans .env.example). Guide : docs/hebergement-web.md.
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: qms
+      POSTGRES_PASSWORD: ${QMS_DB_PASSWORD:?QMS_DB_PASSWORD manquant dans Environment}
+      POSTGRES_DB: qms
+      TZ: Africa/Conakry
+    volumes:
+      - qms-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qms -d qms"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/agence/Dockerfile
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://qms:${QMS_DB_PASSWORD}@db:5432/qms
+      APP_MODE: agency
+      PORT: 3004
+      # Imposé sur Internet (non modifiable dans Environment) :
+      KIOSK_LOCK_FORCED: "true"   # bornes et écrans réservés aux équipements appairés
+      TRUST_PROXY: "1"            # adresse réelle transmise par Traefik, et par lui seul
+      COOKIE_SECURE: "true"       # cookie de session envoyé en HTTPS seulement
+      PUBLIC_URL: https://${QMS_DOMAIN:?QMS_DOMAIN manquant dans Environment}
+    expose:
+      - "3004"
+    networks:
+      - default
+      - dokploy-network
+    stop_grace_period: 20s
+
+  sauvegarde:
+    image: postgres:17-alpine
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: qms
+      PGPASSWORD: ${QMS_DB_PASSWORD}
+      PGDATABASE: qms
+      TZ: Africa/Conakry
+      BACKUP_HOUR: ${BACKUP_HOUR:-02}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - ../agence/scripts:/scripts:ro
+      - qms-sauvegardes:/sauvegardes
+      - qms-sauvegardes-copie:/copie
+    entrypoint: ["sh", "/scripts/sauvegarde-auto.sh"]
+
+networks:
+  dokploy-network:
+    external: true
+
+volumes:
+  qms-db:
+  qms-sauvegardes:
+  qms-sauvegardes-copie:

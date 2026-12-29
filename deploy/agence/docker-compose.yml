@@ -1,0 +1,68 @@
+# Serveur d'une agence : base PostgreSQL, API + application web, sauvegardes quotidiennes.
+# Démarre seul au démarrage de la machine (Docker activé au boot) et redémarre en cas d'arrêt.
+# Installation : voir docs/installation-agence.md (ou scripts/installer.sh).
+name: qms
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: qms
+      POSTGRES_PASSWORD: ${QMS_DB_PASSWORD:?QMS_DB_PASSWORD manquant dans .env}
+      POSTGRES_DB: qms
+      TZ: Africa/Conakry
+    volumes:
+      - qms-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qms -d qms"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # La base n'est pas exposée sur le réseau de l'agence : seule l'API y accède.
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/agence/Dockerfile
+    image: qms-agence:latest
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://qms:${QMS_DB_PASSWORD}@db:5432/qms
+      APP_MODE: agency
+      PORT: 3004
+    # Certificats créés par scripts/tls/creer-certificats.sh, montés en lecture seule
+    # (TLS_CERT_FILE / TLS_KEY_FILE dans .env).
+    volumes:
+      - ./tls:/etc/qms/tls:ro
+    ports:
+      - "${QMS_PORT:-443}:3004"
+    stop_grace_period: 20s
+
+  sauvegarde:
+    image: postgres:17-alpine
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: qms
+      PGPASSWORD: ${QMS_DB_PASSWORD}
+      PGDATABASE: qms
+      TZ: Africa/Conakry
+      BACKUP_HOUR: ${BACKUP_HOUR:-02}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - ./scripts:/scripts:ro
+      - ${BACKUP_DIR:-./sauvegardes}:/sauvegardes
+      # Copie supplémentaire (disque USB, partage réseau) si le dossier existe.
+      - ${BACKUP_COPY_DIR:-./sauvegardes-copie}:/copie
+    entrypoint: ["sh", "/scripts/sauvegarde-auto.sh"]
+
+volumes:
+  qms-db:

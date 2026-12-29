@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, getDb, resetDb } from './helpers.js';
+import { createTestApp, getDb, resetDb, sessionCookie } from './helpers.js';
 import { provisionAgency, service, type Agency } from './fixtures.js';
 import { UsersService } from '../src/auth/users.service.js';
 import type { Db } from '../src/db/db.module.js';
@@ -14,7 +14,7 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
 
   const login = async (email: string) => {
     const res = await http.post('/api/auth/login').send({ email, password }).expect(201);
-    return `Bearer ${res.body.accessToken}`;
+    return sessionCookie(res);
   };
 
   const newUser = (agency: Agency, email: string, roles: Parameters<UsersService['create']>[0]['roles']) =>
@@ -60,18 +60,21 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
         '/api/tickets/{ticketId}/accept',
         '/api/tickets/{ticketId}/reject',
         '/api/tickets/{ticketId}/close',
-        '/api/organizations/provision',
+        '/api/organizations',
+        '/api/organizations/{organizationId}/agencies',
       ]) {
         expect(paths).toContain(p);
       }
-      expect(res.body.components.securitySchemes).toHaveProperty('bearer');
+      expect(res.body.components.securitySchemes).toHaveProperty('cookie');
+      expect(res.body.components.securitySchemes).not.toHaveProperty('bearer');
     });
   });
 
   describe('Authentification', () => {
-    it('connexion réussie : jeton et rôles', async () => {
+    it('connexion réussie : cookie de session et rôles, aucun jeton dans la réponse', async () => {
       const res = await http.post('/api/auth/login').send({ email: 'agent1@banque.test', password }).expect(201);
-      expect(res.body.accessToken).toEqual(expect.any(String));
+      expect(sessionCookie(res)).toMatch(/^qms_session=.{40,}$/);
+      expect(res.body).not.toHaveProperty('accessToken');
       expect(res.body.user).toMatchObject({ roles: ['AGENT'], agencyId: bank.agency.id });
       expect(res.body.user).not.toHaveProperty('passwordHash');
     });
@@ -89,9 +92,9 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
     it('rôle insuffisant : un agent ne peut pas créer de client (403)', async () => {
       const token = await login('agent1@banque.test');
       await http
-        .post('/api/organizations/provision')
-        .set('Authorization', token)
-        .send({ organizationName: 'X', sector: 'BANK', agencyCode: 'X', agencyName: 'X', counterCount: 1 })
+        .post('/api/organizations')
+        .set('Cookie', token)
+        .send({ organizationName: 'X', sector: 'BANK', admin: { email: 'x@x.test', fullName: 'X X' } })
         .expect(403);
     });
   });
@@ -129,17 +132,17 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
   describe('Poste agent → grand écran', () => {
     it('ouvrir le guichet, recevoir le ticket, l\'accepter : il apparaît au grand écran', async () => {
       const token = await login('agent1@banque.test');
-      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Authorization', token).expect(201);
+      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Cookie', token).expect(201);
 
       const { body: t } = await http
         .post(`/api/agencies/${bank.agency.id}/tickets`)
         .send({ serviceId: service(bank, 'C').id })
         .expect(201);
 
-      const cur = await http.get('/api/agent/current').set('Authorization', token).expect(200);
+      const cur = await http.get('/api/agent/current').set('Cookie', token).expect(200);
       expect(cur.body).toMatchObject({ id: t.id, status: 'OFFERED' });
 
-      await http.post(`/api/tickets/${t.id}/accept`).set('Authorization', token).expect(201);
+      await http.post(`/api/tickets/${t.id}/accept`).set('Cookie', token).expect(201);
 
       const display = await http.get(`/api/agencies/${bank.agency.id}/display`).expect(200);
       expect(display.body.recent[0]).toMatchObject({ number: 'C-001', counterLabel: 'Guichet 1', serviceName: 'Caisse' });
@@ -148,12 +151,38 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
 
     it('rejeter sans commentaire : 400', async () => {
       const token = await login('agent1@banque.test');
-      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Authorization', token).expect(201);
+      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Cookie', token).expect(201);
       const { body: t } = await http
         .post(`/api/agencies/${bank.agency.id}/tickets`)
         .send({ serviceId: service(bank, 'C').id })
         .expect(201);
-      await http.post(`/api/tickets/${t.id}/reject`).set('Authorization', token).send({}).expect(400);
+      await http.post(`/api/tickets/${t.id}/reject`).set('Cookie', token).send({}).expect(400);
+    });
+  });
+
+  describe('Écran de guichet (slide 6)', () => {
+    it('numéro en cours au guichet, ouvert ou fermé', async () => {
+      const counterId = bank.counters[0].id;
+      let res = await http.get(`/api/agencies/${bank.agency.id}/counters/${counterId}/display`).expect(200);
+      expect(res.body).toEqual({ label: 'Guichet 1', status: 'CLOSED', current: null, agent: null });
+
+      const token = await login('agent1@banque.test');
+      await http.post(`/api/counters/${counterId}/open`).set('Cookie', token).expect(201);
+      const { body: t } = await http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, 'C').id });
+      await http.post(`/api/tickets/${t.id}/accept`).set('Cookie', token).expect(201);
+
+      res = await http.get(`/api/agencies/${bank.agency.id}/counters/${counterId}/display`).expect(200);
+      expect(res.body).toMatchObject({ label: 'Guichet 1', status: 'OPEN', current: { number: 'C-001', serviceName: 'Caisse' } });
+
+      await http.post(`/api/tickets/${t.id}/start`).set('Cookie', token).expect(201);
+      await http.post(`/api/tickets/${t.id}/close`).set('Cookie', token).expect(201);
+      res = await http.get(`/api/agencies/${bank.agency.id}/counters/${counterId}/display`).expect(200);
+      expect(res.body.current).toBeNull();
+    });
+
+    it("guichet d'une autre agence : 404", async () => {
+      const other = await provisionAgency(app, 'BANK', 1);
+      await http.get(`/api/agencies/${bank.agency.id}/counters/${other.counters[0].id}/display`).expect(404);
     });
   });
 
@@ -161,7 +190,7 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
     it('le chef d\'agence voit la file', async () => {
       const token = await login('chef@banque.test');
       await http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, 'C').id }).expect(201);
-      const res = await http.get(`/api/agencies/${bank.agency.id}/queue`).set('Authorization', token).expect(200);
+      const res = await http.get(`/api/agencies/${bank.agency.id}/queue`).set('Cookie', token).expect(200);
       expect(res.body).toHaveLength(1);
     });
 
@@ -169,7 +198,7 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
       const other = await provisionAgency(app, 'BANK', 1);
       await newUser(other, 'chef@autre.test', ['SUPERVISOR']);
       const token = await login('chef@autre.test');
-      await http.get(`/api/agencies/${bank.agency.id}/queue`).set('Authorization', token).expect(403);
+      await http.get(`/api/agencies/${bank.agency.id}/queue`).set('Cookie', token).expect(403);
     });
   });
 });

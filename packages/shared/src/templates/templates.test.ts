@@ -42,3 +42,12 @@ test('banque : VIP et personnes âgées prioritaires, seuil de 30 000 000 GNF', 
   assert.ok(!BANK_TEMPLATE.rules.priorities.includes('EMERGENCY'));
   assert.equal(BANK_TEMPLATE.rules.highValueThresholdGnf, 30_000_000);
 });
+
+test('la borne est l’accueil : aucun modèle ne propose un service « Accueil » à toucher', () => {
+  for (const t of Object.values(SECTOR_TEMPLATES)) {
+    for (const s of t!.services) {
+      assert.notEqual(s.name.fr, 'Accueil', `${t!.sector} propose « Accueil »`);
+      assert.notEqual(s.icon, 'reception', `${t!.sector} : pictogramme d’accueil`);
+    }
+  }
+});

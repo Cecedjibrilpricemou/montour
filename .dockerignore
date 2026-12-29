@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/out
+**/.angular
+**/coverage
+.git
+.env
+**/.env
+*.pptx
+apps/kiosk
+deploy/agence/sauvegardes
+deploy/agence/tls
+apps/api/test

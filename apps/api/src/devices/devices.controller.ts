@@ -9,7 +9,7 @@ import {
   Post,
 } from '@nestjs/common';
 import {
-  ApiBearerAuth,
+  ApiCookieAuth,
   ApiCreatedResponse,
   ApiHeader,
   ApiOkResponse,
@@ -39,7 +39,7 @@ export class DevicesController {
   ) {}
 
   @Post('agencies/:agencyId/devices')
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @Roles('ADMIN')
   @ApiOperation({
     summary: 'Enregistrer un équipement et obtenir son jeton d’appairage',
@@ -63,7 +63,7 @@ export class DevicesController {
   }
 
   @Get('agencies/:agencyId/devices')
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @Roles('ADMIN', 'SUPERVISOR')
   @ApiOperation({
     summary: 'Équipements de l’agence : en ligne, état, problèmes',
@@ -78,7 +78,7 @@ export class DevicesController {
   }
 
   @Delete('devices/:deviceId')
-  @ApiBearerAuth()
+  @ApiCookieAuth()
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Retirer un équipement : son jeton est invalidé' })
   async remove(

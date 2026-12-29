@@ -15,6 +15,76 @@
       "when": 1798277524226,
       "tag": "0001_devices_and_kiosk_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798287323929,
+      "tag": "0002_sync_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798290806713,
+      "tag": "0003_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798292485384,
+      "tag": "0004_otp",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798293253597,
+      "tag": "0005_agent_photo",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798313910958,
+      "tag": "0006_client_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798315417093,
+      "tag": "0007_client_document_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798321560169,
+      "tag": "0008_sectors_and_client_colors",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798391860538,
+      "tag": "0009_sans_service_accueil",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798394191380,
+      "tag": "0010_visites",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798401896118,
+      "tag": "0011_relance_hote",
+      "breakpoints": true
     }
   ]
 }
