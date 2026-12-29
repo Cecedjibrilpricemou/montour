@@ -861,6 +861,24 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Vérifié : shared 67, borne 39, API 288, web 339 ; build ; rendu vérifié en paysage et en portrait
   (appel en anglais, guichet ouvert et fermé).
 
+### Refonte, lot 4 : poste agent et visiteurs en français et en anglais (29/12/2026)
+- Poste agent redessiné d'après la maquette : numéro en tuiles, lettre et nom du service, heure et
+  langue du ticket, priorité, chrono « Au guichet depuis », faits (a attendu, appelé, prochain pour
+  vous), parcours du ticket (pris, appelé, au guichet, terminé). Actions en grandes tuiles avec
+  raccourcis clavier : Entrée pour l'action principale, R rappeler, A absent, T transférer
+  (suspendus pendant un formulaire ou une saisie).
+- À droite : « Ma file » (personnes en attente par service du guichet, plus longue attente, en
+  orange au-delà de 10 min), les trois prochains dans l'ordre de passage avec leur priorité, servis
+  aujourd'hui et durée moyenne. Route `GET /api/agent/desk` (agents seulement), relue après chaque
+  action et quand la file change (`queue.changed`).
+- Poste agent, « Mes visiteurs », accueil des visiteurs et page `/visite/…` traduits ; noms des
+  services dans la langue de l'interface. La page `/visite/…` s'ouvre dans la langue choisie par
+  l'hôte sur son compte (`language` dans `GET /api/visits/by-token/:token`) et garde une bascule.
+- Messages des règles de saisie partagées (nom, e-mail, téléphone) et écart d'arrivée traduits par
+  `core/rule-text.ts`, réutilisable par les écrans d'administration.
+- Vérifié : shared 67, borne 39, API 290, web 346 ; build ; rendu vérifié (poste proposé, appelé,
+  au guichet en français et en anglais, tablette ; « My visitors »).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

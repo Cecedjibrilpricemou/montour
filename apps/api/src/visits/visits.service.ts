@@ -71,7 +71,7 @@ export class VisitsService {
   /** Visite avec le nom de l'hôte et de l'agence. */
   private async view(where: ReturnType<typeof eq> | ReturnType<typeof and> | ReturnType<typeof or>) {
     const rows = await this.db
-      .select({ v: visits, hostName: users.fullName, hostEmail: users.email, agencyName: agencies.name, timezone: agencies.timezone })
+      .select({ v: visits, hostName: users.fullName, hostEmail: users.email, hostLanguage: users.uiLanguage, agencyName: agencies.name, timezone: agencies.timezone })
       .from(visits)
       .innerJoin(users, eq(users.id, visits.hostUserId))
       .innerJoin(agencies, eq(agencies.id, visits.agencyId))
@@ -415,6 +415,8 @@ export class VisitsService {
       kind: r.v.kind,
       status: r.v.status,
       hostName: r.hostName,
+      // Langue de l'interface choisie par l'hôte : la page lui parle dans cette langue.
+      language: r.hostLanguage,
       agencyId: r.v.agencyId,
       agencyName: r.agencyName,
       scheduledAt: r.v.scheduledAt,

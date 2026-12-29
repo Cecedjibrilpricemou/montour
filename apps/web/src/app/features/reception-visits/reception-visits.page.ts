@@ -26,7 +26,9 @@ import {
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/api-message';
 import { AuthStore } from '../../core/auth.store';
+import { I18n } from '../../core/i18n';
 import type { Agency, Visit, VisitHost } from '../../core/models';
+import { gapText, ruleText } from '../../core/rule-text';
 import { Realtime, type RealtimeConnection } from '../../core/realtime';
 import { Toaster } from '../../core/toast';
 import { TouchedFields } from '../../core/touched';
@@ -49,8 +51,6 @@ const ESCALATED_RANK = 2;
 /** Hôte relancé sans réponse : l'accueil doit l'appeler. */
 const unanswered = (v: Visit) => !!v.escalatedAt && (v.status === 'ARRIVED' || v.status === 'WAITING');
 const rank = (v: Visit) => (unanswered(v) ? ESCALATED_RANK : PRESENT_ORDER[v.status]!);
-
-const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /** Visiteur présent : ce que l'accueil doit savoir et faire, selon la réponse de l'hôte. */
 interface Present {
@@ -80,8 +80,11 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
   private readonly injector = inject(Injector);
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
   protected readonly statusLabels = VISIT_STATUS_LABELS;
-  protected readonly hm = hm;
+  protected readonly hm = (iso: string) => this.i18n.date(iso, { hour: '2-digit', minute: '2-digit' });
   protected readonly codeLength = VISIT_CODE_LENGTH;
 
   protected readonly agencies = signal<Pick<Agency, 'id' | 'name'>[]>([]);
@@ -119,9 +122,9 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
     purpose: signal(''),
   };
   protected readonly touched = new TouchedFields();
-  protected readonly nameError = computed(() => (this.touched.has('name') ? personNameError(this.form.name()) : null));
+  protected readonly nameError = computed(() => (this.touched.has('name') ? ruleText(this.i18n.lang(), personNameError(this.form.name())) : null));
   protected readonly phoneError = computed(() =>
-    this.touched.has('phone') && !normalizeGuineaPhone(this.form.phone()) ? GUINEA_PHONE_ERROR : null,
+    this.touched.has('phone') && !normalizeGuineaPhone(this.form.phone()) ? ruleText(this.i18n.lang(), GUINEA_PHONE_ERROR) : null,
   );
   protected readonly walkInReady = computed(() => {
     const f = this.form;
@@ -148,7 +151,7 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
       return;
     }
     if (!this.agencyId()) {
-      this.loadError.set('Aucune agence n’est rattachée à ce compte.');
+      this.loadError.set(this.t('reception.noAgency'));
       return;
     }
     await this.load();
@@ -184,7 +187,10 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
     const known = new Set(before.filter(unanswered).map((v) => v.id));
     for (const v of after.filter(unanswered)) {
       if (known.has(v.id)) continue;
-      this.toast.warning(`Pas de réponse de ${v.hostName}`, `Appelez ${v.hostName} : ${v.visitorName} attend à l’accueil.`);
+      this.toast.warning(
+        this.t('reception.toast.noAnswer', { host: v.hostName }),
+        this.t('reception.toast.noAnswerText', { host: v.hostName, visitor: v.visitorName }),
+      );
     }
   }
 
@@ -236,7 +242,10 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
     this.checkingIn.set(true);
     try {
       const v = await this.api.deskCheckIn(id, code);
-      this.toast.success('Arrivée enregistrée', `${v.hostName} est prévenu(e) de l’arrivée ${of(v.visitorName)}.`);
+      this.toast.success(
+        this.t('reception.toast.checkedIn'),
+        this.t('reception.toast.checkedInText', { host: v.hostName, ofVisitor: this.of(v.visitorName) }),
+      );
       this.code.set('');
       void this.load();
     } catch (e) {
@@ -264,7 +273,7 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
     try {
       this.hosts.set(await this.api.deskHosts(id));
     } catch (e) {
-      this.toast.failure('Liste du personnel indisponible', e);
+      this.toast.failure(this.t('reception.toast.noHosts'), e);
     }
   }
 
@@ -286,11 +295,11 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
         visitorPhone: normalizeGuineaPhone(f.phone()) ?? '',
         purpose: f.purpose().trim(),
       });
-      this.toast.success('Demande envoyée', `${v.hostName} est prévenu(e) et va répondre.`);
+      this.toast.success(this.t('reception.toast.sent'), this.t('reception.toast.sentText', { host: v.hostName }));
       this.closeWalkIn();
       void this.load();
     } catch (e) {
-      this.toast.failure('Demande non envoyée', e);
+      this.toast.failure(this.t('reception.toast.notSent'), e);
     } finally {
       this.sendingWalkIn.set(false);
     }
@@ -303,9 +312,9 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
     this.busy.set(v.id);
     try {
       await this.api.visitLeft(v.id);
-      this.toast.success('Départ noté', `${v.visitorName} est reparti(e).`);
+      this.toast.success(this.t('reception.toast.left'), this.t('reception.toast.leftText', { visitor: v.visitorName }));
     } catch (e) {
-      this.toast.failure('Départ non noté', e);
+      this.toast.failure(this.t('reception.toast.notLeft'), e);
     } finally {
       this.busy.set(null);
     }
@@ -327,32 +336,42 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
         return {
           v,
           tone: 'is-warn',
-          instruction: v.waitUntil ? `${host} demande de patienter jusqu’à ${hm(v.waitUntil)}.` : `${host} demande de patienter.`,
+          instruction: v.waitUntil ? this.t('reception.wait.until', { host, time: this.hm(v.waitUntil) }) : this.t('reception.wait', { host }),
         };
       case 'ACCEPTED':
-        return { v, tone: 'is-ok', instruction: `${host} le reçoit : accompagnez ${v.visitorName}.` };
+        return { v, tone: 'is-ok', instruction: this.t('reception.accepted', { host, visitor: v.visitorName }) };
       case 'REFUSED':
         return {
           v,
           tone: 'is-alert',
-          instruction: `${host} ne peut pas recevoir ${v.visitorName}.${v.answerComment ? ` Motif à lui transmettre : ${v.answerComment}` : ''}`,
+          instruction: v.answerComment
+            ? this.t('reception.refusedReason', { host, visitor: v.visitorName, reason: v.answerComment })
+            : this.t('reception.refused', { host, visitor: v.visitorName }),
         };
       default:
-        return { v, tone: 'is-signal', instruction: `En attente de la réponse ${of(host)}.` };
+        return { v, tone: 'is-signal', instruction: this.t('reception.pending', { ofHost: this.of(host) }) };
     }
   }
 
   /** « Arrivé(e) à 10:02, prévu à 12:00 » ; sans rendez-vous, l'heure d'arrivée seule. */
   protected arrival(v: Visit): string {
     if (!v.arrivedAt) return '';
-    const base = `Arrivé(e) à ${hm(v.arrivedAt)}`;
-    return v.kind === 'INVITED' && v.scheduledAt ? `${base}, prévu à ${hm(v.scheduledAt)}` : base;
+    const time = this.hm(v.arrivedAt);
+    return v.kind === 'INVITED' && v.scheduledAt
+      ? this.t('visitors.arrivedScheduled', { time, scheduled: this.hm(v.scheduledAt) })
+      : this.t('visitors.arrived', { time });
   }
 
   protected gap(v: Visit): { text: string; tone: string } | null {
     if (v.kind !== 'INVITED' || !v.scheduledAt || !v.arrivedAt) return null;
-    const text = arrivalGap(new Date(v.scheduledAt), new Date(v.arrivedAt));
-    return { text, tone: text === 'à l’heure' ? 'is-ok' : 'is-warn' };
+    const gap = arrivalGap(new Date(v.scheduledAt), new Date(v.arrivedAt));
+    return { text: gapText(this.i18n.lang(), gap), tone: gap === 'à l’heure' ? 'is-ok' : 'is-warn' };
+  }
+
+  /** « de Moussa », « d’Alpha » devant une voyelle ; le nom seul en anglais. */
+  private of(name: string): string {
+    if (this.i18n.lang() !== 'fr') return name;
+    return /^[aeiouyàâéèêîôû]/i.test(name) ? `d’${name}` : `de ${name}`;
   }
 
   protected val(e: Event): string {
@@ -360,7 +379,4 @@ export class ReceptionVisitsPage implements OnInit, OnDestroy {
   }
 }
 
-/** « de Alpha » → « d’Alpha » devant une voyelle. */
-function of(name: string): string {
-  return /^[aeiouyàâéèêîôû]/i.test(name) ? `d’${name}` : `de ${name}`;
-}
+

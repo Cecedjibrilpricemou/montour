@@ -1,3 +1,5 @@
+import { I18n } from '../../core/i18n';
+import { TestBed } from '@angular/core/testing';
 import { renderPage } from '../../../testing/render-page';
 import type { Visit, VisitNotification } from '../../core/models';
 import { VisitorsPage } from './visitors.page';
@@ -301,6 +303,29 @@ describe('Mes visiteurs', () => {
     p.http.expectOne('/api/me/notifications').flush([]);
     await p.flush();
     expect(p.el.textContent).toContain('Aucun rendez-vous prévu');
+  });
+
+  it('interface en anglais : visiteur à l’accueil, écart, réponses, rendez-vous et règles de saisie', async () => {
+    const p = await setup([
+      visit({ status: 'ARRIVED', scheduledAt: at('12:00'), arrivedAt: at('10:02') }),
+      visit({ id: 'v2', visitorName: 'Mamadou Sow', scheduledAt: at('16:00') }),
+    ]);
+    TestBed.inject(I18n).use('en');
+    await p.flush();
+    expect(p.el.querySelector('h1')?.textContent).toContain('My visitors');
+    const now = p.el.querySelector('[data-testid=at-reception]')!.textContent!;
+    expect(now).toContain('At reception now');
+    expect(now).toContain('1 h 58 min early');
+    expect(now).toContain('Arrived at 10:02, expected at 12:00');
+    expect(p.button('Receive')).toBeTruthy();
+    expect(p.button('Wait 10 min')).toBeTruthy();
+    expect(p.el.querySelector('[data-testid=day]')!.textContent).toContain('Today');
+    expect(p.el.textContent).toContain('Expected');
+    await p.click('New appointment');
+    await p.type('#v-name', 'Alpha');
+    p.el.querySelector<HTMLInputElement>('#v-name')!.dispatchEvent(new Event('blur'));
+    await p.flush();
+    expect(p.el.querySelector('#v-name-error')!.textContent).toContain('Enter the first and last name, at least 2 letters each');
   });
 });
 

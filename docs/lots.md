@@ -78,6 +78,7 @@ Branche : `lot2/frontend`
 | 3.1 | Refonte, lot 1 : interface en français ou en anglais (aussitôt, retenue sur le compte), connexion « tableau des départs » (bascule de langue, état du serveur, mot de passe oublié), menu et « Mon profil » traduits, marque MonTour | — | ✅ 1 + 19 tests |
 | 3.2 | Refonte, lot 2 : borne en français et en anglais (accueil bilingue, voix, ticket, visiteurs), étapes Langue / Service / Ticket, attente par service sur les tuiles, nom anglais des services | — | ✅ 3 + 23 tests |
 | 3.3 | Refonte, lot 3 : grand écran d'appel (tuiles, lettre et couleur du service, bandeau d'attente) et écran de guichet, affichés et annoncés dans la langue du ticket | — | ✅ 2 + 7 tests |
+| 3.4 | Refonte, lot 4 : poste agent redessiné (numéro en tuiles, chrono, parcours du ticket, raccourcis clavier, file de ses services, prochains, journée) ; poste agent, « Mes visiteurs », accueil des visiteurs et page `/visite/…` en français et en anglais | — | ✅ 3 + 7 tests |
 | 2.11 | Tableau de bord du personnel : menu de gauche selon le rôle, menu du compte, déconnexion confirmée ; « Mon profil » (photo, nom, mot de passe, appareils connectés) | — | ✅ 9 + 27 tests |
 
 **Recette du lot 2** : tests de composants verts ; prise de ticket < 20 s au tactile ;

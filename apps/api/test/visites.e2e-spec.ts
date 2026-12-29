@@ -282,6 +282,8 @@ describe('Visites et rendez-vous (slides 7 et 8)', () => {
       expect(page.body.kind).toBe('INVITED');
       // L'agence, pour habiller la page aux couleurs du client.
       expect(page.body.agencyId).toBe(bank.agency.id);
+      // La langue de l'interface choisie par l'hôte : la page s'affiche dans cette langue.
+      expect(page.body.language).toBe('fr');
       await http.post(`/api/visits/by-token/${token}/answer`).send({ answer: 'WAIT', waitMinutes: 20 }).expect(201);
       await http.post(`/api/visits/by-token/${token}/answer`).send({ answer: 'ACCEPT' }).expect(201);
       expect((await http.post(`/api/visits/by-token/${token}/answer`).send({ answer: 'REFUSE', comment: 'x' }).expect(409)).body.message).toMatch(/déjà répondu/i);

@@ -19,6 +19,7 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { CounterService } from './counter.service.js';
 import { QueueService } from './queue.service.js';
 import {
+  AgentDeskDto,
   CommentDto,
   CounterDto,
   OptionalCommentDto,
@@ -81,6 +82,15 @@ export class AgentController {
   @ApiOkResponse({ type: TicketDto })
   current(@CurrentUser() u: AuthUser) {
     return this.queue.currentForAgent(u.sub);
+  }
+
+  @Get('agent/desk')
+  @ApiOperation({
+    summary: 'File des services du guichet de l’agent, prochains tickets, servis du jour',
+  })
+  @ApiOkResponse({ type: AgentDeskDto })
+  desk(@CurrentUser() u: AuthUser) {
+    return this.queue.agentDesk(u.sub);
   }
 
   // ── Décision et service ──

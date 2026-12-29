@@ -3,25 +3,27 @@ import { arrivalGap, VISIT_OPEN_FOR_ANSWER, VISIT_WAIT_MINUTES, type VisitAnswer
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/api-message';
 import { BrandTheme } from '../../core/brand-theme';
+import { I18n, type I18nKey } from '../../core/i18n';
 import type { VisitAnswerPage } from '../../core/models';
+import { gapText } from '../../core/rule-text';
 import { Icon } from '../../ui/icon';
+import { LanguageSwitch } from '../../ui/language-switch';
 
 /** Les choix tels qu'ils arrivent dans le lien de l'e-mail (`?choix=…`). */
 type Choice = 'recevoir' | `patienter-${(typeof VISIT_WAIT_MINUTES)[number]}` | 'refuser';
 
 interface Option {
   value: Choice;
-  label: string;
-  hint?: string;
+  label: I18nKey;
+  minutes?: number;
+  hint?: I18nKey;
 }
 
 const OPTIONS: Option[] = [
-  { value: 'recevoir', label: 'Recevoir', hint: 'L’accueil l’accompagne jusqu’à vous.' },
-  ...VISIT_WAIT_MINUTES.map((m) => ({ value: `patienter-${m}` as Choice, label: `Patienter ${m} min` })),
-  { value: 'refuser', label: 'Refuser', hint: 'Avec un motif, que l’accueil lui transmet.' },
+  { value: 'recevoir', label: 'answer.receive', hint: 'answer.receiveHint' },
+  ...VISIT_WAIT_MINUTES.map((m): Option => ({ value: `patienter-${m}`, label: 'answer.wait', minutes: m })),
+  { value: 'refuser', label: 'answer.refuse', hint: 'answer.refuseHint' },
 ];
-
-const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
 /**
  * Réponse de l'hôte depuis son e-mail (`/visite/<jeton>?choix=recevoir|patienter-10|…|refuser`),
@@ -31,7 +33,7 @@ const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', 
  */
 @Component({
   selector: 'app-visit-answer',
-  imports: [Icon],
+  imports: [Icon, LanguageSwitch],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './visit-answer.page.html',
   styleUrl: './visit-answer.page.scss',
@@ -39,6 +41,9 @@ const hm = (iso: string) => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', 
 export class VisitAnswerPageComponent implements OnDestroy {
   private readonly api = inject(Api);
   private readonly theme = inject(BrandTheme);
+  protected readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  private readonly hm = (iso: string) => this.i18n.date(iso, { hour: '2-digit', minute: '2-digit' });
 
   /** Jeton du lien personnel (route `/visite/:token`). */
   readonly token = input.required<string>();
@@ -52,8 +57,8 @@ export class VisitAnswerPageComponent implements OnDestroy {
   protected readonly motif = signal('');
   protected readonly sending = signal(false);
   protected readonly error = signal<string | null>(null);
-  /** Message après une réponse envoyée depuis cette page. */
-  protected readonly sent = signal<string | null>(null);
+  /** Visite telle que renvoyée après une réponse envoyée depuis cette page. */
+  protected readonly sent = signal<VisitAnswerPage | null>(null);
 
   protected readonly open = computed(() => {
     const v = this.visit();
@@ -66,31 +71,31 @@ export class VisitAnswerPageComponent implements OnDestroy {
   protected readonly confirmLabel = computed(() => {
     const name = this.visit()?.visitorName ?? '';
     const c = this.choice();
-    if (c === 'refuser') return 'Confirmer le refus';
-    if (c?.startsWith('patienter-')) return `Confirmer : faire patienter ${name} ${c.slice('patienter-'.length)} min`;
-    if (c === 'recevoir') return `Confirmer : recevoir ${name}`;
-    return 'Choisissez une réponse';
+    if (c === 'refuser') return this.t('answer.confirmRefuse');
+    if (c?.startsWith('patienter-')) return this.t('answer.confirmWait', { visitor: name, n: c.slice('patienter-'.length) });
+    if (c === 'recevoir') return this.t('answer.confirmReceive', { visitor: name });
+    return this.t('answer.choose');
   });
 
   /** Situation dite à l'hôte : réponse envoyée, ou état de la visite quand il n'y a plus à répondre. */
   protected readonly status = computed(() => {
     const sent = this.sent();
-    if (sent) return sent;
+    if (sent) return this.sentMessage(sent);
     const v = this.visit();
     if (!v) return null;
     switch (v.status) {
       case 'ACCEPTED':
-        return `Vous avez déjà répondu : vous recevez ${v.visitorName}.`;
+        return this.t('answer.already.accepted', { visitor: v.visitorName });
       case 'REFUSED':
-        return `Vous avez déjà répondu : visite refusée${v.answerComment ? ` (motif : ${v.answerComment})` : ''}.`;
+        return v.answerComment ? this.t('answer.already.refusedReason', { reason: v.answerComment }) : this.t('answer.already.refused');
       case 'LEFT':
-        return `${v.visitorName} est reparti(e).`;
+        return this.t('answer.left', { visitor: v.visitorName });
       case 'CANCELLED':
-        return 'Ce rendez-vous a été annulé.';
+        return this.t('answer.cancelled');
       case 'EXPECTED':
-        return `${v.visitorName} n’est pas encore arrivé(e) : vous serez prévenu(e) à son arrivée.`;
+        return this.t('answer.expected', { visitor: v.visitorName });
       case 'WAITING':
-        return v.waitUntil ? `${v.visitorName} patiente jusqu’à ${hm(v.waitUntil)}.` : null;
+        return v.waitUntil ? this.t('answer.waitingUntil', { visitor: v.visitorName, time: this.hm(v.waitUntil) }) : null;
       default:
         return null;
     }
@@ -99,14 +104,16 @@ export class VisitAnswerPageComponent implements OnDestroy {
   protected readonly arrival = computed(() => {
     const v = this.visit();
     if (!v?.arrivedAt) return null;
-    const base = `Arrivé(e) à ${hm(v.arrivedAt)}`;
-    return v.kind === 'INVITED' && v.scheduledAt ? `${base}, prévu à ${hm(v.scheduledAt)}` : base;
+    const time = this.hm(v.arrivedAt);
+    return v.kind === 'INVITED' && v.scheduledAt
+      ? this.t('visitors.arrivedScheduled', { time, scheduled: this.hm(v.scheduledAt) })
+      : this.t('visitors.arrived', { time });
   });
   protected readonly gap = computed(() => {
     const v = this.visit();
     if (v?.kind !== 'INVITED' || !v.scheduledAt || !v.arrivedAt) return null;
-    const text = arrivalGap(new Date(v.scheduledAt), new Date(v.arrivedAt));
-    return { text, tone: text === 'à l’heure' ? 'is-ok' : 'is-warn' };
+    const gap = arrivalGap(new Date(v.scheduledAt), new Date(v.arrivedAt));
+    return { text: gapText(this.i18n.lang(), gap), tone: gap === 'à l’heure' ? 'is-ok' : 'is-warn' };
   });
 
   constructor() {
@@ -126,6 +133,8 @@ export class VisitAnswerPageComponent implements OnDestroy {
       this.visit.set(v);
       if (first) {
         void this.theme.forAgency(v.agencyId);
+        // Pas de connexion ici : la page parle la langue que l'hôte a choisie sur son compte.
+        if (v.language) this.i18n.use(v.language);
         const wanted = OPTIONS.find((o) => o.value === this.choix())?.value ?? null;
         if (VISIT_OPEN_FOR_ANSWER.includes(v.status)) this.choice.set(wanted);
       }
@@ -155,7 +164,7 @@ export class VisitAnswerPageComponent implements OnDestroy {
     try {
       const updated = await this.api.answerVisitByToken(this.token(), body);
       this.visit.set(updated);
-      this.sent.set(this.sentMessage(updated));
+      this.sent.set(updated);
       this.choice.set(null);
       this.motif.set('');
     } catch (e) {
@@ -169,14 +178,15 @@ export class VisitAnswerPageComponent implements OnDestroy {
   }
 
   private sentMessage(v: VisitAnswerPage): string {
-    if (v.status === 'ACCEPTED') return `Réponse envoyée : l’accueil accompagne ${v.visitorName} jusqu’à vous.`;
-    if (v.status === 'REFUSED') return `Réponse envoyée : l’accueil explique à ${v.visitorName} que vous ne pouvez pas le recevoir.`;
-    if (v.status === 'WAITING' && v.waitUntil) return `Réponse envoyée : ${v.visitorName} patiente jusqu’à ${hm(v.waitUntil)}.`;
-    return 'Réponse envoyée.';
+    if (v.status === 'ACCEPTED') return this.t('answer.sent.accepted', { visitor: v.visitorName });
+    if (v.status === 'REFUSED') return this.t('answer.sent.refused', { visitor: v.visitorName });
+    if (v.status === 'WAITING' && v.waitUntil) return this.t('answer.sent.waiting', { visitor: v.visitorName, time: this.hm(v.waitUntil) });
+    return this.t('answer.sent');
   }
 
-  /** « de Moussa », « d’Alpha » devant une voyelle. */
+  /** « de Moussa », « d’Alpha » devant une voyelle ; le nom seul en anglais. */
   protected of(name: string): string {
+    if (this.i18n.lang() !== 'fr') return name;
     return /^[aeiouyàâéèêîôû]/i.test(name) ? `d’${name}` : `de ${name}`;
   }
 

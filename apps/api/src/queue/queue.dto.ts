@@ -186,6 +186,29 @@ export class WaitingDto {
   @ApiProperty({ example: 5, description: 'Tickets en attente' }) count: number;
 }
 
+export class DeskQueueDto {
+  @ApiProperty({ format: 'uuid' }) serviceId: string;
+  @ApiProperty({ example: 'C' }) prefix: string;
+  @ApiProperty({ example: '#1f6feb' }) color: string;
+  @ApiProperty({ example: 5, description: 'Personnes en attente' }) waiting: number;
+  @ApiProperty({ type: String, nullable: true, description: 'Ticket le plus ancien de la file' }) oldestAt: string | null;
+}
+
+export class DeskNextDto {
+  @ApiProperty({ example: 'C-025' }) number: string;
+  @ApiProperty({ format: 'uuid' }) serviceId: string;
+  @ApiProperty({ enum: values(TicketPriority) }) priority: string;
+  @ApiProperty() createdAt: string;
+}
+
+export class AgentDeskDto {
+  @ApiProperty({ type: [DeskQueueDto] }) queue: DeskQueueDto[];
+  @ApiProperty({ type: [DeskNextDto], description: 'Trois prochains dans l’ordre de passage' }) next: DeskNextDto[];
+  @ApiProperty({ example: 23 }) servedToday: number;
+  @ApiProperty({ type: Number, nullable: true, example: 4, description: 'Durée moyenne de service, en minutes' })
+  averageMinutes: number | null;
+}
+
 export class DisplayDto {
   @ApiProperty({
     type: CallDto,

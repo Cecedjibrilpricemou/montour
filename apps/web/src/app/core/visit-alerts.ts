@@ -3,6 +3,7 @@ import { Subject } from 'rxjs';
 import { RealtimeEvent } from '@qms/shared';
 import { Api } from './api';
 import { AuthStore } from './auth.store';
+import { I18n } from './i18n';
 import type { VisitNotification } from './models';
 import { Realtime, type RealtimeConnection } from './realtime';
 import { Toaster } from './toast';
@@ -16,6 +17,7 @@ import { Toaster } from './toast';
 export class VisitAlerts {
   private readonly api = inject(Api);
   private readonly realtime = inject(Realtime);
+  private readonly i18n = inject(I18n);
   private readonly toast = inject(Toaster);
   private conn: RealtimeConnection | null = null;
 
@@ -39,8 +41,8 @@ export class VisitAlerts {
     this.conn = this.realtime.connect({ staff: true });
     this.conn.on<{ visitId: string; title: string; reminder?: boolean }>(RealtimeEvent.VISIT_ALERT).subscribe((a) => {
       // Rappel (pas de réponse après quelques minutes) : avertissement, plus visible.
-      if (a.reminder) this.toast.warning(a.title, 'Votre visiteur attend toujours votre réponse : recevoir, patienter ou refuser, depuis « Mes visiteurs ».');
-      else this.toast.info(a.title, 'Répondez depuis « Mes visiteurs » : recevoir, patienter ou refuser.');
+      if (a.reminder) this.toast.warning(a.title, this.i18n.t('visitors.alert.reminder'));
+      else this.toast.info(a.title, this.i18n.t('visitors.alert.arrival'));
       void this.refresh();
       this.arrivals$.next(a);
     });
