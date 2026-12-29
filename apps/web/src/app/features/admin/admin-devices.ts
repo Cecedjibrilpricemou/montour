@@ -2,9 +2,10 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
-import { DEVICE_TYPE_LABELS, PROBLEM_LABELS } from '../../core/labels';
 import { Toaster } from '../../core/toast';
 import type { Agency, Counter, Device } from '../../core/models';
+import type { I18nKey } from '../../core/i18n';
+import { I18n } from '../../core/i18n';
 
 /** Types d'équipement que l'on appaire depuis l'interface web. */
 const REGISTRABLE = ['KIOSK', 'MAIN_DISPLAY', 'COUNTER_DISPLAY', 'LED_DISPLAY'] as const;
@@ -20,94 +21,89 @@ type Registrable = (typeof REGISTRABLE)[number];
   imports: [DatePipe],
   styleUrl: './admin-section.scss',
   template: `
-    <div class="head"><h2>Équipements</h2></div>
+    <div class="head"><h2>{{ t('admin.devices.title') }}</h2></div>
     @if (error(); as e) { <p class="error banner" role="alert">{{ e }}</p> }
 
     <div class="panel lock">
       <label class="choice">
         <input type="checkbox" name="kioskLocked" [checked]="locked()" [disabled]="busy() || forced()" (change)="setLocked(!locked())" />
-        <strong>Borne et écrans verrouillés</strong>
+        <strong>{{ t('admin.devices.locked') }}</strong>
       </label>
       @if (forced()) {
-        <p class="hint">Verrouillage imposé par la plateforme, hébergée sur Internet : la borne et les écrans ne
-          fonctionnent qu’avec le jeton d’un équipement enregistré ci-dessous. Enregistrez chaque équipement,
-          puis ouvrez sur lui l’adresse avec jeton.</p>
+        <p class="hint">{{ t('admin.devices.forcedHint') }}</p>
       } @else {
-        <p class="hint">Verrouillés, la borne et les écrans de cette agence ne fonctionnent qu’avec le jeton d’un
-          équipement enregistré ci-dessous. À activer une fois tous les équipements appairés.</p>
+        <p class="hint">{{ t('admin.devices.lockHint') }}</p>
       }
     </div>
 
     <div class="panel" data-testid="addresses">
-      <h3>Adresses à ouvrir sur les équipements</h3>
-      <p class="hint">Identifiant de l’agence : <code>{{ agency().id }}</code>. Identifiant du client :
-        <code>{{ agency().organizationId }}</code> (tous deux servent à relier l’agence au serveur central).
-        Quand la borne et les écrans sont verrouillés, utilisez l’adresse avec jeton donnée à
-        l’enregistrement de l’équipement.</p>
+      <h3>{{ t('admin.devices.addresses') }}</h3>
+      <p class="hint">{{ t('admin.devices.agencyId') }} <code>{{ agency().id }}</code>. {{ t('admin.devices.orgId') }}
+        <code>{{ agency().organizationId }}</code> {{ t('admin.devices.idsHint') }}</p>
       <table>
         <tbody>
           @for (a of addresses(); track a.url) {
             <tr>
               <th scope="row">{{ a.label }}</th>
               <td><code class="url">{{ a.url }}</code></td>
-              <td><div class="actions"><button class="btn small" type="button" (click)="copy(a.url, 'Adresse « ' + a.label + ' » copiée')">Copier</button></div></td>
+              <td><div class="actions"><button class="btn small" type="button" (click)="copy(a.url, t('admin.devices.copied', { label: a.label }))">{{ t('admin.devices.copy') }}</button></div></td>
             </tr>
           }
         </tbody>
       </table>
     </div>
 
-    @if (issued(); as t) {
+    @if (issued(); as tok) {
       <div class="panel token" data-testid="token" role="status">
-        <h3>Jeton de « {{ t.name }} »</h3>
-        <p>Il ne sera plus affiché. Saisissez-le dans l’équipement, ou ouvrez une fois cette adresse sur l’équipement :</p>
-        <code class="secret">{{ t.token }}</code>
-        @if (t.link) { <code class="secret">{{ t.link }}</code> }
+        <h3>{{ t('admin.devices.tokenOf', { name: tok.name }) }}</h3>
+        <p>{{ t('admin.devices.tokenHint') }}</p>
+        <code class="secret">{{ tok.token }}</code>
+        @if (tok.link) { <code class="secret">{{ tok.link }}</code> }
         <div class="row">
-          <button class="btn" type="button" (click)="copy(t.link ?? t.token, t.link ? 'Adresse d’appairage copiée' : 'Valeur du jeton copiée')">Copier</button>
-          <button class="btn btn-primary" type="button" (click)="issued.set(null)">J’ai noté le jeton</button>
+          <button class="btn" type="button" (click)="copy(tok.link ?? tok.token, tok.link ? t('admin.devices.pairingCopied') : t('admin.devices.tokenCopied'))">{{ t('admin.devices.copy') }}</button>
+          <button class="btn btn-primary" type="button" (click)="issued.set(null)">{{ t('admin.devices.tokenNoted') }}</button>
         </div>
       </div>
     }
 
     <form class="panel form" (submit)="$event.preventDefault(); register()">
-      <h3 class="wide">Enregistrer un équipement</h3>
-      <div class="field"><label for="d-type">Type</label>
+      <h3 class="wide">{{ t('admin.devices.register') }}</h3>
+      <div class="field"><label for="d-type">{{ t('admin.devices.type') }}</label>
         <select id="d-type" name="type" [value]="type()" (change)="type.set($any(val($event)))">
-          @for (k of registrable; track k) { <option [value]="k">{{ typeLabels[k] }}</option> }
+          @for (k of registrable; track k) { <option [value]="k">{{ typeLabel(k) }}</option> }
         </select></div>
       @if (type() === 'COUNTER_DISPLAY') {
-        <div class="field"><label for="d-counter">Guichet</label>
+        <div class="field"><label for="d-counter">{{ t('admin.devices.counter') }}</label>
           <select id="d-counter" name="counter" [value]="counterId()" (change)="counterId.set(val($event))">
-            <option value="">Choisir un guichet</option>
+            <option value="">{{ t('admin.devices.chooseCounter') }}</option>
             @for (c of counters(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
           </select></div>
       }
-      <div class="field"><label for="d-name">Nom</label>
-        <input id="d-name" name="name" maxlength="80" placeholder="Borne de l’entrée" [value]="name()" (input)="name.set(val($event))" /></div>
+      <div class="field"><label for="d-name">{{ t('admin.devices.name') }}</label>
+        <input id="d-name" name="name" maxlength="80" [placeholder]="t('admin.devices.namePlaceholder')" [value]="name()" (input)="name.set(val($event))" /></div>
       <div class="row">
-        <button class="btn btn-primary" type="submit" [disabled]="busy() || !valid()">Enregistrer l’équipement</button>
+        <button class="btn btn-primary" type="submit" [disabled]="busy() || !valid()">{{ t('admin.devices.registerSubmit') }}</button>
       </div>
     </form>
 
     <div class="panel">
       <table>
-        <thead><tr><th scope="col">Nom</th><th scope="col">Type</th><th scope="col">État</th><th scope="col">Dernier signe de vie</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+        <thead><tr><th scope="col">{{ t('admin.devices.name') }}</th><th scope="col">{{ t('admin.devices.type') }}</th><th scope="col">{{ t('admin.devices.col.status') }}</th><th scope="col">{{ t('admin.devices.col.lastSeen') }}</th><th scope="col"><span class="visually-hidden">{{ t('admin.devices.col.actions') }}</span></th></tr></thead>
         <tbody>
           @for (d of devices(); track d.id) {
             <tr>
               <td><strong>{{ d.name }}</strong></td>
-              <td>{{ typeLabels[d.type] ?? d.type }}</td>
+              <td>{{ typeLabel(d.type) }}</td>
               <td>
-                @if (!d.online) { <span class="tag off">Hors ligne</span> }
-                @else if (d.problems.length) { @for (p of d.problems; track p) { <span class="tag off">{{ problemLabels[p] ?? p }}</span> } }
-                @else { <span class="tag">En service</span> }
+                @if (!d.online) { <span class="tag off">{{ t('admin.devices.offline') }}</span> }
+                @else if (d.problems.length) { @for (p of d.problems; track p) { <span class="tag off">{{ problemLabel(p) }}</span> } }
+                @else { <span class="tag">{{ t('admin.devices.inService') }}</span> }
               </td>
-              <td>{{ d.lastSeenAt ? (d.lastSeenAt | date: 'dd/MM HH:mm') : 'Jamais' }}</td>
-              <td><div class="actions"><button class="btn small btn-danger" type="button" (click)="remove(d)" [disabled]="busy()">Retirer</button></div></td>
+              <td>{{ d.lastSeenAt ? (d.lastSeenAt | date: 'dd/MM HH:mm') : t('admin.devices.never') }}</td>
+              <td><div class="actions"><button class="btn small btn-danger" type="button" (click)="remove(d)" [disabled]="busy()">{{ t('admin.devices.remove') }}</button></div></td>
             </tr>
           } @empty {
-            <tr><td colspan="5" class="quiet">Aucun équipement enregistré.</td></tr>
+            <tr><td colspan="5" class="quiet">{{ t('admin.devices.empty') }}</td></tr>
           }
         </tbody>
       </table>
@@ -127,6 +123,9 @@ export class AdminDevices {
   /** L'agence modifiée (verrouillage), pour que la page tienne sa liste à jour. */
   readonly agencyChange = output<Agency>();
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly toast = inject(Toaster);
 
   protected readonly devices = signal<Device[]>([]);
@@ -147,16 +146,26 @@ export class AdminDevices {
     const a = this.agency().id;
     const o = location.origin;
     return [
-      { label: 'Borne', url: `${o}/borne/${a}` },
-      { label: 'Grand écran d’appel', url: `${o}/ecran/${a}` },
-      ...this.counters().map((c) => ({ label: `Écran ${c.label}`, url: `${o}/ecran/${a}/guichet/${c.id}` })),
+      { label: this.t('admin.devices.addr.kiosk'), url: `${o}/borne/${a}` },
+      { label: this.t('admin.devices.addr.main'), url: `${o}/ecran/${a}` },
+      ...this.counters().map((c) => ({ label: this.t('admin.devices.addr.counter', { counter: c.label }), url: `${o}/ecran/${a}/guichet/${c.id}` })),
     ];
   });
   protected readonly issued = signal<{ name: string; token: string; link: string | null } | null>(null);
 
   protected readonly registrable = REGISTRABLE;
-  protected readonly typeLabels = DEVICE_TYPE_LABELS;
-  protected readonly problemLabels = PROBLEM_LABELS;
+
+  protected typeLabel(type: string): string {
+    const key = `deviceType.${type}` as I18nKey;
+    const text = this.t(key);
+    return text === key ? type : text;
+  }
+
+  protected problemLabel(p: string): string {
+    const key = `problem.${p}` as I18nKey;
+    const text = this.t(key);
+    return text === key ? p : text;
+  }
 
   constructor() {
     effect(() => {
@@ -200,33 +209,33 @@ export class AdminDevices {
   }
 
   protected register = () =>
-    this.run('Équipement non enregistré', async () => {
+    this.run(this.t('admin.devices.toast.notRegistered'), async () => {
       const type = this.type();
       const { device, token } = await this.api.registerDevice(this.agency().id, type, this.name().trim());
-      this.devices.update((list) => [...list, device].sort((x, y) => x.name.localeCompare(y.name, 'fr')));
+      this.devices.update((list) => [...list, device].sort((x, y) => x.name.localeCompare(y.name, this.i18n.lang())));
       this.issued.set({ name: device.name, token, link: this.pairingLink(type, token) });
       this.name.set('');
-      this.toast.success(`« ${device.name} » enregistré`, 'Notez son jeton maintenant : il ne sera plus affiché.');
+      this.toast.success(this.t('admin.devices.toast.registered', { name: device.name }), this.t('admin.devices.toast.registeredText'));
     });
 
   protected remove = (d: Device) => {
-    if (!confirm(`Retirer « ${d.name} » ? Son jeton ne fonctionnera plus.`)) return Promise.resolve();
-    return this.run(`« ${d.name} » non retiré`, async () => {
+    if (!confirm(this.t('admin.devices.confirmRemove', { name: d.name }))) return Promise.resolve();
+    return this.run(this.t('admin.devices.toast.notRemoved', { name: d.name }), async () => {
       await this.api.removeDevice(d.id);
       this.devices.update((list) => list.filter((x) => x.id !== d.id));
-      this.toast.success(`« ${d.name} » retiré`, 'Son jeton ne fonctionne plus.');
+      this.toast.success(this.t('admin.devices.toast.removed', { name: d.name }), this.t('admin.devices.toast.removedText'));
     });
   };
 
   protected setLocked = (value: boolean) =>
-    this.run('Verrouillage non modifié', async () => {
+    this.run(this.t('admin.devices.toast.lockFailed'), async () => {
       try {
         const res = await this.api.updateAgency(this.agency().id, { kioskLocked: value });
         this.locked.set(res.kioskLocked);
         this.agencyChange.emit({ ...this.agency(), kioskLocked: res.kioskLocked });
         if (res.kioskLocked)
-          this.toast.success('Borne et écrans verrouillés', 'Seuls les équipements enregistrés, avec leur jeton, fonctionnent désormais.');
-        else this.toast.success('Borne et écrans déverrouillés', 'Les adresses de la borne et des écrans s’ouvrent sans jeton sur le réseau.');
+          this.toast.success(this.t('admin.devices.toast.lockedOn'), this.t('admin.devices.toast.lockedOnText'));
+        else this.toast.success(this.t('admin.devices.toast.lockedOff'), this.t('admin.devices.toast.lockedOffText'));
       } catch (e) {
         this.locked.set(this.agency().kioskLocked);
         throw e;
@@ -237,9 +246,9 @@ export class AdminDevices {
     try {
       if (!navigator.clipboard) throw new Error('presse-papiers indisponible');
       await navigator.clipboard.writeText(text);
-      this.toast.info(done, 'Collez-la avec Ctrl+V là où elle doit servir.');
+      this.toast.info(done, this.t('admin.devices.toast.copyHint'));
     } catch {
-      this.toast.warning('Copie impossible', 'Le navigateur refuse l’accès au presse-papiers : sélectionnez le texte et copiez-le à la main.');
+      this.toast.warning(this.t('admin.devices.toast.copyFailed'), this.t('admin.devices.toast.copyFailedText'));
     }
   }
 }

@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../core/i18n';
 import type { HttpTestingController } from '@angular/common/http/testing';
 import { renderPage } from '../../../testing/render-page';
 import { ECOLE, sectorsFixture } from '../../../testing/sectors';
@@ -121,5 +123,21 @@ describe('Paramètres → Secteurs d’activité', () => {
     await p.flush();
     expect(card(p.el, 'ECOLE')).toBeNull();
     expect(p.toasts('success')[0]).toMatch(/Secteur « École » supprimé/);
+  });
+});
+
+describe('Secteurs en anglais', () => {
+  it('fiches et formulaire en anglais', async () => {
+    const p = await setup();
+    TestBed.inject(I18n).use('en');
+    await p.flush();
+    expect(text(card(p.el, 'BANK'))).toContain('4 services');
+    expect(text(card(p.el, 'BANK'))).toContain('7 required documents');
+    expect(text(card(p.el, 'BANK'))).toContain('2 clients');
+    expect(text(card(p.el, 'BANK'))).toContain('Provided with the platform');
+    await p.click('New sector');
+    const ed = editor(p.el)!;
+    expect(text(ed)).toContain('Enter the sector name');
+    expect(text(ed)).toContain('Elderly person');
   });
 });

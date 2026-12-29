@@ -1,8 +1,7 @@
 <header class="context">
   <div class="title">
-    <h1>Paramètres</h1>
-    <p>Réglages de la plateforme, fixés lors de son installation. Pour en changer un, adressez-vous à l’équipe technique.
-      Vos informations personnelles se règlent dans <a routerLink="/profil">Mon profil</a>.</p>
+    <h1>{{ t('settings.title') }}</h1>
+    <p>{{ t('settings.intro') }} <a routerLink="/profil">{{ t('settings.myProfile') }}</a>.</p>
   </div>
   <app-settings-tabs />
 </header>
@@ -12,58 +11,57 @@
   @if (settings(); as s) {
     <div class="grid">
       <section class="panel" data-testid="platform" aria-labelledby="p-title">
-        <h2 id="p-title"><app-icon name="globe" [size]="20" /> Plateforme</h2>
+        <h2 id="p-title"><app-icon name="globe" [size]="20" /> {{ t('settings.platform') }}</h2>
         <dl>
-          <div><dt>Type de serveur</dt><dd>{{ s.mode === 'cloud' ? 'Serveur central (toutes les agences)' : 'Serveur de l’agence' }}</dd></div>
+          <div><dt>{{ t('settings.serverType') }}</dt><dd>{{ s.mode === 'cloud' ? t('settings.cloud') : t('settings.agency') }}</dd></div>
           <div>
-            <dt>Adresse publique</dt>
+            <dt>{{ t('settings.publicUrl') }}</dt>
             <dd>
               @if (s.publicUrl) { <a [href]="s.publicUrl" target="_blank" rel="noopener">{{ s.publicUrl }}</a> }
-              @else { Non définie <small>Les liens des e-mails reprennent l’adresse utilisée dans le navigateur.</small> }
+              @else { {{ t('settings.notSet') }} <small>{{ t('settings.notSetHint') }}</small> }
             </dd>
           </div>
           @if (s.mode === 'agency') {
-            <div><dt>Serveur central</dt><dd>{{ s.centralServer ? 'Relié : l’activité y est envoyée' : 'Non relié : la plateforme fonctionne seule' }}</dd></div>
+            <div><dt>{{ t('settings.central') }}</dt><dd>{{ s.centralServer ? t('settings.linked') : t('settings.notLinked') }}</dd></div>
           }
         </dl>
       </section>
 
       <section class="panel" data-testid="mail" aria-labelledby="m-title">
-        <h2 id="m-title"><app-icon name="mail" [size]="20" /> E-mails</h2>
+        <h2 id="m-title"><app-icon name="mail" [size]="20" /> {{ t('settings.mail') }}</h2>
         <dl>
           <div>
-            <dt>État</dt>
+            <dt>{{ t('settings.state') }}</dt>
             <dd>
-              @if (s.mail.service === 'brevo') { <span class="state ok"><app-icon name="check" [size]="16" /> Prêt</span> }
-              @else if (s.mail.service === 'log') { <span class="state warn"><app-icon name="alert" [size]="16" /> Mode essai</span> <small>Les e-mails ne partent pas : ils sont gardés sur le serveur.</small> }
-              @else { <span class="state bad"><app-icon name="alert" [size]="16" /> Non configuré</span> <small>Les accès des nouveaux comptes ne peuvent pas partir.</small> }
+              @if (s.mail.service === 'brevo') { <span class="state ok"><app-icon name="check" [size]="16" /> {{ t('settings.ready') }}</span> }
+              @else if (s.mail.service === 'log') { <span class="state warn"><app-icon name="alert" [size]="16" /> {{ t('settings.testMode') }}</span> <small>{{ t('settings.testModeHint') }}</small> }
+              @else { <span class="state bad"><app-icon name="alert" [size]="16" /> {{ t('settings.notConfigured') }}</span> <small>{{ t('settings.notConfiguredHint') }}</small> }
             </dd>
           </div>
-          <div><dt>Expéditeur</dt><dd>{{ s.mail.senderName }} @if (s.mail.senderEmail) { <small>{{ s.mail.senderEmail }}</small> }</dd></div>
+          <div><dt>{{ t('settings.sender') }}</dt><dd>{{ s.mail.senderName }} @if (s.mail.senderEmail) { <small>{{ s.mail.senderEmail }}</small> }</dd></div>
         </dl>
         <div class="actions">
           <button class="btn" type="button" (click)="testEmail()" [disabled]="!s.mail.ready || sending()">
-            <app-icon name="mail" [size]="18" /> {{ sending() ? 'Envoi…' : 'M’envoyer un e-mail de test' }}
+            <app-icon name="mail" [size]="18" /> {{ sending() ? t('clients.sendingFile') : t('settings.sendTest') }}
           </button>
-          <small>Il part à votre adresse de connexion.</small>
+          <small>{{ t('settings.sendTestHint') }}</small>
         </div>
       </section>
 
       <section class="panel" data-testid="security" aria-labelledby="s-title">
-        <h2 id="s-title"><app-icon name="shield" [size]="20" /> Connexion et sécurité</h2>
+        <h2 id="s-title"><app-icon name="shield" [size]="20" /> {{ t('settings.security') }}</h2>
         <dl>
-          <div><dt>Connexion du personnel</dt><dd>{{ s.loginCode ? 'Mot de passe, puis code envoyé par e-mail à chaque connexion' : 'Mot de passe seul' }}</dd></div>
-          <div><dt>Durée d’une session</dt><dd>{{ s.sessionHours }} heures, puis nouvelle connexion</dd></div>
-          <div><dt>Bornes et écrans</dt><dd>{{ s.kioskLockForced ? 'Réservés aux équipements enregistrés, dans toutes les agences' : 'Selon le réglage de chaque agence' }}</dd></div>
+          <div><dt>{{ t('settings.staffLogin') }}</dt><dd>{{ s.loginCode ? t('settings.loginCode') : t('settings.passwordOnly') }}</dd></div>
+          <div><dt>{{ t('settings.sessionLength') }}</dt><dd>{{ t('settings.sessionHours', { n: s.sessionHours }) }}</dd></div>
+          <div><dt>{{ t('settings.kiosks') }}</dt><dd>{{ s.kioskLockForced ? t('settings.kioskForced') : t('settings.kioskPerAgency') }}</dd></div>
         </dl>
       </section>
 
       <section class="panel wide" data-testid="documents" aria-labelledby="d-title">
-        <h2 id="d-title"><app-icon name="file" [size]="20" /> Dossier des clients</h2>
-        <p class="hint">Chaque pièce se dépose en fichier {{ formats(s.documents.types) }}, {{ size(s.documents.maxBytes) }} au plus.
-          Un client n’est créé qu’avec toutes ses pièces obligatoires.</p>
-        <p class="hint">Les pièces demandées se choisissent pour chaque secteur, dans l’onglet
-          <a routerLink="/parametres/secteurs">Secteurs d’activité</a>.</p>
+        <h2 id="d-title"><app-icon name="file" [size]="20" /> {{ t('settings.documents') }}</h2>
+        <p class="hint">{{ t('settings.documentsHint', { formats: formats(s.documents.types), max: size(s.documents.maxBytes) }) }}</p>
+        <p class="hint">{{ t('settings.documentsSectors') }}
+          <a routerLink="/parametres/secteurs">{{ t('settings.tab.sectors') }}</a>.</p>
       </section>
     </div>
   }

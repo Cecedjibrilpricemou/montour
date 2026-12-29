@@ -1,11 +1,11 @@
 <header class="context">
   <div class="where">
-    <h1>{{ filter() ? sectorStore.plural(filter()!) : 'Clients' }}</h1>
-    @if (mode() === 'cloud') { <span class="badge is-info"><app-icon name="cloud" [size]="14" /> Serveur central</span> }
-    @else if (mode() === 'agency') { <span class="badge"><app-icon name="building" [size]="14" /> Serveur de l’agence</span> }
+    <h1>{{ filter() ? sectorStore.plural(filter()!) : t('clients.title') }}</h1>
+    @if (mode() === 'cloud') { <span class="badge is-info"><app-icon name="cloud" [size]="14" /> {{ t('clients.cloud') }}</span> }
+    @else if (mode() === 'agency') { <span class="badge"><app-icon name="building" [size]="14" /> {{ t('clients.agencyServer') }}</span> }
   </div>
   @if (mode() === 'agency') {
-    <a class="btn btn-primary new" routerLink="/clients/nouveau"><app-icon name="plus" [size]="18" /> Nouveau client</a>
+    <a class="btn btn-primary new" routerLink="/clients/nouveau"><app-icon name="plus" [size]="18" /> {{ t('editor.newClient') }}</a>
   }
 </header>
 
@@ -15,45 +15,44 @@
     @if (mode() === 'cloud') {
       <div class="cloud">
         <form class="panel" (submit)="$event.preventDefault(); link()">
-          <h2>Relier une agence</h2>
-          <p class="hint">Les clients se créent sur le serveur de leur agence et arrivent ici au premier envoi.
-            Recopiez les deux identifiants affichés dans Administration → Équipements de l’agence.</p>
+          <h2>{{ t('clients.link') }}</h2>
+          <p class="hint">{{ t('clients.linkHint') }}</p>
           <div class="field">
-            <label for="l-org">Identifiant du client</label>
+            <label for="l-org">{{ t('clients.orgId') }}</label>
             <input id="l-org" name="organizationId" autocomplete="off" spellcheck="false" [value]="lOrg()" (input)="lOrg.set(val($event))" />
           </div>
           <div class="field">
-            <label for="l-agency">Identifiant de l’agence</label>
+            <label for="l-agency">{{ t('clients.agencyId') }}</label>
             <input id="l-agency" name="agencyId" autocomplete="off" spellcheck="false" [value]="lAgency()" (input)="lAgency.set(val($event))" />
           </div>
-          <button class="btn btn-primary" type="submit" [disabled]="!canLink() || busy()">Délivrer le jeton</button>
+          <button class="btn btn-primary" type="submit" [disabled]="!canLink() || busy()">{{ t('clients.issueToken') }}</button>
         </form>
 
-        @if (token(); as t) {
+        @if (token(); as tok) {
           <section class="panel handover" data-testid="sync-token" role="status">
-            <h2>Jeton de l’agence</h2>
-            <p>Il ne sera plus affiché. Sur le serveur de l’agence, dans <code>apps/api/.env</code>, puis redémarrer l’API :</p>
+            <h2>{{ t('clients.agencyToken') }}</h2>
+            <p>{{ t('clients.tokenHint', { file: 'apps/api/.env' }) }}</p>
             <pre>CLOUD_URL={{ origin }}
-SYNC_TOKEN={{ t }}</pre>
+SYNC_TOKEN={{ tok }}</pre>
             <div class="row">
-              <button class="btn" type="button" (click)="copy('CLOUD_URL=' + origin + '\nSYNC_TOKEN=' + t)">Copier les deux lignes</button>
-              <button class="btn btn-primary" type="button" (click)="token.set(null)">J’ai noté le jeton</button>
+              <button class="btn" type="button" (click)="copy('CLOUD_URL=' + origin + '\nSYNC_TOKEN=' + tok)">{{ t('clients.copyLines') }}</button>
+              <button class="btn btn-primary" type="button" (click)="token.set(null)">{{ t('admin.devices.tokenNoted') }}</button>
             </div>
           </section>
         }
 
         <section class="panel" data-testid="linked">
-          <h2>Agences reliées</h2>
+          <h2>{{ t('clients.linked') }}</h2>
           <table>
-            <thead><tr><th>Agence</th><th>Dernier contact</th></tr></thead>
+            <thead><tr><th>{{ t('clients.col.agency') }}</th><th>{{ t('clients.col.lastContact') }}</th></tr></thead>
             <tbody>
               @for (l of linked(); track l.agencyId) {
                 <tr>
-                  <td>{{ l.agencyName ?? 'En attente du premier envoi' }}<br /><code class="id">{{ l.agencyId }}</code></td>
-                  <td>{{ l.lastSyncAt ? (l.lastSyncAt | date: 'dd/MM/yyyy HH:mm') : 'Jamais' }}</td>
+                  <td>{{ l.agencyName ?? t('clients.waitingFirst') }}<br /><code class="id">{{ l.agencyId }}</code></td>
+                  <td>{{ l.lastSyncAt ? (l.lastSyncAt | date: 'dd/MM/yyyy HH:mm') : t('admin.devices.never') }}</td>
                 </tr>
               } @empty {
-                <tr><td colspan="2" class="quiet">Aucune agence reliée.</td></tr>
+                <tr><td colspan="2" class="quiet">{{ t('clients.noLinked') }}</td></tr>
               }
             </tbody>
           </table>
@@ -61,20 +60,20 @@ SYNC_TOKEN={{ t }}</pre>
       </div>
     }
 
-    <section class="list" data-testid="clients" aria-label="Liste des clients">
+    <section class="list" data-testid="clients" [attr.aria-label]="t('clients.listLabel')">
       <div class="toolbar">
-        <nav class="filters" data-testid="filters" aria-label="Secteur">
-          <a routerLink="/clients" [class.on]="!filter()" [attr.aria-current]="!filter() ? 'page' : null">Tous <span class="count">{{ counts().all }}</span></a>
+        <nav class="filters" data-testid="filters" [attr.aria-label]="t('clients.sector')">
+          <a routerLink="/clients" [class.on]="!filter()" [attr.aria-current]="!filter() ? 'page' : null">{{ t('clients.all') }} <span class="count">{{ counts().all }}</span></a>
           @for (s of sectors(); track s.code) {
             <a routerLink="/clients" [queryParams]="{ secteur: s.code }" [class.on]="filter() === s.code" [attr.aria-current]="filter() === s.code ? 'page' : null">
-              {{ s.plural }} <span class="count">{{ counts()[s.code] ?? 0 }}</span>
+              {{ sectorStore.pluralOf(s) }} <span class="count">{{ counts()[s.code] ?? 0 }}</span>
             </a>
           }
         </nav>
         <div class="search">
           <app-icon name="search" [size]="18" />
-          <label class="visually-hidden" for="c-search">Rechercher un client</label>
-          <input id="c-search" type="search" placeholder="Rechercher un client" autocomplete="off" [value]="query()" (input)="query.set(val($event))" />
+          <label class="visually-hidden" for="c-search">{{ t('clients.search') }}</label>
+          <input id="c-search" type="search" [placeholder]="t('clients.search')" autocomplete="off" [value]="query()" (input)="query.set(val($event))" />
         </div>
       </div>
       @for (c of shown(); track c.id) {
@@ -88,24 +87,24 @@ SYNC_TOKEN={{ t }}</pre>
               </div>
               <div class="meta">
                 @if (c.admins) {
-                  <span class="quiet">{{ c.admins }} {{ c.admins > 1 ? 'administrateurs' : 'administrateur' }}</span>
+                  <span class="quiet">{{ tn('clients.admins', c.admins) }}</span>
                 } @else if (mode() === 'cloud') {
-                  <span class="tag">Aucun compte sur le serveur central</span>
+                  <span class="tag">{{ t('clients.noCloudAccount') }}</span>
                 } @else {
-                  <span class="tag off">Aucun administrateur</span>
+                  <span class="tag off">{{ t('clients.noAdmin') }}</span>
                 }
-                <span class="quiet since">client depuis le {{ c.createdAt | date: 'dd/MM/yyyy' }}</span>
+                <span class="quiet since">{{ t('clients.since', { date: (c.createdAt | date: 'dd/MM/yyyy') ?? '' }) }}</span>
               </div>
             </div>
             @if (mode() === 'agency') {
               <button class="btn small colors-btn" type="button" (click)="openColors(c)" [attr.aria-expanded]="coloring() === c.id"
-                [attr.aria-label]="'Couleurs de ' + c.name">
+                [attr.aria-label]="t('clients.colorsOf', { name: c.name })">
                 @if (c.brandColor) {
                   <span class="dots" aria-hidden="true"><i [style.background]="c.brandColor"></i>@if (c.accentColor) {<i [style.background]="c.accentColor"></i>}</span>
                 } @else {
                   <app-icon name="palette" [size]="15" />
                 }
-                Couleurs
+                {{ t('clients.colors') }}
               </button>
             }
           </div>
@@ -113,8 +112,8 @@ SYNC_TOKEN={{ t }}</pre>
             <div class="colors-edit" data-testid="colors-edit">
               <app-brand-picker [uid]="'b-' + c.id" [name]="c.name" [(brand)]="cBrand" [(accent)]="cAccent" />
               <div class="actions">
-                <button class="btn btn-primary small" type="button" [disabled]="!colorsOk() || busy()" (click)="saveColors(c)">Enregistrer les couleurs</button>
-                <button class="btn small btn-ghost" type="button" (click)="coloring.set(null)">Annuler</button>
+                <button class="btn btn-primary small" type="button" [disabled]="!colorsOk() || busy()" (click)="saveColors(c)">{{ t('clients.saveColors') }}</button>
+                <button class="btn small btn-ghost" type="button" (click)="coloring.set(null)">{{ t('common.cancel') }}</button>
               </div>
             </div>
           }
@@ -123,14 +122,14 @@ SYNC_TOKEN={{ t }}</pre>
             <div class="dossier-line">
               <span class="state" [class.ok]="pr.complete">
                 <app-icon [name]="pr.complete ? 'check' : 'alert'" [size]="16" />
-                {{ pr.complete ? 'Dossier complet' : 'Dossier : ' + pr.done + ' sur ' + pr.total + ' pièces obligatoires' }}
+                {{ pr.complete ? t('clients.dossierComplete') : t('clients.dossierProgress', { done: pr.done, total: pr.total }) }}
               </span>
               <button class="btn small" type="button" (click)="openDossier(c)" [attr.aria-expanded]="editing() === c.id">
-                Pièces du dossier
+                {{ t('clients.dossierDocs') }}
               </button>
             </div>
             @if (editing() === c.id) {
-              <ul class="docs dossier-edit" [attr.aria-label]="'Pièces du dossier de ' + c.name">
+              <ul class="docs dossier-edit" [attr.aria-label]="t('clients.dossierOf', { name: c.name })">
                 @for (d of docsOf(c.sector); track d.code) {
                   @let f = fileOf(c, d.code);
                   @let sendingThis = sending() === c.id + '/' + d.code;
@@ -140,48 +139,48 @@ SYNC_TOKEN={{ t }}</pre>
                       @if (f) {
                         <small class="file">
                           <app-icon name="file" [size]="15" />
-                          <a [href]="fileUrl(c, d.code)" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet">{{ f.filename }}</a>
-                          · {{ size(f.size) }} · déposée le {{ f.uploadedAt | date: 'dd/MM/yyyy' }}
+                          <a [href]="fileUrl(c, d.code)" target="_blank" rel="noopener" [title]="t('clients.openTab')">{{ f.filename }}</a>
+                          · {{ size(f.size) }} · {{ t('clients.uploadedOn', { date: (f.uploadedAt | date: 'dd/MM/yyyy') ?? '' }) }}
                         </small>
                       } @else {
-                        <small><strong class="todo">Pas encore déposée.</strong> {{ d.hint }}</small>
+                        <small><strong class="todo">{{ t('clients.notUploaded') }}</strong> {{ d.hint }}</small>
                       }
                     </span>
-                    <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
+                    <span class="need" [class.req]="d.required">{{ d.required ? t('clients.required') : t('clients.advised') }}</span>
                     <span class="doc-actions">
                       <label class="btn small pick" [class.is-busy]="sendingThis">
-                        <app-icon name="upload" [size]="15" /> {{ sendingThis ? 'Envoi…' : f ? 'Remplacer' : 'Déposer' }}
+                        <app-icon name="upload" [size]="15" /> {{ sendingThis ? t('clients.sendingFile') : f ? t('clients.replace') : t('clients.upload') }}
                         <input type="file" class="visually-hidden" [name]="'upload-' + c.id + '-' + d.code" [accept]="accept"
-                          [disabled]="!!sending()" [attr.aria-label]="(f ? 'Remplacer le fichier de « ' : 'Déposer le fichier de « ') + d.label + ' »'"
+                          [disabled]="!!sending()" [attr.aria-label]="t(f ? 'clients.a11y.replace' : 'clients.a11y.upload', { label: d.label })"
                           (change)="upload(c, d, $event)" />
                       </label>
                       @if (f && !d.required) {
                         <button class="btn small btn-ghost" type="button" [disabled]="busy()" (click)="remove(c, d)"
-                          [attr.aria-label]="'Retirer « ' + d.label + ' » du dossier'">Retirer</button>
+                          [attr.aria-label]="t('clients.a11y.remove', { label: d.label })">{{ t('clients.remove') }}</button>
                       }
                     </span>
                   </li>
                 }
               </ul>
-              <p class="hint">PDF, JPEG ou PNG, {{ maxSize }} au plus. Une pièce obligatoire se remplace ; elle ne se retire pas.</p>
+              <p class="hint">{{ t('clients.docsHint', { max: maxSize() }) }}</p>
             }
           }
           <table>
-            <thead><tr><th>Code</th><th>Agence</th><th class="num">Guichets</th></tr></thead>
+            <thead><tr><th>{{ t('clients.col.code') }}</th><th>{{ t('clients.col.agency') }}</th><th class="num">{{ t('clients.col.counters') }}</th></tr></thead>
             <tbody>
               @for (a of c.agencies; track a.id) {
                 <tr><td><code>{{ a.code }}</code></td><td>{{ a.name }}</td><td class="num">{{ a.counters }}</td></tr>
               } @empty {
-                <tr><td colspan="3" class="quiet">Aucune agence pour l’instant : l’administrateur du client les crée.</td></tr>
+                <tr><td colspan="3" class="quiet">{{ t('clients.noAgency') }}</td></tr>
               }
             </tbody>
           </table>
         </article>
       } @empty {
         <p class="quiet empty">
-          @if (query().trim()) { Aucun client ne correspond à « {{ query().trim() }} ». }
-          @else if (filter()) { Aucun client dans ce secteur pour l’instant. }
-          @else { Aucun client pour l’instant. }
+          @if (query().trim()) { {{ t('clients.noMatch', { q: query().trim() }) }} }
+          @else if (filter()) { {{ t('clients.noneInSector') }} }
+          @else { {{ t('clients.none') }} }
         </p>
       }
     </section>

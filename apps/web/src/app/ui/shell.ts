@@ -102,7 +102,7 @@ const RAIL_KEY = 'qms.menu.reduit';
                 </a>
                 @for (s of sectorList(); track s.code) {
                   <a class="sub-item" routerLink="/clients" [queryParams]="{ secteur: s.code }" [class.active]="path() === '/clients' && secteur() === s.code" [attr.aria-current]="path() === '/clients' && secteur() === s.code ? 'page' : null" (click)="drawer.set(false)">
-                    <app-icon [name]="s.icon" [size]="16" /><span>{{ s.plural }}</span>&ngsp;<span class="n">{{ counts()[s.code] ?? 0 }}</span>
+                    <app-icon [name]="s.icon" [size]="16" /><span>{{ sectors.pluralOf(s) }}</span>&ngsp;<span class="n">{{ counts()[s.code] ?? 0 }}</span>
                   </a>
                 }
                 <a class="sub-item add" routerLink="/clients/nouveau" [class.active]="path() === '/clients/nouveau'" [attr.aria-current]="path() === '/clients/nouveau' ? 'page' : null" (click)="drawer.set(false)">
@@ -390,7 +390,7 @@ export class Shell {
   protected readonly tn = this.i18n.tn;
 
   private readonly clients = inject(ClientsStore);
-  private readonly sectors = inject(SectorsStore);
+  protected readonly sectors = inject(SectorsStore);
   private readonly theme = inject(BrandTheme);
   protected readonly alerts = inject(VisitAlerts);
   protected readonly counts = this.clients.counts;

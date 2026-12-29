@@ -1,7 +1,7 @@
 <header class="context">
   <div class="where">
-    <a class="back" routerLink="/clients"><app-icon name="arrow-left" [size]="18" /> Clients</a>
-    <h1>Nouveau client</h1>
+    <a class="back" routerLink="/clients"><app-icon name="arrow-left" [size]="18" /> {{ t('clients.title') }}</a>
+    <h1>{{ t('newClient.title') }}</h1>
   </div>
 </header>
 
@@ -10,35 +10,35 @@
 
   @if (mode() === 'cloud') {
     <section class="panel note">
-      <h2>Création sur le serveur de l’agence</h2>
-      <p>Sur le serveur central, les clients ne se créent pas : ils se créent sur le serveur de l’agence et arrivent ici au premier envoi.</p>
-      <a class="btn" routerLink="/clients">Retour aux clients</a>
+      <h2>{{ t('newClient.cloudTitle') }}</h2>
+      <p>{{ t('newClient.cloudText') }}</p>
+      <a class="btn" routerLink="/clients">{{ t('newClient.backToClients') }}</a>
     </section>
   } @else if (mode() === 'agency') {
     <form class="create" (submit)="$event.preventDefault(); create()">
       <div class="cols">
         <div class="col">
           <fieldset class="panel">
-            <legend><span class="step">1</span> Client</legend>
+            <legend><span class="step">1</span> {{ t('newClient.step.client') }}</legend>
             <div class="field">
-              <label for="c-org">Nom du client</label>
-              <input id="c-org" name="orgName" autocomplete="off" placeholder="Ex. : Banque de l’Ouest" [value]="orgName()" (input)="orgName.set(val($event))" />
+              <label for="c-org">{{ t('newClient.orgName') }}</label>
+              <input id="c-org" name="orgName" autocomplete="off" [placeholder]="t('newClient.orgPlaceholder')" [value]="orgName()" (input)="orgName.set(val($event))" />
             </div>
-            <div class="sectors" role="radiogroup" aria-label="Secteur">
+            <div class="sectors" role="radiogroup" [attr.aria-label]="t('clients.sector')">
               @for (s of sectors(); track s.code) {
                 <label class="sector" [class.on]="sector() === s.code" [style.--tone]="s.color">
                   <input type="radio" name="sector" [value]="s.code" [checked]="sector() === s.code" (change)="sector.set(s.code)" />
                   <app-icon [name]="s.icon" [size]="20" />
-                  {{ s.label }}
+                  {{ sectorStore.labelOf(s) }}
                 </label>
               }
             </div>
             @if (template().length) {
               <div class="template" data-testid="template">
-                <p class="hint">Services proposés dans chaque agence du client (modifiables ensuite) :</p>
+                <p class="hint">{{ t('newClient.template') }}</p>
                 <ul>
-                  @for (t of template(); track t.prefix) {
-                    <li><span class="prefix" [style.background]="t.color">{{ t.prefix }}</span>{{ t.name.fr }}</li>
+                  @for (tp of template(); track tp.prefix) {
+                    <li><span class="prefix" [style.background]="tp.color">{{ tp.prefix }}</span>{{ (i18n.lang() !== 'fr' && tp.name[i18n.lang()]) || tp.name.fr }}</li>
                   }
                 </ul>
               </div>
@@ -46,36 +46,33 @@
           </fieldset>
 
           <fieldset class="panel colors" data-testid="colors">
-            <legend><span class="step">2</span> Couleurs de sa charte <span class="opt">(facultatif)</span></legend>
-            <p class="hint">Ses interfaces prennent ses couleurs : espace de son personnel, bornes et écrans de ses agences.
-              Sans couleur, elles gardent celles de la plateforme.</p>
+            <legend><span class="step">2</span> {{ t('newClient.step.colors') }} <span class="opt">{{ t('newClient.optional') }}</span></legend>
+            <p class="hint">{{ t('newClient.colorsHint') }}</p>
             <app-brand-picker uid="c-brand" [name]="orgName()" [(brand)]="brand" [(accent)]="accent" />
           </fieldset>
 
           <fieldset class="panel">
-            <legend><span class="step">3</span> Administrateur du client</legend>
+            <legend><span class="step">3</span> {{ t('newClient.step.admin') }}</legend>
             <div class="field">
-              <label for="c-admin-name">Prénom et nom</label>
+              <label for="c-admin-name">{{ t('admin.users.fullName') }}</label>
               <input id="c-admin-name" name="adminName" autocomplete="off" maxlength="80" placeholder="Mariama Diallo" [value]="adminName()" (input)="adminName.set(val($event))"
                 (blur)="touched.touch('name')" [attr.aria-invalid]="nameError() ? true : null" [attr.aria-describedby]="nameError() ? 'c-admin-name-error' : null" />
               @if (nameError(); as e) { <span class="field-error" id="c-admin-name-error">{{ e }}</span> }
             </div>
             <div class="field">
-              <label for="c-admin-email">E-mail (identifiant de connexion)</label>
-              <input id="c-admin-email" name="adminEmail" type="email" autocomplete="off" maxlength="254" placeholder="prenom.nom@banque.gn" [value]="adminEmail()" (input)="adminEmail.set(val($event))"
+              <label for="c-admin-email">{{ t('newClient.adminEmail') }}</label>
+              <input id="c-admin-email" name="adminEmail" type="email" autocomplete="off" maxlength="254" [placeholder]="t('admin.users.emailPlaceholder')" [value]="adminEmail()" (input)="adminEmail.set(val($event))"
                 (blur)="touched.touch('email')" [attr.aria-invalid]="emailErr() ? true : null" [attr.aria-describedby]="emailErr() ? 'c-admin-email-error' : null" />
               @if (emailErr(); as e) { <span class="field-error" id="c-admin-email-error">{{ e }}</span> }
             </div>
-            <p class="hint">Il recevra par e-mail son lien de connexion et un mot de passe généré par la plateforme.
-              Il créera ensuite lui-même ses agences et son personnel.</p>
+            <p class="hint">{{ t('newClient.adminHint') }}</p>
           </fieldset>
         </div>
 
         <fieldset class="panel dossier" [attr.data-testid]="documents().length ? 'documents' : null">
-          <legend><span class="step">4</span> Dossier du client</legend>
+          <legend><span class="step">4</span> {{ t('newClient.step.dossier') }}</legend>
           @if (documents().length) {
-            <p class="hint">Joignez le fichier de chaque pièce : PDF, JPEG ou PNG, {{ maxSize }} au plus par fichier.
-              Le client ne peut être créé qu’une fois toutes les pièces obligatoires jointes.</p>
+            <p class="hint">{{ t('newClient.docsHint', { max: maxSize() }) }}</p>
             <ul class="docs">
               @for (d of documents(); track d.code) {
                 @let f = picked()[d.code];
@@ -89,17 +86,17 @@
                     }
                     @if (why) { <span class="doc-error" role="alert"><app-icon name="alert" [size]="15" /> {{ why }}</span> }
                   </span>
-                  <span class="need" [class.req]="d.required">{{ d.required ? 'Obligatoire' : 'Conseillé' }}</span>
+                  <span class="need" [class.req]="d.required">{{ d.required ? t('clients.required') : t('clients.advised') }}</span>
                   <span class="doc-actions">
                     <label class="btn small pick">
-                      <app-icon name="upload" [size]="15" /> {{ f ? 'Changer' : 'Choisir le fichier' }}
+                      <app-icon name="upload" [size]="15" /> {{ f ? t('newClient.change') : t('newClient.choose') }}
                       <input type="file" class="visually-hidden" [name]="'file-' + d.code" [accept]="accept"
-                        [attr.aria-label]="(f ? 'Changer le fichier de « ' : 'Choisir le fichier de « ') + d.label + ' »'"
+                        [attr.aria-label]="t(f ? 'newClient.a11y.change' : 'newClient.a11y.choose', { label: d.label })"
                         (change)="pick(d.code, $event)" />
                     </label>
                     @if (f) {
                       <button class="btn small btn-ghost" type="button" (click)="unpick(d.code)"
-                        [attr.aria-label]="'Retirer le fichier de « ' + d.label + ' »'">Retirer</button>
+                        [attr.aria-label]="t('newClient.a11y.unpick', { label: d.label })">{{ t('clients.remove') }}</button>
                     }
                   </span>
                 </li>
@@ -107,25 +104,25 @@
             </ul>
             @if (progress(); as pr) {
               <p class="hint progress" [class.ok]="pr.complete" aria-live="polite">
-                {{ pr.complete ? 'Toutes les pièces obligatoires sont jointes.' : pr.done + ' sur ' + pr.total + ' pièces obligatoires jointes.' }}
+                {{ pr.complete ? t('newClient.allAttached') : t('newClient.progress', { done: pr.done, total: pr.total }) }}
               </p>
             }
           } @else {
-            <p class="hint">Choisissez le secteur du client : la liste des pièces à fournir apparaîtra ici.</p>
+            <p class="hint">{{ t('newClient.chooseSector') }}</p>
           }
         </fieldset>
       </div>
 
       <div class="submit-bar">
         @if (colorsBad()) {
-          <p class="blocked" role="status"><app-icon name="alert" [size]="16" /> Corrigez le code de couleur ou retirez-le pour créer le client.</p>
+          <p class="blocked" role="status"><app-icon name="alert" [size]="16" /> {{ t('newClient.colorsBad') }}</p>
         } @else if (sector() && missing().length) {
           <p class="blocked" data-testid="missing" role="status">
             <app-icon name="lock" [size]="16" /> {{ missingText(missing()) }}
           </p>
         }
         <button class="btn btn-primary" type="submit" [disabled]="!canCreate() || busy()">
-          {{ busy() ? 'Création et envoi des pièces…' : 'Créer le client' }}
+          {{ busy() ? t('newClient.creating') : t('newClient.create') }}
         </button>
       </div>
     </form>

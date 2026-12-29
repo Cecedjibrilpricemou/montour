@@ -7,6 +7,7 @@ import { ClientsStore } from '../../core/clients.store';
 import { SectorsStore } from '../../core/sectors.store';
 import { ClientMark } from '../../ui/client-mark';
 import { Icon } from '../../ui/icon';
+import { I18n } from '../../core/i18n';
 
 /**
  * Tableau de bord de l'éditeur : ses clients par secteur, l'équipement déployé (agences,
@@ -21,6 +22,9 @@ import { Icon } from '../../ui/icon';
 })
 export class DashboardPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly store = inject(ClientsStore);
   protected readonly sectorStore = inject(SectorsStore);
   protected readonly sectors = this.sectorStore.shown;
@@ -61,7 +65,4 @@ export class DashboardPage implements OnInit {
     }
   }
 
-  protected plural_(n: number, one: string, many: string): string {
-    return `${n} ${n > 1 ? many : one}`;
-  }
 }

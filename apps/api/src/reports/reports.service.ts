@@ -13,6 +13,8 @@ export interface ServiceStats {
   serviceId: string;
   prefix: string;
   name: string;
+  /** Nom anglais, s'il existe (tableau de bord seulement). */
+  nameEn?: string;
   /** Couleur de ligne du service (tableau de bord seulement). */
   color?: string;
   waiting?: number;
@@ -86,7 +88,7 @@ export class ReportsService {
     const perService = await this.serviceStats(agencyId, day, day, false);
     const services: ServiceStats[] = (
       await this.rows(
-        sql`select id, prefix, color, name->>'fr' as name from services where agency_id = ${agencyId} and active order by sort_order`,
+        sql`select id, prefix, color, name->>'fr' as name, name->>'en' as name_en from services where agency_id = ${agencyId} and active order by sort_order`,
       )
     ).map((s) => {
       const stats = perService.find((p) => p.serviceId === s.id);
@@ -94,6 +96,7 @@ export class ReportsService {
         serviceId: String(s.id),
         prefix: String(s.prefix),
         name: String(s.name),
+        ...(s.name_en ? { nameEn: String(s.name_en) } : {}),
         color: String(s.color),
         waiting: num(liveById.get(String(s.id))?.waiting),
         issued: stats?.issued ?? 0,

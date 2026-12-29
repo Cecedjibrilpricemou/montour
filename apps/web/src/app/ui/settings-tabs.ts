@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { I18n } from '../core/i18n';
 
 /** Onglets des Paramètres de l'éditeur. */
 @Component({
@@ -7,9 +8,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <nav class="tabs" aria-label="Paramètres">
-      <a routerLink="/parametres" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Général</a>
-      <a routerLink="/parametres/secteurs" routerLinkActive="on" ariaCurrentWhenActive="page">Secteurs d’activité</a>
+    <nav class="tabs" [attr.aria-label]="t('settings.tabs')">
+      <a routerLink="/parametres" routerLinkActive="on" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">{{ t('settings.tab.general') }}</a>
+      <a routerLink="/parametres/secteurs" routerLinkActive="on" ariaCurrentWhenActive="page">{{ t('settings.tab.sectors') }}</a>
     </nav>
   `,
   styles: `
@@ -22,4 +23,6 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     a.on { color: var(--ink); border-bottom-color: var(--ink); }
   `,
 })
-export class SettingsTabs {}
+export class SettingsTabs {
+  protected readonly t = inject(I18n).t;
+}

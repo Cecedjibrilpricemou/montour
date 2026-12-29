@@ -2,25 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { isHexColor, SECTOR_ICONS, SECTOR_PRIORITIES, SERVICE_ICONS, type TicketPriority } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
-import { PRIORITY_LABELS, SERVICE_ICON_NAMES } from '../../core/labels';
 import type { Sector, SectorInput } from '../../core/models';
+import type { I18nKey } from '../../core/i18n';
 import { SectorsStore } from '../../core/sectors.store';
 import { Toaster } from '../../core/toast';
 import { Icon } from '../../ui/icon';
 import { SettingsTabs } from '../../ui/settings-tabs';
-
-/** Nom de chaque pictogramme de secteur, pour le choisir. */
-const SECTOR_ICON_NAMES: Record<string, string> = {
-  bank: 'Banque',
-  hospital: 'Hôpital',
-  stethoscope: 'Santé',
-  school: 'École',
-  landmark: 'Administration',
-  store: 'Commerce',
-  briefcase: 'Entreprise',
-  building: 'Bâtiment',
-};
-
+import { I18n } from '../../core/i18n';
 
 type Svc = SectorInput['services'][number];
 type Doc = SectorInput['documents'][number];
@@ -57,6 +45,9 @@ function pluralOf(label: string): string {
 })
 export class SectorsPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly toast = inject(Toaster);
   private readonly store = inject(SectorsStore);
 
@@ -68,30 +59,40 @@ export class SectorsPage implements OnInit {
   protected readonly confirming = signal<string | null>(null);
 
   protected readonly sectorIcons = SECTOR_ICONS;
-  protected readonly sectorIconNames = SECTOR_ICON_NAMES;
   protected readonly serviceIcons = SERVICE_ICONS;
-  protected readonly serviceIconNames = SERVICE_ICON_NAMES;
   protected readonly priorities = SECTOR_PRIORITIES;
-  protected readonly priorityLabels = PRIORITY_LABELS;
+
+  /** Nom d'un service modèle dans la langue de l'interface (le français s'il n'est pas traduit). */
+  protected svcName(name: Sector['services'][number]['name']): string {
+    const lang = this.i18n.lang();
+    return (lang !== 'fr' && name[lang]) || name.fr;
+  }
+
+  /** Libellé traduit d'une clé dynamique (pictogramme, priorité), ou le code s'il n'est pas traduit. */
+  protected label(prefix: string, code: string): string {
+    const key = `${prefix}.${code}` as I18nKey;
+    const text = this.t(key);
+    return text === key ? code : text;
+  }
 
   /** Première chose à corriger dans la saisie ; null si le secteur peut être enregistré. */
   protected readonly problem = computed(() => {
     const d = this.draft();
     if (!d) return null;
-    if (d.label.trim().length < 2) return 'Donnez le nom du secteur (2 caractères au moins).';
-    if (d.plural.trim().length < 2) return 'Donnez le nom du secteur au pluriel.';
-    if (!isHexColor(d.color)) return 'Couleur du secteur : # suivi de 6 chiffres ou lettres, par exemple #1B7A4B.';
-    if (!d.services.length) return 'Ajoutez au moins un service : la borne en propose au moins un.';
+    if (d.label.trim().length < 2) return this.t('sectors.problem.label');
+    if (d.plural.trim().length < 2) return this.t('sectors.problem.plural');
+    if (!isHexColor(d.color)) return this.t('sectors.problem.color');
+    if (!d.services.length) return this.t('sectors.problem.noService');
     for (const [i, s] of d.services.entries()) {
-      if (!/^[A-Z]$/.test(s.prefix)) return `Service ${i + 1} : donnez-lui une lettre (A à Z), celle de ses tickets.`;
-      if (s.name.trim().length < 2) return `Service ${i + 1} : donnez-lui un nom.`;
-      if (!(s.avgServiceMinutes >= 1 && s.avgServiceMinutes <= 240)) return `Service ${i + 1} : durée moyenne de 1 à 240 minutes.`;
+      if (!/^[A-Z]$/.test(s.prefix)) return this.t('sectors.problem.svcLetter', { n: i + 1 });
+      if (s.name.trim().length < 2) return this.t('sectors.problem.svcName', { n: i + 1 });
+      if (!(s.avgServiceMinutes >= 1 && s.avgServiceMinutes <= 240)) return this.t('sectors.problem.svcMinutes', { n: i + 1 });
     }
     const prefixes = d.services.map((s) => s.prefix);
     const twice = prefixes.find((p, i) => prefixes.indexOf(p) !== i);
-    if (twice) return `La lettre ${twice} est donnée à deux services : chaque service a sa propre lettre.`;
+    if (twice) return this.t('sectors.problem.twice', { p: twice });
     for (const [i, doc] of d.documents.entries()) {
-      if (doc.label.trim().length < 2) return `Pièce ${i + 1} : donnez-lui un nom, ou retirez-la.`;
+      if (doc.label.trim().length < 2) return this.t('sectors.problem.docName', { n: i + 1 });
     }
     return null;
   });
@@ -112,9 +113,6 @@ export class SectorsPage implements OnInit {
     return s.documents.filter((d) => d.required).length;
   }
 
-  protected n(count: number, one: string, many: string): string {
-    return `${count} ${count > 1 ? many : one}`;
-  }
 
   // Saisie
   protected startNew(): void {
@@ -231,40 +229,37 @@ export class SectorsPage implements OnInit {
     const d = this.draft();
     if (!d || this.problem()) return;
     const body = this.input(d);
-    await this.run(d.code ? `Secteur « ${body.label} » non enregistré` : `Secteur « ${body.label} » non ajouté`, async () => {
+    await this.run(this.t(d.code ? 'sectors.toast.notSaved' : 'sectors.toast.notAdded', { label: body.label }), async () => {
       const saved = d.code ? await this.api.updateSector(d.code, body) : await this.api.createSector(body);
       this.store.put(saved);
       this.draft.set(null);
       if (d.code) {
-        this.toast.success(
-          `Secteur « ${saved.label} » enregistré`,
-          'Services et priorités valent pour les clients et les agences créés ensuite ; la liste des pièces, pour tous ses clients.',
-        );
+        this.toast.success(this.t('sectors.toast.saved', { label: saved.label }), this.t('sectors.toast.savedText'));
       } else {
-        this.toast.success(`Secteur « ${saved.label} » ajouté`, 'Il est proposé à la création d’un client.');
+        this.toast.success(this.t('sectors.toast.added', { label: saved.label }), this.t('sectors.toast.addedText'));
       }
     });
   }
 
   protected async toggle(s: Sector): Promise<void> {
-    await this.run(s.active ? `« ${s.label} » non désactivé` : `« ${s.label} » non réactivé`, async () => {
+    await this.run(this.t(s.active ? 'sectors.toast.notDisabled' : 'sectors.toast.notEnabled', { label: s.label }), async () => {
       const saved = await this.api.updateSector(s.code, { active: !s.active });
       this.store.put(saved);
       if (saved.active) {
-        this.toast.success(`« ${saved.label} » est de nouveau proposé`, 'Il apparaît à la création d’un client.');
+        this.toast.success(this.t('sectors.toast.enabled', { label: saved.label }), this.t('sectors.toast.enabledText'));
       } else {
-        const keep = saved.clients ? `${saved.clients > 1 ? `Ses ${saved.clients} clients le gardent` : 'Son client le garde'}. ` : '';
-        this.toast.success(`« ${saved.label} » n’est plus proposé`, `${keep}Réactivez-le à tout moment.`);
+        const text = saved.clients ? this.tn('sectors.toast.keep', saved.clients) : this.t('sectors.toast.reactivateAnytime');
+        this.toast.success(this.t('sectors.toast.disabled', { label: saved.label }), text);
       }
     });
   }
 
   protected async remove(s: Sector): Promise<void> {
-    await this.run(`Secteur « ${s.label} » non supprimé`, async () => {
+    await this.run(this.t('sectors.toast.notDeleted', { label: s.label }), async () => {
       await this.api.removeSector(s.code);
       this.store.drop(s.code);
       this.confirming.set(null);
-      this.toast.success(`Secteur « ${s.label} » supprimé`);
+      this.toast.success(this.t('sectors.toast.deleted', { label: s.label }));
     });
   }
 }

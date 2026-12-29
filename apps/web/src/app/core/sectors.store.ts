@@ -1,5 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { DEFAULT_SECTORS } from '@qms/shared';
 import { Api } from './api';
+import { I18n, type I18nKey } from './i18n';
 import type { Sector } from './models';
 
 /**
@@ -9,6 +11,7 @@ import type { Sector } from './models';
 @Injectable({ providedIn: 'root' })
 export class SectorsStore {
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
   private pending: Promise<void> | null = null;
 
   readonly sectors = signal<Sector[]>([]);
@@ -24,10 +27,24 @@ export class SectorsStore {
     return this.byCode().get(code);
   }
   label(code: string): string {
-    return this.get(code)?.label ?? code;
+    const s = this.get(code);
+    return s ? this.labelOf(s) : code;
   }
   plural(code: string): string {
-    return this.get(code)?.plural ?? code;
+    const s = this.get(code);
+    return s ? this.pluralOf(s) : code;
+  }
+  /** Nom d'un secteur fourni avec la plateforme, traduit tant que l'éditeur ne l'a pas renommé. */
+  labelOf(s: Pick<Sector, 'code' | 'label'>): string {
+    return this.builtIn(s.code, 'label', s.label);
+  }
+  pluralOf(s: Pick<Sector, 'code' | 'plural'>): string {
+    return this.builtIn(s.code, 'plural', s.plural);
+  }
+  private builtIn(code: string, field: 'label' | 'plural', value: string): string {
+    if (this.i18n.lang() === 'fr') return value;
+    const d = DEFAULT_SECTORS.find((x) => x.code === code);
+    return d && d[field] === value ? this.i18n.t(`sector.${code}.${field}` as I18nKey) : value;
   }
   icon(code: string): string {
     return this.get(code)?.icon ?? 'building';

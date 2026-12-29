@@ -2,11 +2,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RealtimeEvent } from '@qms/shared';
+import { RealtimeEvent, type UiLanguage } from '@qms/shared';
 import { Api } from '../../core/api';
 import { Toaster } from '../../core/toast';
 import { apiMessage, AuthStore } from '../../core/auth.store';
-import { minutes, PRIORITY_LABELS, PROBLEM_LABELS, STATUS_LABELS } from '../../core/labels';
+import { I18n, translate, type I18nKey } from '../../core/i18n';
 import type { Agency, Dashboard, Device, SyncStatus, Ticket } from '../../core/models';
 import { Realtime, type RealtimeConnection } from '../../core/realtime';
 import { Icon } from '../../ui/icon';
@@ -18,13 +18,13 @@ const FALLBACK_REFRESH_MS = 30_000;
  * Un fichier demandé (responseType blob) revient en erreur sous forme de Blob : on y lit le
  * message JSON du serveur pour l'afficher tel quel.
  */
-async function blobError(e: unknown): Promise<unknown> {
+async function blobError(e: unknown, lang: UiLanguage): Promise<unknown> {
   if (!(e instanceof HttpErrorResponse) || !(e.error instanceof Blob)) return e;
   try {
     const body = JSON.parse(await e.error.text()) as unknown;
     return new HttpErrorResponse({ status: e.status, statusText: e.statusText, error: body, url: e.url ?? undefined });
   } catch {
-    return new HttpErrorResponse({ status: e.status, statusText: e.statusText, error: { message: 'Le rapport n’a pas pu être produit. Vérifiez la période (un an au plus).' } });
+    return new HttpErrorResponse({ status: e.status, statusText: e.statusText, error: { message: translate(lang, 'sup.reportError') } });
   }
 }
 
@@ -58,6 +58,9 @@ export class SupervisionPage implements OnInit, OnDestroy {
   private readonly auth = inject(AuthStore);
   private readonly realtime = inject(Realtime);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
 
   protected readonly user = this.auth.user;
   protected readonly canDashboard = computed(() => this.auth.hasRole('SUPERVISOR', 'ADMIN', 'AUDITOR'));
@@ -89,7 +92,10 @@ export class SupervisionPage implements OnInit, OnDestroy {
   protected readonly downloading = signal<'xlsx' | 'pdf' | null>(null);
 
   protected readonly serviceNames = computed(
-    () => new Map((this.dashboard()?.services ?? []).map((s) => [s.serviceId, s.name])),
+    () => {
+      const en = this.i18n.lang() === 'en';
+      return new Map((this.dashboard()?.services ?? []).map((s) => [s.serviceId, (en && s.nameEn) || s.name]));
+    },
   );
   private readonly serviceColors = computed(
     () => new Map((this.dashboard()?.services ?? []).map((s) => [s.serviceId, s.color ?? null])),
@@ -99,10 +105,20 @@ export class SupervisionPage implements OnInit, OnDestroy {
   }
   protected readonly devicesDown = computed(() => this.devices().filter((d) => !d.online || d.problems.length).length);
 
-  protected readonly minutes = minutes;
-  protected readonly priorityLabels = PRIORITY_LABELS;
-  protected readonly statusLabels = STATUS_LABELS;
-  protected readonly problemLabels = PROBLEM_LABELS;
+  protected minutes(n: number): string {
+    return this.t('common.minutes', { n: n.toLocaleString(this.i18n.locale(), { maximumFractionDigits: 1 }) });
+  }
+  protected priorityLabel(p: string): string {
+    return this.t(`priority.${p}` as I18nKey);
+  }
+  protected statusLabel(s: string): string {
+    return this.t(`ticket.status.${s}` as I18nKey);
+  }
+  protected problemLabel(p: string): string {
+    const key = `problem.${p}` as I18nKey;
+    const text = this.t(key);
+    return text === key ? p : text;
+  }
 
   private conn?: RealtimeConnection;
   private pending?: ReturnType<typeof setTimeout>;
@@ -120,7 +136,7 @@ export class SupervisionPage implements OnInit, OnDestroy {
       return;
     }
     if (!this.agencyId()) {
-      this.error.set('Aucune agence à superviser pour ce compte.');
+      this.error.set(this.t('sup.noAgency'));
       return;
     }
     void this.reload(true);
@@ -142,7 +158,7 @@ export class SupervisionPage implements OnInit, OnDestroy {
       this.watch();
       if (!first) {
         void this.reload(true);
-        this.toast.success('Connexion rétablie', 'Le suivi en direct a repris.');
+        this.toast.success(this.t('sup.reconnected'), this.t('sup.reconnectedText'));
       }
       first = false;
     });
@@ -162,7 +178,7 @@ export class SupervisionPage implements OnInit, OnDestroy {
       .on<{ device: { name: string }; problems: string[] }>(RealtimeEvent.DEVICE_ALERT)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((e) => {
-        const what = e.problems.map((p) => PROBLEM_LABELS[p] ?? p).join(', ');
+        const what = e.problems.map((p) => this.problemLabel(p)).join(', ');
         this.alerts.update((list) => [{ id: ++this.alertSeq, text: `${e.device.name} : ${what}` }, ...list].slice(0, 5));
         if (this.canDevices()) void this.loadDevices();
       });
@@ -246,7 +262,12 @@ export class SupervisionPage implements OnInit, OnDestroy {
   }
 
   protected requeue = (t: Ticket) =>
-    this.act(`${t.number} non remis en file`, () => this.api.requeue(t.id), `${t.number} remis en file`, 'Il sera proposé au prochain agent libre de son service.');
+    this.act(
+      this.t('sup.toast.notRequeued', { number: t.number }),
+      () => this.api.requeue(t.id),
+      this.t('sup.toast.requeued', { number: t.number }),
+      this.t('sup.toast.requeuedText'),
+    );
 
   protected startCancel(t: Ticket): void {
     this.cancelComment.set('');
@@ -254,7 +275,12 @@ export class SupervisionPage implements OnInit, OnDestroy {
   }
 
   protected confirmCancel = (t: Ticket) =>
-    this.act(`${t.number} non annulé`, () => this.api.cancel(t.id, this.cancelComment().trim()), `${t.number} annulé`, 'Le client devra reprendre un ticket à la borne.');
+    this.act(
+      this.t('sup.toast.notCancelled', { number: t.number }),
+      () => this.api.cancel(t.id, this.cancelComment().trim()),
+      this.t('sup.toast.cancelled', { number: t.number }),
+      this.t('sup.toast.cancelledText'),
+    );
 
   protected dismiss(id: number): void {
     this.alerts.update((list) => list.filter((a) => a.id !== id));
@@ -276,13 +302,13 @@ export class SupervisionPage implements OnInit, OnDestroy {
       a.download = `rapport-${this.agency()?.code ?? 'agence'}-${this.from()}-${this.to()}.${format}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR');
+      const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(this.i18n.locale());
       this.toast.success(
-        `Rapport ${format === 'pdf' ? 'PDF' : 'Excel'} téléchargé`,
-        `Du ${day(this.from())} au ${day(this.to())} : ${a.download}, dans le dossier Téléchargements.`,
+        this.t('sup.toast.downloaded', { format: format === 'pdf' ? 'PDF' : 'Excel' }),
+        this.t('sup.toast.downloadedText', { from: day(this.from()), to: day(this.to()), file: a.download }),
       );
     } catch (e) {
-      this.toast.failure('Rapport non produit', await blobError(e), 'Le serveur ne répond pas. Vérifiez le réseau, puis réessayez.');
+      this.toast.failure(this.t('sup.toast.notProduced'), await blobError(e, this.i18n.lang()), this.t('sup.toast.noServer'));
     } finally {
       this.downloading.set(null);
     }

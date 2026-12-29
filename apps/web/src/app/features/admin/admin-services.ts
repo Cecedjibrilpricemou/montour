@@ -3,9 +3,10 @@ import { brandPalette, isHexColor, SERVICE_ICONS } from '@qms/shared';
 import { Api } from '../../core/api';
 import { apiMessage } from '../../core/auth.store';
 import { Toaster } from '../../core/toast';
-import { SERVICE_ICON_NAMES } from '../../core/labels';
 import type { Agency, Counter, NewService, ServiceAdmin } from '../../core/models';
+import type { I18nKey } from '../../core/i18n';
 import { Icon } from '../../ui/icon';
+import { I18n } from '../../core/i18n';
 
 interface Draft {
   name: string;
@@ -28,93 +29,92 @@ const PALETTE = ['#0f6e8c', '#2da44e', '#8250df', '#bf8700', '#cf222e', '#1f6feb
   styleUrl: './admin-section.scss',
   template: `
     <div class="head">
-      <h2>Services</h2>
+      <h2>{{ t('admin.services.title') }}</h2>
       @if (!draft()) {
-        <button class="btn btn-primary" type="button" (click)="startCreate()">Ajouter un service</button>
+        <button class="btn btn-primary" type="button" (click)="startCreate()">{{ t('admin.services.add') }}</button>
       }
     </div>
-    <p class="hint">Chaque modification est enregistrée dès que vous quittez le champ. La durée moyenne
-      sert à estimer l’attente annoncée sur le ticket.</p>
+    <p class="hint">{{ t('admin.services.hint') }}</p>
     @if (error(); as e) { <p class="error banner" role="alert">{{ e }}</p> }
 
     @if (draft(); as d) {
       <form class="panel form svc-form" data-testid="service-form" (submit)="$event.preventDefault(); create()">
-        <h3 class="wide">Nouveau service</h3>
-        <div class="field"><label for="svc-name">Nom affiché à la borne</label>
-          <input id="svc-name" name="svc-name" maxlength="60" placeholder="Ex. : Transfert d’argent" autocomplete="off"
+        <h3 class="wide">{{ t('admin.services.new') }}</h3>
+        <div class="field"><label for="svc-name">{{ t('admin.services.nameLabel') }}</label>
+          <input id="svc-name" name="svc-name" maxlength="60" [placeholder]="t('admin.services.namePlaceholder')" autocomplete="off"
             [value]="d.name" (input)="setName($event)" /></div>
-        <div class="field"><label for="svc-prefix">Lettre des tickets</label>
+        <div class="field"><label for="svc-prefix">{{ t('admin.services.prefixLabel') }}</label>
           <input id="svc-prefix" name="svc-prefix" class="letter" maxlength="1" autocomplete="off"
             [value]="d.prefix" (input)="setPrefix($event)" />
-          <small>Les tickets seront numérotés {{ d.prefix || '?' }}-001, {{ d.prefix || '?' }}-002…</small></div>
-        <div class="field"><label for="svc-minutes">Durée moyenne (min)</label>
+          <small>{{ t('admin.services.prefixHint', { p: d.prefix || '?' }) }}</small></div>
+        <div class="field"><label for="svc-minutes">{{ t('admin.services.minutesLabel') }}</label>
           <input id="svc-minutes" name="svc-minutes" type="number" min="1" max="240" [value]="d.minutes" (input)="setMinutes($event)" /></div>
-        <div class="field"><label for="svc-quota">Tickets par jour</label>
-          <input id="svc-quota" name="svc-quota" type="number" min="1" placeholder="illimité" [value]="d.quota" (input)="setDraftQuota($event)" /></div>
-        <div class="field"><label for="svc-color">Couleur</label>
+        <div class="field"><label for="svc-quota">{{ t('admin.services.quotaLabel') }}</label>
+          <input id="svc-quota" name="svc-quota" type="number" min="1" [placeholder]="t('admin.services.unlimited')" [value]="d.quota" (input)="setDraftQuota($event)" /></div>
+        <div class="field"><label for="svc-color">{{ t('admin.services.color') }}</label>
           <span class="color-pick">
-            <input type="color" class="swatch" aria-label="Choisir la couleur" [value]="isHex(d.color) ? d.color : '#0f6e8c'" (input)="setColor($event)" />
+            <input type="color" class="swatch" [attr.aria-label]="t('admin.services.chooseColor')" [value]="isHex(d.color) ? d.color : '#0f6e8c'" (input)="setColor($event)" />
             <input id="svc-color" name="svc-color" maxlength="7" [value]="d.color" (input)="setColor($event)" />
           </span></div>
         <fieldset class="wide icons">
-          <legend>Pictogramme à la borne</legend>
+          <legend>{{ t('admin.services.icon') }}</legend>
           @for (i of icons; track i) {
             <label class="icon-choice" [class.on]="d.icon === i">
               <input type="radio" name="svc-icon" [value]="i" [checked]="d.icon === i" (change)="patch({ icon: i })" />
-              <app-icon [name]="i" [size]="22" /> {{ iconNames[i] }}
+              <app-icon [name]="i" [size]="22" /> {{ iconName(i) }}
             </label>
           }
         </fieldset>
         <fieldset class="wide">
-          <legend>Guichets qui le traitent</legend>
+          <legend>{{ t('admin.services.counters') }}</legend>
           @for (c of counters(); track c.id) {
             <label class="choice"><input type="checkbox" name="svc-counter" [value]="c.id" [checked]="d.counterIds.includes(c.id)" (change)="toggleCounter(c.id)" /> {{ c.label }}</label>
-          } @empty { <span class="quiet">Cette agence n’a pas encore de guichet.</span> }
+          } @empty { <span class="quiet">{{ t('admin.services.noCounter') }}</span> }
         </fieldset>
         @if (problem(); as pb) { <p class="wide banner" data-testid="service-problem" role="status">{{ pb }}</p> }
         <div class="wide row">
-          <button class="btn btn-primary" type="submit" [disabled]="busy() || !!problem()">Ajouter le service</button>
-          <button class="btn" type="button" (click)="draft.set(null)">Annuler</button>
+          <button class="btn btn-primary" type="submit" [disabled]="busy() || !!problem()">{{ t('admin.services.submit') }}</button>
+          <button class="btn" type="button" (click)="draft.set(null)">{{ t('common.cancel') }}</button>
         </div>
       </form>
     }
     <div class="panel">
       <table>
         <thead><tr>
-          <th scope="col">Lettre</th><th scope="col">Nom affiché</th><th scope="col">Nom en anglais</th><th scope="col" class="num">Durée moyenne (min)</th>
-          <th scope="col" class="num">Tickets par jour</th><th scope="col">Borne</th><th scope="col"><span class="visually-hidden">Actions</span></th>
+          <th scope="col">{{ t('admin.services.col.letter') }}</th><th scope="col">{{ t('admin.services.col.name') }}</th><th scope="col">{{ t('admin.services.col.nameEn') }}</th><th scope="col" class="num">{{ t('admin.services.minutesLabel') }}</th>
+          <th scope="col" class="num">{{ t('admin.services.quotaLabel') }}</th><th scope="col">{{ t('admin.services.col.kiosk') }}</th><th scope="col"><span class="visually-hidden">{{ t('admin.devices.col.actions') }}</span></th>
         </tr></thead>
         <tbody>
           @for (s of services(); track s.id) {
             <tr [class.inactive]="!s.active">
               <td><span class="prefix" [style.background]="s.color" [style.color]="inkOn(s.color)">{{ s.prefix }}</span></td>
               <td>
-                <label class="visually-hidden" [for]="'n-' + s.id">Nom du service {{ s.prefix }}</label>
+                <label class="visually-hidden" [for]="'n-' + s.id">{{ t('admin.services.a11y.name', { p: s.prefix }) }}</label>
                 <input class="cell text" [id]="'n-' + s.id" name="nameFr" [value]="s.name.fr" (change)="rename(s, $event)" />
               </td>
               <td>
-                <label class="visually-hidden" [for]="'e-' + s.id">Nom en anglais de {{ s.name.fr }}</label>
+                <label class="visually-hidden" [for]="'e-' + s.id">{{ t('admin.services.a11y.nameEn', { name: s.name.fr }) }}</label>
                 <input class="cell text" [id]="'e-' + s.id" name="nameEn" lang="en" [value]="s.name.en ?? ''" [placeholder]="s.name.fr" (change)="renameEn(s, $event)" />
               </td>
               <td class="num">
-                <label class="visually-hidden" [for]="'a-' + s.id">Durée moyenne de {{ s.name.fr }}</label>
+                <label class="visually-hidden" [for]="'a-' + s.id">{{ t('admin.services.a11y.avg', { name: nm(s) }) }}</label>
                 <input class="cell" [id]="'a-' + s.id" name="avg" type="number" min="1" max="240" [value]="s.avgServiceMinutes" (change)="setAvg(s, $event)" />
               </td>
               <td class="num">
-                <label class="visually-hidden" [for]="'q-' + s.id">Quota journalier de {{ s.name.fr }}</label>
-                <input class="cell" [id]="'q-' + s.id" name="quota" type="number" min="1" placeholder="illimité" [value]="s.dailyQuota ?? ''" (change)="setQuota(s, $event)" />
+                <label class="visually-hidden" [for]="'q-' + s.id">{{ t('admin.services.a11y.quota', { name: nm(s) }) }}</label>
+                <input class="cell" [id]="'q-' + s.id" name="quota" type="number" min="1" [placeholder]="t('admin.services.unlimited')" [value]="s.dailyQuota ?? ''" (change)="setQuota(s, $event)" />
               </td>
               <td>
-                <label class="choice"><input type="checkbox" name="active" [checked]="s.active" (change)="setActive(s)" /> Proposé</label>
+                <label class="choice"><input type="checkbox" name="active" [checked]="s.active" (change)="setActive(s)" /> {{ t('admin.services.offered') }}</label>
               </td>
               <td>
                 <div class="actions">
                   @if (removing() === s.id) {
-                    <span class="quiet">Retirer « {{ s.name.fr }} » ?</span>
-                    <button class="btn small btn-danger" type="button" (click)="remove(s)" [disabled]="busy()">Confirmer</button>
-                    <button class="btn small" type="button" (click)="removing.set(null)">Annuler</button>
+                    <span class="quiet">{{ t('admin.services.confirmRemove', { name: nm(s) }) }}</span>
+                    <button class="btn small btn-danger" type="button" (click)="remove(s)" [disabled]="busy()">{{ t('admin.services.confirm') }}</button>
+                    <button class="btn small" type="button" (click)="removing.set(null)">{{ t('common.cancel') }}</button>
                   } @else {
-                    <button class="btn small" type="button" (click)="removing.set(s.id)">Retirer</button>
+                    <button class="btn small" type="button" (click)="removing.set(s.id)">{{ t('admin.services.remove') }}</button>
                   }
                 </div>
               </td>
@@ -128,13 +128,25 @@ const PALETTE = ['#0f6e8c', '#2da44e', '#8250df', '#bf8700', '#cf222e', '#1f6feb
 export class AdminServices {
   readonly agency = input.required<Agency>();
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   protected readonly services = signal<ServiceAdmin[]>([]);
   private readonly toast = inject(Toaster);
   /** Liste impossible à charger : reste affiché dans la page. */
   protected readonly error = signal<string | null>(null);
 
   protected readonly icons = SERVICE_ICONS;
-  protected readonly iconNames = SERVICE_ICON_NAMES;
+  protected iconName(i: string): string {
+    const key = `serviceIcon.${i}` as I18nKey;
+    const text = this.t(key);
+    return text === key ? i : text;
+  }
+  /** Nom du service dans la langue de l'interface (le français s'il n'est pas traduit). */
+  protected nm(s: ServiceAdmin): string {
+    const lang = this.i18n.lang();
+    return (lang !== 'fr' && s.name[lang]) || s.name.fr;
+  }
   protected readonly isHex = isHexColor;
   /** Texte blanc ou foncé selon ce qui se lit le mieux sur la couleur du service. */
   protected inkOn(color: string): string {
@@ -152,14 +164,14 @@ export class AdminServices {
     const d = this.draft();
     if (!d) return null;
     const name = d.name.trim();
-    if (name.length < 2) return 'Indiquez le nom du service (au moins 2 caractères).';
-    if (!/^[A-Z]$/.test(d.prefix)) return 'Choisissez la lettre des tickets, de A à Z.';
+    if (name.length < 2) return this.t('admin.services.problem.name');
+    if (!/^[A-Z]$/.test(d.prefix)) return this.t('admin.services.problem.prefix');
     const owner = this.services().find((s) => s.prefix === d.prefix);
-    if (owner) return `La lettre ${d.prefix} est déjà utilisée par « ${owner.name.fr} » : choisissez-en une autre.`;
-    if (!Number.isInteger(d.minutes) || d.minutes < 1 || d.minutes > 240) return 'Indiquez une durée moyenne de 1 à 240 minutes.';
+    if (owner) return this.t('admin.services.problem.prefixTaken', { p: d.prefix, name: this.nm(owner) });
+    if (!Number.isInteger(d.minutes) || d.minutes < 1 || d.minutes > 240) return this.t('admin.services.problem.minutes');
     if (d.quota !== '' && (!Number.isInteger(Number(d.quota)) || Number(d.quota) < 1))
-      return 'Le quota est un nombre entier de tickets (1 ou plus), ou vide pour ne pas limiter.';
-    if (!isHexColor(d.color)) return 'La couleur doit être au format #RRGGBB (exemple : #FFCC00).';
+      return this.t('admin.services.problem.quota');
+    if (!isHexColor(d.color)) return this.t('admin.services.problem.color');
     return null;
   });
 
@@ -255,17 +267,14 @@ export class AdminServices {
         .map((c) => c.label);
       if (where.length) {
         this.toast.success(
-          `Service « ${created.name.fr} » ajouté`,
-          `Ses tickets commencent par ${created.prefix} ; il est proposé à la borne et traité au ${where.join(', ')}.`,
+          this.t('admin.services.toast.added', { name: this.nm(created) }),
+          this.t('admin.services.toast.addedText', { p: created.prefix, where: where.join(', ') }),
         );
       } else {
-        this.toast.warning(
-          `Service « ${created.name.fr} » ajouté`,
-          'Aucun guichet ne le traite encore : choisissez-en un dans Guichets, sinon ses tickets attendront.',
-        );
+        this.toast.warning(this.t('admin.services.toast.added', { name: this.nm(created) }), this.t('admin.services.toast.addedNoCounter'));
       }
     } catch (e) {
-      this.toast.failure('Service non ajouté', e);
+      this.toast.failure(this.t('admin.services.toast.notAdded'), e);
     } finally {
       this.busy.set(false);
     }
@@ -276,9 +285,9 @@ export class AdminServices {
     try {
       await this.api.removeService(s.id);
       this.services.update((list) => list.filter((x) => x.id !== s.id));
-      this.toast.success(`Service « ${s.name.fr} » retiré`, 'Il n’apparaît plus à la borne ni aux guichets.');
+      this.toast.success(this.t('admin.services.toast.removed', { name: this.nm(s) }), this.t('admin.services.toast.removedText'));
     } catch (e) {
-      this.toast.failure(`Service « ${s.name.fr} » non retiré`, e);
+      this.toast.failure(this.t('admin.services.toast.notRemoved', { name: this.nm(s) }), e);
     } finally {
       this.removing.set(null);
       this.busy.set(false);
@@ -294,8 +303,8 @@ export class AdminServices {
   protected rename(s: ServiceAdmin, e: Event): void {
     const fr = (e.target as HTMLInputElement).value.trim();
     if (fr === s.name.fr) return;
-    if (fr.length < 2) return this.refuse(e, s.name.fr, 'Nom non enregistré', 'Le nom d’un service compte au moins 2 caractères.');
-    void this.save(s, { name: { ...s.name, fr } }, `Service ${s.prefix} renommé`, `« ${fr} » s’affiche désormais sur la borne et les écrans.`);
+    if (fr.length < 2) return this.refuse(e, s.name.fr, this.t('admin.services.toast.nameRefused'), this.t('admin.services.toast.nameRefusedText'));
+    void this.save(s, { name: { ...s.name, fr } }, this.t('admin.services.toast.renamed', { p: s.prefix }), this.t('admin.services.toast.renamedText', { name: fr }));
   }
 
   /** Nom affiché à la borne aux visiteurs qui choisissent l'anglais ; vide, la borne garde le français. */
@@ -305,18 +314,18 @@ export class AdminServices {
     const name = { ...s.name };
     delete name.en;
     if (!en) {
-      void this.save(s, { name }, `Nom anglais de « ${s.name.fr} » retiré`, 'La borne affiche le nom français aux visiteurs anglophones.');
+      void this.save(s, { name }, this.t('admin.services.toast.enRemoved', { name: s.name.fr }), this.t('admin.services.toast.enRemovedText'));
       return;
     }
-    void this.save(s, { name: { ...name, en } }, `Nom anglais de « ${s.name.fr} » : ${en}`, 'La borne l’affiche aux visiteurs qui choisissent l’anglais.');
+    void this.save(s, { name: { ...name, en } }, this.t('admin.services.toast.enSet', { name: s.name.fr, en }), this.t('admin.services.toast.enSetText'));
   }
 
   protected setAvg(s: ServiceAdmin, e: Event): void {
     const n = Number((e.target as HTMLInputElement).value);
     if (n === s.avgServiceMinutes) return;
     if (!Number.isInteger(n) || n < 1 || n > 240)
-      return this.refuse(e, String(s.avgServiceMinutes), 'Durée non enregistrée', 'Indiquez un nombre entier de minutes, de 1 à 240.');
-    void this.save(s, { avgServiceMinutes: n }, `Durée moyenne de « ${s.name.fr} » : ${n} min`, 'Elle sert à estimer l’attente annoncée sur le ticket.');
+      return this.refuse(e, String(s.avgServiceMinutes), this.t('admin.services.toast.avgRefused'), this.t('admin.services.toast.avgRefusedText'));
+    void this.save(s, { avgServiceMinutes: n }, this.t('admin.services.toast.avgSet', { name: this.nm(s), n }), this.t('admin.services.toast.avgSetText'));
   }
 
   protected setQuota(s: ServiceAdmin, e: Event): void {
@@ -324,12 +333,12 @@ export class AdminServices {
     const n = raw === '' ? null : Number(raw);
     if (n === s.dailyQuota) return;
     if (n !== null && (!Number.isInteger(n) || n < 1))
-      return this.refuse(e, s.dailyQuota === null ? '' : String(s.dailyQuota), 'Quota non enregistré', 'Indiquez un nombre entier de tickets (1 ou plus), ou laissez vide pour ne pas limiter.');
+      return this.refuse(e, s.dailyQuota === null ? '' : String(s.dailyQuota), this.t('admin.services.toast.quotaRefused'), this.t('admin.services.toast.quotaRefusedText'));
     void this.save(
       s,
       { dailyQuota: n },
-      n === null ? `« ${s.name.fr} » sans limite de tickets` : `Quota de « ${s.name.fr} » : ${n} tickets par jour`,
-      n === null ? 'La borne délivre des tickets toute la journée.' : 'Au-delà, la borne ne délivre plus de ticket pour ce service jusqu’au lendemain.',
+      n === null ? this.t('admin.services.toast.noLimit', { name: this.nm(s) }) : this.tn('admin.services.toast.quota', n, { name: this.nm(s) }),
+      n === null ? this.t('admin.services.toast.noLimitText') : this.t('admin.services.toast.quotaText'),
     );
   }
 
@@ -337,8 +346,8 @@ export class AdminServices {
     void this.save(
       s,
       { active: !s.active },
-      s.active ? `« ${s.name.fr} » retiré de la borne` : `« ${s.name.fr} » proposé à la borne`,
-      s.active ? 'La borne ne délivre plus de ticket pour ce service.' : 'Les clients peuvent de nouveau prendre un ticket pour ce service.',
+      s.active ? this.t('admin.services.toast.offKiosk', { name: this.nm(s) }) : this.t('admin.services.toast.onKiosk', { name: this.nm(s) }),
+      s.active ? this.t('admin.services.toast.offKioskText') : this.t('admin.services.toast.onKioskText'),
     );
   }
 
@@ -348,7 +357,7 @@ export class AdminServices {
       this.services.update((list) => list.map((x) => (x.id === s.id ? { ...x, ...updated } : x)));
       this.toast.success(title, text);
     } catch (e) {
-      this.toast.failure(`Service ${s.prefix} non enregistré`, e);
+      this.toast.failure(this.t('admin.services.toast.notSaved', { p: s.prefix }), e);
       await this.load(this.agency().id);
     }
   }

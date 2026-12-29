@@ -3,7 +3,8 @@ import { DatePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { DOCUMENT_ACCEPT, formatSize, isHexColor, MAX_DOCUMENT_BYTES, type ClientDocument } from '@qms/shared';
+import { DOCUMENT_ACCEPT, isHexColor, MAX_DOCUMENT_BYTES, type ClientDocument } from '@qms/shared';
+import { fileSize } from '../../core/file-size';
 import { documentFileProblem } from '../../core/document-file';
 import { Api } from '../../core/api';
 import { Toaster } from '../../core/toast';
@@ -14,6 +15,7 @@ import type { Client, ClientDocumentFile, SyncedAgency } from '../../core/models
 import { ClientMark } from '../../ui/client-mark';
 import { Icon } from '../../ui/icon';
 import { BrandPicker } from '../../ui/brand-picker';
+import { I18n } from '../../core/i18n';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Comparaison sans accents ni majuscules, pour la recherche. */
@@ -34,6 +36,9 @@ const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').t
 })
 export class ClientsPage implements OnInit {
   private readonly api = inject(Api);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly tn = this.i18n.tn;
   private readonly toast = inject(Toaster);
   private readonly store = inject(ClientsStore);
   private readonly route = inject(ActivatedRoute);
@@ -42,7 +47,7 @@ export class ClientsPage implements OnInit {
   protected readonly sectors = this.sectorStore.shown;
   protected readonly origin = location.origin;
   protected readonly accept = DOCUMENT_ACCEPT;
-  protected readonly maxSize = formatSize(MAX_DOCUMENT_BYTES);
+  protected readonly maxSize = computed(() => fileSize(this.i18n.lang(), MAX_DOCUMENT_BYTES));
 
   protected readonly mode = signal<'agency' | 'cloud' | null>(null);
   protected readonly clients = this.store.clients;
@@ -107,7 +112,7 @@ export class ClientsPage implements OnInit {
     try {
       await this.reload();
     } catch (e) {
-      this.toast.failure('Liste des clients non rechargée', e, 'Rechargez la page pour la voir à jour.');
+      this.toast.failure(this.t('clients.toast.listFailed'), e, this.t('clients.toast.listFailedHelp'));
     }
   }
 
@@ -134,11 +139,11 @@ export class ClientsPage implements OnInit {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return null;
-    return { file, problem: await documentFileProblem(file) };
+    return { file, problem: await documentFileProblem(file, this.t, this.i18n.lang()) };
   }
 
   protected size(bytes: number): string {
-    return formatSize(bytes);
+    return fileSize(this.i18n.lang(), bytes);
   }
 
   // Couleurs d'un client existant
@@ -161,13 +166,13 @@ export class ClientsPage implements OnInit {
     if (!this.colorsOk()) return;
     const brandColor = this.cBrand() || null;
     const accentColor = brandColor && this.cAccent() ? this.cAccent() : null;
-    await this.run(`Couleurs de « ${c.name} » non enregistrées`, async () => {
+    await this.run(this.t('clients.toast.colorsFailed', { name: c.name }), async () => {
       const saved = await this.api.updateClientBrand(c.id, { brandColor, accentColor });
       this.store.patch(c.id, (x) => ({ ...x, ...saved }));
       this.coloring.set(null);
       this.toast.success(
-        saved.brandColor ? `Couleurs de « ${c.name} » enregistrées` : `« ${c.name} » reprend les couleurs de la plateforme`,
-        'Son personnel, ses bornes et ses écrans les prennent à leur prochain chargement.',
+        saved.brandColor ? this.t('clients.toast.colorsSaved', { name: c.name }) : this.t('clients.toast.colorsReset', { name: c.name }),
+        this.t('clients.toast.colorsText'),
       );
     });
   }
@@ -206,7 +211,7 @@ export class ClientsPage implements OnInit {
 
   private dossierState(c: Client): string {
     const p = this.progress(c.sector, this.codes(c));
-    return p.complete ? 'Dossier complet.' : `Dossier : ${p.done} sur ${p.total} pièces obligatoires.`;
+    return p.complete ? this.t('clients.state.complete') : this.t('clients.state.progress', { done: p.done, total: p.total });
   }
 
   private setDocuments(id: string, documents: (c: Client) => ClientDocumentFile[]): Client {
@@ -221,7 +226,7 @@ export class ClientsPage implements OnInit {
     const r = await this.chosen(e);
     if (!r) return;
     if (r.problem) {
-      this.toast.warning('Fichier refusé', `« ${d.label} » : ${r.problem.charAt(0).toLowerCase()}${r.problem.slice(1)}`);
+      this.toast.warning(this.t('clients.toast.fileRefused'), this.t('clients.toast.fileRefusedText', { label: d.label, problem: `${r.problem.charAt(0).toLowerCase()}${r.problem.slice(1)}` }));
       return;
     }
     const replaced = !!this.fileOf(c, d.code);
@@ -229,30 +234,30 @@ export class ClientsPage implements OnInit {
     try {
       const doc = await this.api.uploadClientDocument(c.id, d.code, r.file);
       const updated = this.setDocuments(c.id, (x) => [...x.documents.filter((y) => y.code !== d.code), doc]);
-      this.toast.success(`« ${d.label} » ${replaced ? 'remplacée' : 'déposée'}`, this.dossierState(updated));
+      this.toast.success(this.t(replaced ? 'clients.toast.replaced' : 'clients.toast.uploaded', { label: d.label }), this.dossierState(updated));
     } catch (err) {
-      this.toast.failure(`« ${d.label} » non déposée`, err);
+      this.toast.failure(this.t('clients.toast.notUploaded', { label: d.label }), err);
     } finally {
       this.sending.set(null);
     }
   }
 
   protected remove(c: Client, d: ClientDocument): Promise<void> {
-    return this.run(`« ${d.label} » non retirée`, async () => {
+    return this.run(this.t('clients.toast.notRemoved', { label: d.label }), async () => {
       await this.api.removeClientDocument(c.id, d.code);
       const updated = this.setDocuments(c.id, (x) => x.documents.filter((y) => y.code !== d.code));
-      this.toast.success(`« ${d.label} » retirée`, this.dossierState(updated));
+      this.toast.success(this.t('clients.toast.removed', { label: d.label }), this.dossierState(updated));
     });
   }
 
   protected link(): Promise<void> {
-    return this.run('Jeton non délivré', async () => {
+    return this.run(this.t('clients.toast.tokenFailed'), async () => {
       if (!this.canLink()) return;
       const r = await this.api.issueSyncToken(this.lOrg().trim(), this.lAgency().trim());
       this.token.set(r.token);
       this.lOrg.set('');
       this.lAgency.set('');
-      this.toast.success('Jeton de l’agence délivré', 'Notez-le maintenant : il ne sera plus affiché.');
+      this.toast.success(this.t('clients.toast.tokenIssued'), this.t('clients.toast.tokenIssuedText'));
       await this.refreshList();
     });
   }
@@ -261,9 +266,9 @@ export class ClientsPage implements OnInit {
     try {
       if (!navigator.clipboard) throw new Error('presse-papiers indisponible');
       await navigator.clipboard.writeText(text);
-      this.toast.info('Réglages copiés', 'Transmettez-les au technicien chargé du serveur de l’agence : il les enregistre puis relance le serveur.');
+      this.toast.info(this.t('clients.toast.copied'), this.t('clients.toast.copiedText'));
     } catch {
-      this.toast.warning('Copie impossible', 'Le navigateur refuse l’accès au presse-papiers : sélectionnez les deux lignes et copiez-les à la main.');
+      this.toast.warning(this.t('admin.devices.toast.copyFailed'), this.t('clients.toast.copyFailedText'));
     }
   }
 }

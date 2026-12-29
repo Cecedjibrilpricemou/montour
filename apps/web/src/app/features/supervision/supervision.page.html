@@ -1,8 +1,8 @@
 <header class="context">
   <div class="where">
-    <h1>Supervision</h1>
+    <h1>{{ t('sup.title') }}</h1>
     @if (agencies().length > 1) {
-      <label class="visually-hidden" for="agency">Agence supervisée</label>
+      <label class="visually-hidden" for="agency">{{ t('sup.agency') }}</label>
       <select id="agency" name="agency" [value]="agencyId()" (change)="selectAgency(val($event))">
         @for (a of agencies(); track a.id) {
           <option [value]="a.id">{{ a.name }}</option>
@@ -13,9 +13,9 @@
     }
   </div>
   @if (!connected()) {
-    <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> Hors ligne, reconnexion…</span>
+    <span class="offline" role="status"><app-icon name="wifi-off" [size]="18" /> {{ t('sup.offline') }}</span>
   } @else if (updatedAt(); as at) {
-    <span class="live" role="status"><span class="beat" aria-hidden="true"></span>En direct, mis à jour à {{ at | date: 'HH:mm:ss' }}</span>
+    <span class="live" role="status"><span class="beat" aria-hidden="true"></span>{{ t('sup.live', { time: (at | date: 'HH:mm:ss') ?? '' }) }}</span>
   }
 </header>
 
@@ -26,76 +26,76 @@
   @for (a of alerts(); track a.id) {
     <div class="alert" role="alert">
       <span><app-icon name="alert" [size]="20" /> {{ a.text }}</span>
-      <button class="btn small" type="button" (click)="dismiss(a.id)">Masquer</button>
+      <button class="btn small" type="button" (click)="dismiss(a.id)">{{ t('sup.hide') }}</button>
     </div>
   }
 
   @if (dashboard(); as d) {
-    <section class="kpis" aria-label="Indicateurs du jour">
+    <section class="kpis" [attr.aria-label]="t('sup.kpis')">
       <div class="kpi lead" data-kpi="waiting">
         <span class="value">{{ d.waiting }}</span>
-        <span class="label">{{ d.waiting > 1 ? 'personnes attendent' : 'personne attend' }}</span>
+        <span class="label">{{ tn('sup.waiting', d.waiting) }}</span>
       </div>
-      <div class="kpi" data-kpi="inService"><span class="value">{{ d.inService }}</span><span class="label">au guichet</span></div>
-      <div class="kpi" data-kpi="served"><span class="value">{{ d.served }}</span><span class="label">servis aujourd’hui</span></div>
-      <div class="kpi" data-kpi="noShow"><span class="value">{{ d.noShow }}</span><span class="label">absents</span></div>
-      <div class="kpi" data-kpi="avgWait"><span class="value">{{ minutes(d.avgWaitMinutes) }}</span><span class="label">d’attente en moyenne</span></div>
-      <div class="kpi" data-kpi="avgService"><span class="value">{{ minutes(d.avgServiceMinutes) }}</span><span class="label">de service en moyenne</span></div>
+      <div class="kpi" data-kpi="inService"><span class="value">{{ d.inService }}</span><span class="label">{{ t('sup.inService') }}</span></div>
+      <div class="kpi" data-kpi="served"><span class="value">{{ d.served }}</span><span class="label">{{ t('sup.served') }}</span></div>
+      <div class="kpi" data-kpi="noShow"><span class="value">{{ d.noShow }}</span><span class="label">{{ t('sup.noShow') }}</span></div>
+      <div class="kpi" data-kpi="avgWait"><span class="value">{{ minutes(d.avgWaitMinutes) }}</span><span class="label">{{ t('sup.avgWait') }}</span></div>
+      <div class="kpi" data-kpi="avgService"><span class="value">{{ minutes(d.avgServiceMinutes) }}</span><span class="label">{{ t('sup.avgService') }}</span></div>
       <div class="kpi" data-kpi="counters">
         <span class="value">{{ d.counters.open }}</span>
-        <span class="label">{{ d.counters.open > 1 ? 'guichets ouverts' : 'guichet ouvert' }}@if (d.counters.paused) {<span>, {{ d.counters.paused }} en pause</span>}</span>
+        <span class="label">{{ tn('sup.countersOpen', d.counters.open) }}@if (d.counters.paused) {<span>{{ t('sup.paused', { n: d.counters.paused }) }}</span>}</span>
       </div>
     </section>
   }
 
   <div class="grid">
     <section class="panel queue" data-testid="queue">
-      <h2>File en cours <span class="count">{{ inQueue().length }}</span></h2>
+      <h2>{{ t('sup.queue') }} <span class="count">{{ inQueue().length }}</span></h2>
       @if (inQueue().length) {
         <table>
           <thead>
-            <tr><th scope="col">Numéro</th><th scope="col">Service</th><th scope="col">Priorité</th><th scope="col">État</th><th scope="col" class="num">Attente</th></tr>
+            <tr><th scope="col">{{ t('sup.col.number') }}</th><th scope="col">{{ t('sup.col.service') }}</th><th scope="col">{{ t('sup.col.priority') }}</th><th scope="col">{{ t('sup.col.status') }}</th><th scope="col" class="num">{{ t('sup.col.wait') }}</th></tr>
           </thead>
           <tbody>
-            @for (t of inQueue(); track t.id) {
-              <tr [class.urgent]="t.priority === 'EMERGENCY'">
-                <td class="ticket-number"><span class="svc" [style.background]="serviceColor(t.serviceId)">{{ t.number.charAt(0) }}</span>{{ t.number }}</td>
-                <td>{{ serviceNames().get(t.serviceId) ?? t.number.charAt(0) }}</td>
-                <td>{{ t.priority === 'NORMAL' ? '' : priorityLabels[t.priority] }}</td>
-                <td>{{ statusLabels[t.status] }}</td>
-                <td class="num">{{ waitedMinutes(t) }} min</td>
+            @for (tk of inQueue(); track tk.id) {
+              <tr [class.urgent]="tk.priority === 'EMERGENCY'">
+                <td class="ticket-number"><span class="svc" [style.background]="serviceColor(tk.serviceId)">{{ tk.number.charAt(0) }}</span>{{ tk.number }}</td>
+                <td>{{ serviceNames().get(tk.serviceId) ?? tk.number.charAt(0) }}</td>
+                <td>{{ tk.priority === 'NORMAL' ? '' : priorityLabel(tk.priority) }}</td>
+                <td>{{ statusLabel(tk.status) }}</td>
+                <td class="num">{{ minutes(waitedMinutes(tk)) }}</td>
               </tr>
             }
           </tbody>
         </table>
       } @else {
-        <div class="empty"><app-icon name="check" [size]="32" /><strong>Personne n’attend</strong><span>Les nouveaux tickets apparaîtront ici dès leur prise à la borne.</span></div>
+        <div class="empty"><app-icon name="check" [size]="32" /><strong>{{ t('sup.queueEmpty') }}</strong><span>{{ t('sup.queueEmptyHelp') }}</span></div>
       }
     </section>
 
     <div class="side">
       @if (held().length) {
         <section class="panel held" data-testid="held">
-          <h2>Mis de côté <span class="count bad">{{ held().length }}</span></h2>
+          <h2>{{ t('sup.held') }} <span class="count bad">{{ held().length }}</span></h2>
           <ul class="held-list">
-            @for (t of held(); track t.id) {
+            @for (tk of held(); track tk.id) {
               <li>
                 <div class="held-head">
-                  <span class="ticket-number">{{ t.number }}</span>
-                  <span class="quiet">{{ serviceNames().get(t.serviceId) ?? '' }}, depuis {{ waitedMinutes(t) }} min</span>
+                  <span class="ticket-number">{{ tk.number }}</span>
+                  <span class="quiet">{{ t('sup.heldSince', { service: serviceNames().get(tk.serviceId) ?? '', n: waitedMinutes(tk) }) }}</span>
                 </div>
                 @if (canHandleHeld()) {
-                  @if (cancelling() === t.id) {
-                    <form class="cancel" (submit)="$event.preventDefault(); confirmCancel(t)">
-                      <label class="visually-hidden" [for]="'cancel-' + t.id">Motif de l’annulation de {{ t.number }}</label>
-                      <input [id]="'cancel-' + t.id" name="cancelComment" maxlength="500" placeholder="Motif (obligatoire)" [value]="cancelComment()" (input)="cancelComment.set(val($event))" />
-                      <button class="btn small btn-danger" type="submit" [disabled]="acting() || cancelComment().trim().length < 2">Confirmer l’annulation</button>
-                      <button class="btn small" type="button" (click)="cancelling.set(null)">Retour</button>
+                  @if (cancelling() === tk.id) {
+                    <form class="cancel" (submit)="$event.preventDefault(); confirmCancel(tk)">
+                      <label class="visually-hidden" [for]="'cancel-' + tk.id">{{ t('sup.cancelFor', { number: tk.number }) }}</label>
+                      <input [id]="'cancel-' + tk.id" name="cancelComment" maxlength="500" [placeholder]="t('sup.cancelPlaceholder')" [value]="cancelComment()" (input)="cancelComment.set(val($event))" />
+                      <button class="btn small btn-danger" type="submit" [disabled]="acting() || cancelComment().trim().length < 2">{{ t('sup.confirmCancel') }}</button>
+                      <button class="btn small" type="button" (click)="cancelling.set(null)">{{ t('common.back') }}</button>
                     </form>
                   } @else {
                     <div class="row">
-                      <button class="btn small btn-primary" type="button" (click)="requeue(t)" [disabled]="acting()">Remettre en file</button>
-                      <button class="btn small" type="button" (click)="startCancel(t)" [disabled]="acting()">Annuler</button>
+                      <button class="btn small btn-primary" type="button" (click)="requeue(tk)" [disabled]="acting()">{{ t('sup.requeue') }}</button>
+                      <button class="btn small" type="button" (click)="startCancel(tk)" [disabled]="acting()">{{ t('sup.cancel') }}</button>
                     </div>
                   }
                 }
@@ -107,8 +107,8 @@
 
       @if (canDevices()) {
         <section class="panel" data-testid="devices">
-          <h2>Équipements
-            @if (devicesDown()) { <span class="count bad">{{ devicesDown() }} à vérifier</span> }
+          <h2>{{ t('sup.devices') }}
+            @if (devicesDown()) { <span class="count bad">{{ t('sup.devicesDown', { n: devicesDown() }) }}</span> }
           </h2>
           @if (devices().length) {
             <ul class="devices">
@@ -118,28 +118,28 @@
                   <span class="dname">{{ dv.name }}</span>
                   <span class="dstate">
                     @if (!dv.online) {
-                      Hors ligne
+                      {{ t('sup.deviceOffline') }}
                     } @else if (dv.problems.length) {
-                      @for (p of dv.problems; track p; let last = $last) {{{ problemLabels[p] ?? p }}@if (!last) {, }}
+                      @for (p of dv.problems; track p; let last = $last) {{{ problemLabel(p) }}@if (!last) {, }}
                     } @else {
-                      En service
+                      {{ t('sup.deviceOk') }}
                     }
                   </span>
                 </li>
               }
             </ul>
           } @else {
-            <p class="quiet">Aucun équipement enregistré.</p>
+            <p class="quiet">{{ t('sup.devicesEmpty') }}</p>
           }
           @if (sync(); as s) {
             <p class="sync" data-testid="sync" [class.bad]="!!s.lastError">
               @if (s.lastError) {
-                Envoi au cloud en échec : {{ s.lastError }}.
-                {{ s.pending }} {{ s.pending > 1 ? 'événements' : 'événement' }} en attente, gardés sur ce serveur.
+                {{ t('sup.sync.failed', { error: s.lastError }) }}
+                {{ tn('sup.sync.kept', s.pending) }}
               } @else if (s.pending) {
-                Envoi au cloud : {{ s.pending }} {{ s.pending > 1 ? 'événements' : 'événement' }} en attente.
+                {{ tn('sup.sync.pending', s.pending) }}
               } @else {
-                Envoi au cloud à jour@if (s.lastSuccessAt) { (dernier envoi à {{ s.lastSuccessAt | date: 'HH:mm' }})}.
+                @if (s.lastSuccessAt) { {{ t('sup.sync.okAt', { time: (s.lastSuccessAt | date: 'HH:mm') ?? '' }) }} } @else { {{ t('sup.sync.ok') }} }
               }
             </p>
           }
@@ -148,22 +148,22 @@
 
       @if (canDashboard()) {
         <section class="panel">
-          <h2>Rapport</h2>
+          <h2>{{ t('sup.report') }}</h2>
           <form class="report" (submit)="$event.preventDefault()">
             <div class="field">
-              <label for="from">Du</label>
+              <label for="from">{{ t('sup.from') }}</label>
               <input id="from" name="from" type="date" [value]="from()" (input)="from.set(val($event))" />
             </div>
             <div class="field">
-              <label for="to">Au</label>
+              <label for="to">{{ t('sup.to') }}</label>
               <input id="to" name="to" type="date" [value]="to()" (input)="to.set(val($event))" />
             </div>
             <div class="row">
               <button class="btn" type="button" (click)="download('xlsx')" [disabled]="!!downloading()">
-                {{ downloading() === 'xlsx' ? 'Préparation…' : 'Télécharger Excel' }}
+                {{ downloading() === 'xlsx' ? t('sup.preparing') : t('sup.excel') }}
               </button>
               <button class="btn" type="button" (click)="download('pdf')" [disabled]="!!downloading()">
-                {{ downloading() === 'pdf' ? 'Préparation…' : 'Télécharger PDF' }}
+                {{ downloading() === 'pdf' ? t('sup.preparing') : t('sup.pdf') }}
               </button>
             </div>
           </form>
@@ -174,19 +174,19 @@
 
   @if (dashboard(); as d) {
     <section class="panel wide" data-testid="services">
-      <h2>Par service</h2>
+      <h2>{{ t('sup.byService') }}</h2>
       <table>
         <thead>
           <tr>
-            <th scope="col">Service</th><th scope="col" class="num">En attente</th><th scope="col" class="num">Arrivés</th>
-            <th scope="col" class="num">Servis</th><th scope="col" class="num">Absents</th><th scope="col" class="num">Transférés</th>
-            <th scope="col" class="num">Attente moy.</th><th scope="col" class="num">Service moy.</th>
+            <th scope="col">{{ t('sup.col.service') }}</th><th scope="col" class="num">{{ t('sup.col.waiting') }}</th><th scope="col" class="num">{{ t('sup.col.issued') }}</th>
+            <th scope="col" class="num">{{ t('sup.col.served') }}</th><th scope="col" class="num">{{ t('sup.col.noShow') }}</th><th scope="col" class="num">{{ t('sup.col.transferred') }}</th>
+            <th scope="col" class="num">{{ t('sup.col.avgWait') }}</th><th scope="col" class="num">{{ t('sup.col.avgService') }}</th>
           </tr>
         </thead>
         <tbody>
           @for (s of d.services; track s.serviceId) {
             <tr>
-              <td><span class="svc" [style.background]="serviceColor(s.serviceId)">{{ s.prefix }}</span> {{ s.name }}</td>
+              <td><span class="svc" [style.background]="serviceColor(s.serviceId)">{{ s.prefix }}</span> {{ serviceNames().get(s.serviceId) ?? s.name }}</td>
               <td class="num">{{ s.waiting ?? 0 }}</td><td class="num">{{ s.issued }}</td><td class="num">{{ s.served }}</td>
               <td class="num">{{ s.noShow }}</td><td class="num">{{ s.transferred }}</td>
               <td class="num">{{ minutes(s.avgWaitMinutes) }}</td><td class="num">{{ minutes(s.avgServiceMinutes) }}</td>
@@ -197,14 +197,14 @@
     </section>
 
     <section class="panel wide" data-testid="agents">
-      <h2>Par agent</h2>
+      <h2>{{ t('sup.byAgent') }}</h2>
       @if (d.agents.length) {
         <table>
           <thead>
             <tr>
-              <th scope="col">Agent</th><th scope="col" class="num">Servis</th><th scope="col" class="num">Rejets</th>
-              <th scope="col" class="num" title="Propositions restées sans réponse 30 s">Ignorés</th>
-              <th scope="col" class="num">Absents</th><th scope="col" class="num">Service moy.</th>
+              <th scope="col">{{ t('sup.col.agent') }}</th><th scope="col" class="num">{{ t('sup.col.served') }}</th><th scope="col" class="num">{{ t('sup.col.rejected') }}</th>
+              <th scope="col" class="num" [title]="t('sup.col.ignoredHelp')">{{ t('sup.col.ignored') }}</th>
+              <th scope="col" class="num">{{ t('sup.col.noShow') }}</th><th scope="col" class="num">{{ t('sup.col.avgService') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -218,7 +218,7 @@
           </tbody>
         </table>
       } @else {
-        <p class="quiet">Aucun agent n’a encore servi aujourd’hui.</p>
+        <p class="quiet">{{ t('sup.agentsEmpty') }}</p>
       }
     </section>
   }
