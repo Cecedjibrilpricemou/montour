@@ -1,0 +1,52 @@
+import {
+  Global,
+  Inject,
+  Injectable,
+  Module,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+import * as schema from './schema.js';
+
+export type Db = NodePgDatabase<typeof schema>;
+/** Transaction ou connexion : les services acceptent l'un ou l'autre. */
+export type DbOrTx = Db | Parameters<Parameters<Db['transaction']>[0]>[0];
+
+export const DB = Symbol('DB');
+export const PG_POOL = Symbol('PG_POOL');
+
+/** Injecte la base : `constructor(@InjectDb() private readonly db: Db)`. */
+export const InjectDb = () => Inject(DB);
+
+@Injectable()
+class PoolCloser implements OnApplicationShutdown {
+  constructor(@Inject(PG_POOL) private readonly pool: pg.Pool) {}
+  async onApplicationShutdown() {
+    await this.pool.end();
+  }
+}
+
+@Global()
+@Module({
+  providers: [
+    {
+      provide: PG_POOL,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        new pg.Pool({
+          connectionString: config.getOrThrow<string>('DATABASE_URL'),
+          max: 20,
+        }),
+    },
+    {
+      provide: DB,
+      inject: [PG_POOL],
+      useFactory: (pool: pg.Pool): Db => drizzle(pool, { schema }),
+    },
+    PoolCloser,
+  ],
+  exports: [DB, PG_POOL],
+})
+export class DbModule {}

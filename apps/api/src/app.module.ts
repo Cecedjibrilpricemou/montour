@@ -1,10 +1,30 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { ConfigModule } from '@nestjs/config';
+import { AdminModule } from './admin/admin.module.js';
+import { AuditModule } from './audit/audit.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { validateEnv } from './config/env.js';
+import { DbModule } from './db/db.module.js';
+import { DevicesModule } from './devices/devices.module.js';
+import { HealthController } from './health/health.controller.js';
+import { OrgModule } from './org/org.module.js';
+import { QueueModule } from './queue/queue.module.js';
+import { RealtimeModule } from './realtime/realtime.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 
 @Module({
-  imports: [],
-  controllers: [AppController],
-  providers: [AppService],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    DbModule,
+    AuditModule,
+    AuthModule,
+    AdminModule,
+    OrgModule,
+    QueueModule,
+    DevicesModule,
+    ReportsModule,
+    RealtimeModule,
+  ],
+  controllers: [HealthController],
 })
 export class AppModule {}

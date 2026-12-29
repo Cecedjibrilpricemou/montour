@@ -10,17 +10,26 @@ Branche : `lot1/backend`
 | # | Livrable | Slides | Statut |
 |---|----------|--------|--------|
 | 1.1 | Paquet partagé `@qms/shared` : vocabulaire métier, machine à états du ticket, ordre de passage, estimation d'attente, modèles banque / hôpital / clinique | 3, 4 | ✅ 32 tests |
-| 1.2 | Schéma PostgreSQL (Drizzle) : organisations, agences, services, guichets, utilisateurs, tickets, étapes, événements, équipements, audit, outbox | 3, 11, 14 | ⏳ |
-| 1.3 | API NestJS documentée avec **Swagger** (`/api/docs`) | — | ⏳ |
-| 1.4 | Module `org` : paramétrage d'une agence à partir d'un modèle de secteur (< 1 jour) | 2, 4 | ⏳ |
-| 1.5 | Module `queue` : prise de ticket, numérotation sans doublon, dispatch à l'agent, accepter / rejeter avec motif, relance 30 s, rappel ×3, transfert, clôture | 3, 6 | ⏳ |
-| 1.6 | Passerelle temps réel Socket.IO (alerte agent < 2 s, appels grand écran) | 3, 6 | ⏳ |
-| 1.7 | Authentification JWT + rôles, journal d'audit | 11, 14 | ⏳ |
-| 1.8 | Équipements : enregistrement, heartbeat, alertes (papier, bourrage) | 12 | ⏳ |
-| 1.9 | Tableau de bord en direct et rapports Excel / PDF | 6 | ⏳ |
+| 1.2 | Schéma PostgreSQL (Drizzle) : organisations, agences, services, guichets, utilisateurs, tickets, étapes, événements, équipements, audit, outbox | 3, 11, 14 | ✅ 14 tables |
+| 1.3 | API NestJS documentée avec **Swagger** (`/api/docs`) | — | ✅ 26 routes |
+| 1.4 | Module `org` : paramétrage d'une agence à partir d'un modèle de secteur (< 1 jour) | 2, 4 | ✅ 4 tests |
+| 1.5 | Module `queue` : prise de ticket, numérotation sans doublon, dispatch à l'agent, accepter / rejeter avec motif, relance 30 s, rappel ×3, transfert, clôture | 3, 6 | ✅ 23 tests |
+| 1.6 | Passerelle temps réel Socket.IO (alerte agent < 2 s, appels grand écran) | 3, 6 | ✅ 4 tests |
+| 1.7 | Authentification JWT + rôles, gestion des utilisateurs, paramétrage (services, guichets, motifs), journal d'audit | 6, 11, 14 | ✅ 13 + 16 tests |
+| 1.8 | Équipements : enregistrement, jeton d'appairage, signes de vie, alertes (papier, bourrage), borne verrouillée | 12 | ✅ 5 + 10 tests |
+| 1.9 | Tableau de bord en direct, rapport par agent (rejets, tickets ignorés), rapports Excel / PDF | 6, 18 | ✅ 9 tests |
 
 **Recette du lot 1** (slide 16) : tests unitaires et e2e verts ; 500 tickets créés en parallèle
 sans perte ni doublon ; redémarrage du serveur sans ticket perdu ; Swagger complet.
+
+| Critère de recette | Résultat |
+|--------------------|----------|
+| Tests verts | ✅ 37 (paquet partagé) + 80 (API, sur PostgreSQL) |
+| 500 tickets simultanés sans perte ni doublon | ✅ ~10 s |
+| Redémarrage sans ticket perdu, numérotation continue | ✅ `test/restart.e2e-spec.ts` |
+| Alerte agent < 2 s | ✅ `test/realtime.e2e-spec.ts` |
+| Swagger complet | ✅ toutes les routes, `/api/docs` |
+| Fonctionnement sans Internet | ✅ par conception : aucune dépendance externe ; synchronisation cloud (outbox) à brancher en phase 2 |
 
 ## Lot 2 — Interfaces (Angular + borne Electron)
 

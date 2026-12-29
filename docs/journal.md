@@ -30,3 +30,87 @@ Chaque étape est consignée ici : ce qui a été fait, pourquoi, et comment le 
   10 tests.
 - `templates/` : modèles banque, hôpital, clinique. 12 tests.
 - Vérification : `npm test -w @qms/shared` → **32 tests, 32 réussis**.
+
+### Lot 1.2 à 1.6 — API (tests écrits avant le code)
+- **Schéma** (`apps/api/src/db/schema.ts`) : 14 tables, migration `drizzle/0000_init.sql`.
+  Numérotation par `daily_sequences` (upsert sous verrou de ligne) ; journal `ticket_events` ;
+  `outbox` pour la synchronisation cloud (le téléphone n'y figure jamais).
+- **Paramétrage** (`OrgService.provisionFromTemplate`) : un client complet en une opération.
+- **File** (`QueueService`) : prise de ticket, proposition à l'agent libre (verrou consultatif
+  par agence), accepter / rejeter (commentaire obligatoire ; retour en file, transfert ou
+  annulation), relance après 30 s (`OfferExpiryScheduler`, toutes les 5 s), 3 appels maximum,
+  début, clôture, absence, mise en attente, transfert avec étapes, annulation.
+- **Règles métier fixées pendant les tests :**
+  - un agent qui refuse ou ignore un ticket ne se le voit plus reproposer à cette étape ;
+  - un ticket transféré par un agent ne lui est pas reproposé ;
+  - un agent n'ouvre qu'un guichet à la fois ; il ne peut quitter son guichet avec un ticket
+    appelé ou en cours ; fermer ou mettre en pause rend à la file le ticket qui lui était proposé.
+- **Guichets** (`CounterService`) : ouverture, pause, fermeture.
+- **Authentification** : JWT, garde globale « tout est protégé sauf `@Public()` », rôles,
+  cloisonnement par agence / organisation, argon2id, message identique que le compte existe ou non.
+- **HTTP + Swagger** : 26 routes documentées, DTO validés (`class-validator`). Voir [api.md](api.md).
+- **Temps réel** : passerelle Socket.IO, salles agent / agence / affichage ; aucun téléphone
+  ni donnée personnelle dans les messages.
+- **Démonstration** : `npm run db:seed` crée banque, hôpital et clinique avec leurs comptes.
+- Base de développement sur le port 5433 (remplacé ensuite par 3005, voir ci-dessous).
+- Vérification : `npm test` → paquet partagé **32/32**, API **44/44** (dont 500 tickets
+  simultanés sans doublon, alerte agent < 2 s). `tsc --noEmit` sans erreur. Serveur réel
+  démarré : `/api/health` OK, Swagger servi, connexion OK.
+
+### Incident corrigé — performance en forte affluence
+- Constat : le test de recette « 500 tickets simultanés » dépassait 30 s. Chaque prise de
+  ticket prenait le verrou d'agence de la proposition aux agents, même sans guichet ouvert.
+- Correctif (`637c8ed`) : sortie rapide sans verrou s'il n'y a aucun guichet ouvert avec un
+  agent, et calcul de position limité aux colonnes utiles. Résultat : ~10 s pour 500 tickets,
+  ni perte ni doublon.
+- Le commit précédent (`ba2bf0b`) avait été enregistré alors que ce test échouait. Désormais,
+  chaque commit n'est fait que si `npm test` réussit (vérification du code de sortie).
+
+### Ports et utilisateur de la base (validés le 2026-12-26)
+- **API : port 3004** ; **PostgreSQL : port 3005** (d'autres projets utilisent le 3000 sur le poste).
+- Utilisateur PostgreSQL : **djibril** (mot de passe de développement `djibril_dev`,
+  modifiable avec la variable `QMS_DB_PASSWORD` de docker compose).
+- `docker/initdb/01-test-db.sql` crée automatiquement la base de test `qms_test`.
+- Conteneur recréé, migrations appliquées, démonstration rechargée.
+- Vérification : `npm test` → 32/32 et 44/44 ; `http://localhost:3004/api/health` OK ; Swagger servi.
+
+### Lot 1.7 — Administration et audit (tests écrits avant le code)
+- `UsersController` : créer, lister, modifier (rôles, agence, activation), réinitialiser le
+  mot de passe. Un administrateur ne peut ni attribuer `SUPER_ADMIN`, ni agir sur un autre
+  client, ni désactiver son propre compte. Un compte désactivé ne peut plus se connecter.
+- `SettingsController` : modifier un service (libellés par langue, durée, quota, activation),
+  affecter les services d'un guichet, ajouter un motif de rejet ; lecture des guichets et des
+  motifs pour le poste agent.
+- `AuditService` : journal en ajout seul ; chaque action d'administration est tracée, sans
+  mot de passe. Lisible par `ADMIN` et `AUDITOR`, cloisonné par client.
+- Limite connue : un jeton déjà émis reste valable jusqu'à son expiration (12 h) après
+  désactivation du compte. À traiter si besoin (liste de révocation ou contrôle à chaque requête).
+- Vérification : `npm test` → 32/32 et **60/60**.
+
+### Lot 1.8 — Équipements (tests écrits avant le code)
+- `@qms/shared/device.ts` : état d'un équipement, détection des problèmes (papier bas ou
+  absent, bourrage, capot ouvert, imprimante hors ligne), règle « hors ligne après 60 s ».
+- `DevicesService` : appairage par jeton aléatoire (seule l'empreinte SHA-256 est stockée),
+  signe de vie, alerte temps réel `device.alert` à l'apparition d'un problème (pas de répétition).
+- **Borne verrouillée** (réglage par agence, migration `0001`) : borne et affichages réservés
+  aux équipements de l'agence, en HTTP (`X-Device-Token`) comme en Socket.IO (`deviceToken`).
+  Désactivé par défaut pour l'installation et les démonstrations ; à activer en production.
+- Vérification : `npm test` → **37/37** et **70/70**.
+
+### Lot 1.9 — Tableau de bord et rapports (tests écrits avant le code)
+- `ReportsService` : indicateurs calculés en SQL à partir des étapes (`ticket_steps`) et du
+  journal (`ticket_events`) : arrivées, servis, absents, annulés, transférés, attente et durée
+  moyennes ; par agent : servis, rejets, **propositions ignorées 30 s**, absents (slide 18).
+- Exports : Excel (`exceljs`, feuilles Services et Agents) et PDF A4 (`pdfkit`, sans navigateur
+  embarqué : léger pour le mini-PC). Moyennes au format français (24,0).
+- Incident : `npm install <paquet> -w` plante (bug npm « reading 'location' ») ; contourné en
+  déclarant les dépendances dans `package.json` puis `npm install`.
+- Test de recette ajouté : redémarrage du serveur sans perte, numérotation continue.
+- Vérification : `npm test` → **37/37** et **80/80**. Rendu PDF contrôlé visuellement.
+
+### Bilan du lot 1
+Tous les livrables 1.1 à 1.9 sont faits et testés. Voir le tableau de recette dans [lots.md](lots.md).
+
+## Prochaines étapes
+- Publier le dépôt sur GitHub (en attente de la connexion `gh auth login`).
+- Lot 2 : interfaces Angular (borne, poste agent, grand écran, écran de guichet, administration).

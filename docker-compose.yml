@@ -1,18 +1,20 @@
-# Développement local : base PostgreSQL
+# Développement local : PostgreSQL 17 sur le port 3005 (l'API utilise le 3004).
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: qms
-      POSTGRES_PASSWORD: qms
+      POSTGRES_USER: djibril
+      POSTGRES_PASSWORD: ${QMS_DB_PASSWORD:-djibril_dev}
       POSTGRES_DB: qms
     ports:
-      - "5433:5432"
+      - "3005:5432"
     volumes:
       - qms-db:/var/lib/postgresql/data
+      # Crée aussi la base de test qms_test au premier démarrage
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U qms"]
+      test: ["CMD-SHELL", "pg_isready -U djibril -d qms"]
       interval: 5s
       retries: 10
 
