@@ -100,9 +100,9 @@ describe('Temps réel Socket.IO (slides 3 et 6)', () => {
     const called = next<TicketCalledPayload>(display, RealtimeEvent.TICKET_CALLED);
     await http.post(`/api/tickets/${t.id}/accept`).set('Cookie', auth).expect(201);
     const payload = await called;
-    expect(payload).toMatchObject({ number: 'C-001', counterLabel: 'Guichet 1', serviceName: 'Caisse', callCount: 1 });
+    expect(payload).toMatchObject({ number: 'C-001', counterLabel: 'Guichet 1', serviceName: 'Caisse', callCount: 1, language: 'fr' });
     expect(Object.keys(payload).sort()).toEqual(
-      ['calledAt', 'callCount', 'counterLabel', 'number', 'serviceName', 'ticketId'].sort(),
+      ['calledAt', 'callCount', 'counterLabel', 'language', 'number', 'serviceColor', 'serviceName', 'ticketId'].sort(),
     );
   });
 

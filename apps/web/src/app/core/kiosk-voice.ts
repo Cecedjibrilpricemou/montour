@@ -1,7 +1,12 @@
 import { Injectable } from '@angular/core';
 import type { UiLanguage } from '@qms/shared';
-import { spokenNumber } from './announcer';
 import { plural, translate } from './i18n';
+
+/** « C-045 » se dit « C 45 ». */
+export function spokenNumber(number: string): string {
+  const [letter, digits] = number.split('-');
+  return digits === undefined ? number : `${letter} ${Number(digits)}`;
+}
 
 /** « A, B ou C » (« A, B or C » en anglais). */
 function list(items: string[], lang: UiLanguage): string {

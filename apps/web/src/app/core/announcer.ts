@@ -1,23 +1,41 @@
 import { Injectable } from '@angular/core';
+import type { UiLanguage } from '@qms/shared';
+import { translate } from './i18n';
+import { KioskVoice, spokenNumber } from './kiosk-voice';
 import type { Call } from './models';
 
-/** « C-045 » se dit « C 45 ». */
-export function spokenNumber(number: string): string {
-  const [letter, digits] = number.split('-');
-  return digits === undefined ? number : `${letter} ${Number(digits)}`;
+export { spokenNumber };
+
+type Announced = Pick<Call, 'number' | 'counterLabel'> & { language?: string };
+
+/** « Guichet 3 » se dit « counter 3 » en anglais ; un libellé choisi par le client est dit tel quel. */
+export function counterInEnglish(label: string): string {
+  return label.replace(/^guichet\s+/i, 'counter ');
 }
 
 /**
- * Annonce sonore d'un appel au grand écran (slide 3) : carillon, puis annonce vocale en
- * français si le poste dispose d'une voix française. Les annonces enregistrées par des voix
- * natives en soussou, maninka et poular remplaceront la synthèse (phrases assemblées).
+ * Voix et phrase de l'annonce : dans la langue du ticket ; sans voix installée dans cette langue,
+ * en français (le numéro doit être entendu). Null si le poste n'a aucune voix utile.
+ */
+export function announcement(voices: SpeechSynthesisVoice[], call: Announced): { voice: SpeechSynthesisVoice; text: string } | null {
+  const lang: UiLanguage = call.language === 'en' ? 'en' : 'fr';
+  const voice = KioskVoice.pick(voices, lang);
+  if (voice) return { voice, text: Announcer.spoken(call, lang) };
+  const fr = lang === 'fr' ? null : KioskVoice.pick(voices, 'fr');
+  return fr ? { voice: fr, text: Announcer.spoken(call, 'fr') } : null;
+}
+
+/**
+ * Annonce sonore d'un appel au grand écran (slide 3) : carillon, puis annonce vocale dans la
+ * langue choisie à la borne (français ou anglais). Les annonces enregistrées par des voix
+ * natives en soussou, maninka et poular viendront plus tard.
  * Sur le mini-PC d'affichage, lancer Chromium avec `--autoplay-policy=no-user-gesture-required`.
  */
 @Injectable({ providedIn: 'root' })
 export class Announcer {
   private ctx?: AudioContext;
 
-  announce(call: Pick<Call, 'number' | 'counterLabel'>): void {
+  announce(call: Announced): void {
     this.chime();
     setTimeout(() => this.speak(call), 900);
   }
@@ -28,8 +46,9 @@ export class Announcer {
   }
 
   /** « C-045 » se dit « C 45 ». */
-  static spoken(call: Pick<Call, 'number' | 'counterLabel'>): string {
-    return `Numéro ${spokenNumber(call.number)}, ${call.counterLabel}`;
+  static spoken(call: Pick<Call, 'number' | 'counterLabel'>, lang: UiLanguage = 'fr'): string {
+    const counter = lang === 'en' ? counterInEnglish(call.counterLabel) : call.counterLabel;
+    return translate(lang, 'call.voice', { n: spokenNumber(call.number), counter });
   }
 
   private chime(): void {
@@ -58,12 +77,13 @@ export class Announcer {
     }
   }
 
-  private speak(call: Pick<Call, 'number' | 'counterLabel'>): void {
+  private speak(call: Announced): void {
     const synth = window.speechSynthesis;
     if (!synth) return;
-    const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('fr'));
-    if (!voice) return;
-    const u = new SpeechSynthesisUtterance(Announcer.spoken(call));
+    const a = announcement(synth.getVoices(), call);
+    if (!a) return;
+    const { voice, text } = a;
+    const u = new SpeechSynthesisUtterance(text);
     u.voice = voice;
     u.lang = voice.lang;
     u.rate = 0.9;

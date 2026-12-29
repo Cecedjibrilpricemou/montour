@@ -179,6 +179,34 @@ describe('API HTTP (borne, poste agent, affichage, supervision) et Swagger', () 
       expect(display.body.recent.length).toBeLessThanOrEqual(5);
     });
 
+    it('ticket pris en anglais : l’écran reçoit la langue, le nom anglais du service et sa couleur', async () => {
+      const token = await login('agent1@banque.test');
+      await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Cookie', token).expect(201);
+      const { body: t } = await http
+        .post(`/api/agencies/${bank.agency.id}/tickets`)
+        .send({ serviceId: service(bank, 'C').id, language: 'en' })
+        .expect(201);
+      await http.post(`/api/tickets/${t.id}/accept`).set('Cookie', token).expect(201);
+      const display = await http.get(`/api/agencies/${bank.agency.id}/display`).expect(200);
+      expect(display.body.recent[0]).toMatchObject({
+        number: 'C-001',
+        language: 'en',
+        serviceName: 'Cash desk',
+        serviceColor: service(bank, 'C').color,
+      });
+      const counter = await http.get(`/api/agencies/${bank.agency.id}/counters/${bank.counters[0].id}/display`).expect(200);
+      expect(counter.body.current).toMatchObject({ number: 'C-001', language: 'en', serviceName: 'Cash desk' });
+    });
+
+    it('bandeau du grand écran : nom de l’agence et personnes en attente par service', async () => {
+      for (let i = 0; i < 2; i++) await http.post(`/api/agencies/${bank.agency.id}/tickets`).send({ serviceId: service(bank, 'K').id }).expect(201);
+      const { body } = await http.get(`/api/agencies/${bank.agency.id}/display`).expect(200);
+      expect(body.agencyName).toBe(bank.agency.name);
+      expect(body.waiting.map((w: { prefix: string }) => w.prefix)).toEqual(['C', 'O', 'K', 'R']);
+      expect(body.waiting.find((w: { prefix: string }) => w.prefix === 'K')).toEqual({ prefix: 'K', color: service(bank, 'K').color, count: 2 });
+      expect(body.waiting.find((w: { prefix: string }) => w.prefix === 'C').count).toBe(0);
+    });
+
     it('rejeter sans commentaire : 400', async () => {
       const token = await login('agent1@banque.test');
       await http.post(`/api/counters/${bank.counters[0].id}/open`).set('Cookie', token).expect(201);

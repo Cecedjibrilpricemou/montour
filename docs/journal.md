@@ -845,6 +845,22 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Vérifié : shared 67, borne 39, API 286, web 332 ; build ; rendu vérifié en portrait et paysage
   (accueil, services, situations, ticket et visiteur en anglais).
 
+### Refonte, lot 3 : écrans d'appel et de guichet dans la langue du ticket (29/12/2026)
+- Grand écran redessiné : numéro en tuiles (`ui/flaps.ts`), lettre du service à sa couleur, nom du
+  service, « Rendez-vous au » avec une flèche vers le guichet ; appels précédents avec leur lettre ;
+  bandeau avec l'agence, les personnes en attente par service et l'heure.
+- L'appel s'affiche et s'annonce dans la langue choisie à la borne : « Please go to », nom anglais du
+  service, annonce « Number C 45, please go to counter 3 ». Sans voix anglaise sur le poste,
+  l'annonce se fait en français plutôt que pas du tout. Le reste de l'écran est en français et en
+  anglais.
+- API : chaque appel porte `language`, `serviceColor` et le nom du service dans la langue du ticket
+  (`GET /api/agencies/:id/display`, événement `ticket.called`, écran de guichet) ; l'écran reçoit
+  aussi `agencyName` et `waiting` (attente par service), rechargés quand la file change.
+- Écran de guichet : « Number called » pour un ticket anglais, numéro en tuiles, états et consignes
+  en français et en anglais.
+- Vérifié : shared 67, borne 39, API 288, web 339 ; build ; rendu vérifié en paysage et en portrait
+  (appel en anglais, guichet ouvert et fermé).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

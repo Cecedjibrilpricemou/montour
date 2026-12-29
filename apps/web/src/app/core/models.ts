@@ -299,14 +299,27 @@ export interface Call {
   ticketId: string;
   number: string;
   counterLabel: string;
+  /** Dans la langue du ticket. */
   serviceName: string;
+  serviceColor?: string;
+  /** Langue choisie à la borne : celle de l'annonce et des consignes. */
+  language?: string;
   calledAt: string;
   callCount?: number;
+}
+
+/** Bandeau du grand écran : personnes en attente par service. */
+export interface ServiceWaiting {
+  prefix: string;
+  color: string;
+  count: number;
 }
 
 export interface DisplayState {
   current: Call | null;
   recent: Call[];
+  agencyName?: string;
+  waiting?: ServiceWaiting[];
 }
 
 export interface Counter {

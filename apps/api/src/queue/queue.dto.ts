@@ -173,8 +173,17 @@ export class CallDto {
   @ApiProperty({ format: 'uuid' }) ticketId: string;
   @ApiProperty({ example: 'C-045' }) number: string;
   @ApiProperty({ example: 'Guichet 3' }) counterLabel: string;
-  @ApiProperty({ example: 'Caisse' }) serviceName: string;
+  @ApiProperty({ example: 'Caisse', description: 'Dans la langue du ticket' }) serviceName: string;
+  @ApiProperty({ example: '#1f6feb' }) serviceColor: string;
+  @ApiProperty({ enum: values(Language), description: 'Langue choisie à la borne : celle de l’annonce' })
+  language: string;
   @ApiProperty() calledAt: Date;
+}
+
+export class WaitingDto {
+  @ApiProperty({ example: 'C' }) prefix: string;
+  @ApiProperty({ example: '#1f6feb' }) color: string;
+  @ApiProperty({ example: 5, description: 'Tickets en attente' }) count: number;
 }
 
 export class DisplayDto {
@@ -186,6 +195,9 @@ export class DisplayDto {
   current: CallDto | null;
   @ApiProperty({ type: [CallDto], description: '5 derniers appels (slide 6)' })
   recent: CallDto[];
+  @ApiProperty({ example: 'Agence de Kaloum' }) agencyName: string;
+  @ApiProperty({ type: [WaitingDto], description: 'Personnes en attente par service actif' })
+  waiting: WaitingDto[];
 }
 
 export class CounterDto {
