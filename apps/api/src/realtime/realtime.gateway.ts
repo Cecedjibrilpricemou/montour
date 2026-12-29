@@ -118,6 +118,8 @@ export class RealtimeGateway implements OnGatewayInit, OnModuleDestroy {
             number: e.ticket.number,
             counterLabel: e.counterLabel,
             serviceName: e.serviceName,
+            serviceColor: e.serviceColor,
+            language: e.ticket.language,
             callCount: e.ticket.callCount,
             calledAt: (e.ticket.calledAt ?? new Date()).toISOString(),
           };

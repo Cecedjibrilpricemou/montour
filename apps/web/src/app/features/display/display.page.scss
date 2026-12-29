@@ -1,4 +1,4 @@
-/* Écran 43-55 pouces lu à 10-15 m : marine profond, numéros en jaune signalétique. */
+/* Écran 43-55 pouces lu à 10-15 m : marine profond, numéro en tuiles jaunes, guichet en blanc. */
 :host {
   display: block;
   height: 100dvh;
@@ -10,25 +10,48 @@
 .board {
   height: 100%;
   display: grid;
-  grid-template-columns: 1.7fr 1fr;
-  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 32vw);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.board p {
+  margin: 0;
+}
+
+/* Lettre du service, à sa couleur : la même que sur le ticket et la borne. */
+.letter {
+  --tile: color-mix(in srgb, var(--brand-ink) 22%, transparent);
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 0.28em;
+  background: var(--tile);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.7em;
+  flex: none;
 }
 
 .now {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 4vw;
+  gap: 3.5vh;
+  padding: 5vh 5vw;
+  min-width: 0;
 }
-.now p {
-  margin: 0;
+.call-service {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-size: clamp(1.5rem, 2.2vw, 2.75rem);
+  color: color-mix(in srgb, var(--brand-ink) 72%, transparent);
 }
 .number {
-  font-size: clamp(6rem, 19vw, 22rem);
-  font-weight: 800;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  color: var(--signal);
+  --flap-bg: color-mix(in srgb, var(--brand-ink) 9%, var(--brand));
+  --flap-split: var(--brand);
+  font-size: clamp(5rem, min(15.5vw, 30vh), 19rem);
+  align-self: flex-start;
 }
 /* Un seul moment animé : l'arrivée d'un nouvel appel. */
 .flash {
@@ -36,47 +59,67 @@
 }
 @keyframes call {
   0%,
-  30% {
-    color: var(--signal-ink);
-    background: var(--signal);
+  25% {
+    filter: brightness(1.9);
+    transform: scale(1.03);
   }
   100% {
-    color: var(--signal);
-    background: transparent;
+    filter: none;
+    transform: none;
   }
 }
-.counter {
+.go {
   display: flex;
   align-items: center;
-  gap: 1.5vw;
-  font-size: clamp(2.5rem, 6vw, 7rem);
-  font-weight: 800;
-  margin-top: 2vh !important;
+  gap: 2vw;
 }
 .arrow {
-  transform: rotate(180deg);
   color: var(--signal);
+  flex: none;
 }
-.service {
-  font-size: clamp(1.5rem, 2.6vw, 3rem);
-  opacity: 0.8;
+.counter {
+  display: grid;
+  font-size: clamp(3rem, min(7.5vw, 14vh), 9.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.counter small {
+  font-size: clamp(1.1rem, 1.8vw, 2.2rem);
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-bottom: 0.4em;
+  color: color-mix(in srgb, var(--brand-ink) 70%, transparent);
 }
 .idle {
+  display: grid;
+  gap: 0.4em;
   font-size: clamp(2rem, 4vw, 4rem);
-  opacity: 0.7;
-  max-width: 18ch;
+  max-width: 20ch;
+}
+.idle span {
+  font-size: 0.6em;
+  color: color-mix(in srgb, var(--brand-ink) 62%, transparent);
 }
 
 .history {
-  background: rgb(255 255 255 / 0.06);
-  padding: 4vh 3vw;
-  border-left: 2px solid rgb(255 255 255 / 0.12);
+  display: flex;
+  flex-direction: column;
+  padding: 5vh 3vw;
+  background: color-mix(in srgb, var(--brand-ink) 6%, var(--brand));
+  min-width: 0;
 }
 .history h2 {
-  font-size: clamp(1.25rem, 2vw, 2.25rem);
+  display: grid;
+  font-size: clamp(1.25rem, 1.9vw, 2.25rem);
   font-weight: 700;
-  opacity: 0.75;
-  margin-bottom: 2vh;
+  color: color-mix(in srgb, var(--brand-ink) 72%, transparent);
+  margin: 0 0 1.5vh;
+}
+.history h2 span {
+  font-size: 0.7em;
+  font-weight: 500;
 }
 .history ol {
   list-style: none;
@@ -84,29 +127,59 @@
   padding: 0;
 }
 .history li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1.2vw;
   padding: 2.2vh 0;
-  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-ink) 14%, transparent);
+  font-size: clamp(2rem, 3.4vw, 4rem);
 }
 .h-number {
-  font-size: clamp(2rem, 4.5vw, 5rem);
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 .h-counter {
-  font-size: clamp(1.25rem, 2.4vw, 2.75rem);
-  opacity: 0.85;
+  font-size: 0.6em;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--brand-ink) 72%, transparent);
 }
 
+/* Bandeau : agence, personnes en attente par service, heure. */
 .foot {
   grid-column: 1 / -1;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 1.5vh 3vw;
-  font-size: clamp(1rem, 1.6vw, 1.75rem);
-  background: rgb(0 0 0 / 0.2);
+  gap: 3vw;
+  padding: 1.8vh 5vw;
+  font-size: clamp(1rem, 1.5vw, 1.75rem);
+  background: color-mix(in srgb, #000 28%, var(--brand));
+  border-top: 1px solid color-mix(in srgb, var(--brand-ink) 14%, transparent);
+}
+.agency {
+  font-weight: 700;
+  color: #fff;
+}
+.waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em 1.6em;
+  color: color-mix(in srgb, var(--brand-ink) 72%, transparent);
+}
+.waiting-label span {
+  font-size: 0.85em;
+}
+.w {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.w .letter {
+  font-size: 0.8em;
 }
 .offline {
   display: inline-flex;
@@ -114,14 +187,57 @@
   gap: 0.5rem;
   color: var(--signal);
 }
+.time {
+  margin-left: auto !important;
+  text-align: right;
+  display: grid;
+}
+.time b {
+  font-size: 1.9em;
+  line-height: 1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.time span {
+  font-size: 0.8em;
+  color: color-mix(in srgb, var(--brand-ink) 62%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
+}
 
 @media (max-aspect-ratio: 1/1) {
   .board {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  /* Écran en hauteur : les tailles suivent la largeur, plus étroite. */
+  .number {
+    font-size: clamp(4rem, 24vw, 19rem);
+  }
+  .counter {
+    font-size: clamp(3rem, 15vw, 10rem);
+  }
+  .counter small,
+  .call-service {
+    font-size: clamp(1.25rem, 4.5vw, 3rem);
+  }
+  .history h2 {
+    font-size: clamp(1.25rem, 4.5vw, 2.75rem);
   }
   .history {
-    border-left: 0;
-    border-top: 2px solid rgb(255 255 255 / 0.12);
+    padding-top: 3vh;
+    padding-bottom: 2vh;
+  }
+  .history li {
+    font-size: clamp(2rem, 6.5vw, 4.5rem);
+    padding: 1.4vh 0;
+  }
+  .foot {
+    flex-wrap: wrap;
+    font-size: clamp(1rem, 3.2vw, 1.75rem);
   }
 }

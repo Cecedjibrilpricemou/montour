@@ -27,7 +27,12 @@ export interface TicketCalledPayload {
   ticketId: string;
   number: string;
   counterLabel: string;
+  /** Dans la langue du ticket (français si le service n'est pas traduit). */
   serviceName: string;
+  /** Couleur du service (lettre sur l'écran d'appel). */
+  serviceColor: string;
+  /** Langue choisie à la borne : celle de l'annonce. */
+  language: string;
   callCount: number;
   calledAt: string;
 }

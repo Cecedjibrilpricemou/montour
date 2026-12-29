@@ -48,6 +48,27 @@ describe('Écran de guichet (slides 6 et 12)', () => {
     expect(el.textContent).toContain('Caisse');
   });
 
+  it('ticket pris en anglais : « Number called » et le service en anglais ; l’état en français et en anglais', async () => {
+    http.expectOne(url).flush({
+      label: 'Guichet 3',
+      status: 'OPEN',
+      current: { ticketId: 't1', number: 'C-045', counterLabel: 'Guichet 3', serviceName: 'Cash desk', language: 'en', calledAt: '' },
+    });
+    await flush();
+    expect(el.querySelector('.call')!.getAttribute('lang')).toBe('en');
+    expect(el.textContent).toContain('Number called');
+    expect(el.textContent).toContain('Cash desk');
+    expect(el.querySelector('.state')!.textContent).toContain('Ouvert / Open');
+    expect(el.querySelector('app-flaps')!.getAttribute('aria-label')).toBe('C-045');
+  });
+
+  it('guichet fermé : indiqué en français et en anglais', async () => {
+    http.expectOne(url).flush({ label: 'Guichet 3', status: 'CLOSED', current: null });
+    await flush();
+    expect(el.textContent).toContain('Closed');
+    expect(el.textContent).toContain('Please go to another counter');
+  });
+
   it('agent présent : prénom et photo, si l’agence l’affiche', async () => {
     http.expectOne(url).flush({
       label: 'Guichet 3',

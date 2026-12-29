@@ -1,21 +1,28 @@
 <main class="board">
-  <section class="now" data-testid="current" aria-live="assertive">
+  <section class="now" data-testid="current" aria-live="assertive" [attr.lang]="current() ? lang(current()!) : null">
     @if (current(); as c) {
+      <p class="call-service">
+        <span class="letter" [style.--tile]="c.serviceColor || null">{{ letter(c.number) }}</span>
+        <span class="svc-name">{{ c.serviceName }}</span>
+      </p>
       @for (k of [c.ticketId + (c.callCount ?? 1)]; track k) {
-        <p class="number flash">{{ c.number }}</p>
+        <app-flaps class="number flash" [value]="c.number" />
       }
-      <p class="counter"><app-icon name="back" [size]="64" [stroke]="2.5" class="arrow" />{{ c.counterLabel }}</p>
-      <p class="service">{{ c.serviceName }}</p>
+      <div class="go">
+        <app-icon name="arrow-right" [size]="96" [stroke]="2.5" class="arrow" />
+        <p class="counter"><small>{{ say(c, 'display.goTo') }}</small>{{ c.counterLabel }}</p>
+      </div>
     } @else {
-      <p class="idle">Aucun numéro appelé pour le moment</p>
+      <p class="idle">{{ fr('display.idle') }}<span lang="en">{{ en('display.idle') }}</span></p>
     }
   </section>
 
   <aside class="history">
-    <h2>Appels précédents</h2>
+    <h2>{{ fr('display.previous') }}<span lang="en">{{ en('display.previous') }}</span></h2>
     <ol data-testid="recent">
       @for (c of previous(); track c.ticketId) {
         <li>
+          <span class="letter" [style.--tile]="c.serviceColor || null">{{ letter(c.number) }}</span>
           <span class="h-number">{{ c.number }}</span>
           <span class="h-counter">{{ c.counterLabel }}</span>
         </li>
@@ -24,9 +31,23 @@
   </aside>
 
   <footer class="foot">
-    <time>{{ now().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }}</time>
-    @if (!conn?.connected()) {
-      <span class="offline" data-testid="offline"><app-icon name="wifi" [size]="20" /> Reconnexion au serveur…</span>
+    @if (agencyName()) {
+      <p class="agency">{{ agencyName() }}</p>
     }
+    @if (waiting().length) {
+      <p class="waiting" data-testid="waiting">
+        <span class="waiting-label">{{ fr('display.waiting') }} <span lang="en">/ {{ en('display.waiting') }}</span></span>
+        @for (w of waiting(); track w.prefix) {
+          <span class="w"><span class="letter" [style.--tile]="w.color">{{ w.prefix }}</span>{{ w.count }}</span>
+        }
+      </p>
+    }
+    @if (!conn?.connected()) {
+      <span class="offline" data-testid="offline"><app-icon name="wifi" [size]="20" /> {{ fr('display.offline') }}</span>
+    }
+    <p class="time">
+      <b>{{ now().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }}</b>
+      <span>{{ now().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) }}</span>
+    </p>
   </footer>
 </main>

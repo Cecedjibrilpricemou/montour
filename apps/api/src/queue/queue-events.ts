@@ -21,6 +21,7 @@ export type QueueEvent =
       ticket: TicketRow;
       counterLabel: string;
       serviceName: string;
+      serviceColor: string;
     }
   | { type: 'queue.changed'; agencyId: string }
   /** Visites (slides 7 et 8) : alerte à l'hôte (salle `agent:<userId>`) ; changement pour l'accueil. */

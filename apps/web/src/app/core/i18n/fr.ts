@@ -294,6 +294,20 @@ export const FR = {
   'kiosk.voice.walkInPurpose': 'Pourquoi venez-vous ? Touchez un motif ou tapez-le, puis touchez : Continuer.',
   'kiosk.voice.walkInConfirm': 'Vérifiez vos informations, puis touchez : Prévenir {host}.',
   'kiosk.voice.walkInSent': 'Merci. Nous avons prévenu {host} de votre visite. Installez-vous : l’accueil vous donnera sa réponse.',
+
+  // Grand écran d'appel et écran de guichet (langue du ticket appelé)
+  'call.voice': 'Numéro {n}, {counter}',
+  'display.goTo': 'Rendez-vous au',
+  'display.previous': 'Appels précédents',
+  'display.idle': 'Aucun numéro appelé pour le moment',
+  'display.waiting': 'En attente',
+  'display.offline': 'Reconnexion au serveur…',
+  'counter.status.OPEN': 'Ouvert',
+  'counter.status.PAUSED': 'En pause',
+  'counter.status.CLOSED': 'Fermé',
+  'counter.called': 'Numéro appelé',
+  'counter.next': 'Prochain numéro dans un instant',
+  'counter.closedHelp': 'Merci de vous adresser à un autre guichet',
 } as const;
 
 export type I18nKey = keyof typeof FR;

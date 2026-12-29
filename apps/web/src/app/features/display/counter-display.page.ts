@@ -8,31 +8,42 @@ import { DeviceStore } from '../../core/device.store';
 import type { CounterDisplayState } from '../../core/models';
 import { Realtime } from '../../core/realtime';
 import { displayAuth } from '../../core/realtime-auth';
+import { type I18nKey, translate } from '../../core/i18n';
+import type { Call } from '../../core/models';
+import { Flaps } from '../../ui/flaps';
 
-/** Écran de guichet (10-22 pouces) : libellé, état, numéro en cours, agent présent (si l'agence l'affiche). */
+/**
+ * Écran de guichet (10-22 pouces) : libellé, état, numéro en cours, agent présent (si l'agence
+ * l'affiche). Le numéro appelé s'affiche dans la langue du ticket ; le reste en français et en anglais.
+ */
 @Component({
   selector: 'app-counter-display',
+  imports: [Flaps],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (state(); as s) {
       <main class="counter" [class.closed]="s.status === 'CLOSED'" [class.paused]="s.status === 'PAUSED'">
         <header class="top">
           <p class="label">{{ s.label }}</p>
-          <p class="state"><span class="dot"></span>{{ statusLabel[s.status] }}</p>
+          <p class="state"><span class="dot"></span>{{ both('counter.status.' + s.status) }}</p>
         </header>
         <section class="center">
           @if (s.status === 'OPEN') {
             @if (s.current; as c) {
-              <p class="caption">Numéro appelé</p>
-              <p class="number">{{ c.number }}</p>
-              <p class="service">{{ c.serviceName }}</p>
+              <div class="call" [attr.lang]="lang(c)">
+                <p class="caption">{{ say(c, 'counter.called') }}</p>
+                <app-flaps class="number" [value]="c.number" />
+                <p class="service">{{ c.serviceName }}</p>
+              </div>
             } @else {
-              <p class="free">Ouvert</p>
-              <p class="service">Prochain numéro dans un instant</p>
+              <p class="free">{{ fr('counter.status.OPEN') }}</p>
+              <p class="service">{{ fr('counter.next') }}<span class="en" lang="en">{{ en('counter.next') }}</span></p>
             }
           } @else {
-            <p class="free">{{ s.status === 'PAUSED' ? 'En pause' : 'Fermé' }}</p>
-            @if (s.status === 'CLOSED') { <p class="service">Merci de vous adresser à un autre guichet</p> }
+            <p class="free">{{ fr('counter.status.' + s.status) }}<span class="en" lang="en">{{ en('counter.status.' + s.status) }}</span></p>
+            @if (s.status === 'CLOSED') {
+              <p class="service">{{ fr('counter.closedHelp') }}<span class="en" lang="en">{{ en('counter.closedHelp') }}</span></p>
+            }
           }
         </section>
         @if (s.agent; as a) {
@@ -66,10 +77,13 @@ import { displayAuth } from '../../core/realtime-auth';
     .closed .state { background: rgba(255, 120, 120, 0.16); color: #ffb4b4; }
     .center { display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 1.2vh; }
     .caption { font-size: clamp(1rem, 3vw, 2.4rem); font-weight: 600; color: color-mix(in srgb, var(--brand-ink) 65%, transparent); }
+    .call { display: contents; }
     .number {
-      font-size: clamp(4rem, 26vw, 22rem); font-weight: 800; line-height: 0.95; color: var(--signal);
-      letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+      --flap-bg: color-mix(in srgb, var(--brand-ink) 9%, var(--brand)); --flap-split: var(--brand);
+      font-size: clamp(3.5rem, min(19vw, 40vh), 19rem);
     }
+    .en { display: block; font-size: 0.45em; font-weight: 500; margin-top: 0.4em; color: color-mix(in srgb, var(--brand-ink) 62%, transparent); }
+    .service .en { font-size: 0.7em; }
     .service { font-size: clamp(1.25rem, 4.5vw, 3.5rem); color: color-mix(in srgb, var(--brand-ink) 82%, transparent); }
     .free { font-size: clamp(2.5rem, 14vw, 11rem); font-weight: 800; line-height: 1; }
     .closed { background: radial-gradient(120% 80% at 50% 45%, #4a2638 0%, #2e1622 75%); }
@@ -100,7 +114,18 @@ export class CounterDisplayPage implements OnInit, OnDestroy {
   private readonly device = inject(DeviceStore);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly state = signal<CounterDisplayState | null>(null);
-  protected readonly statusLabel: Record<CounterDisplayState['status'], string> = { OPEN: 'Ouvert', PAUSED: 'En pause', CLOSED: 'Fermé' };
+  protected readonly fr = (key: string) => translate('fr', key as I18nKey);
+  protected readonly en = (key: string) => translate('en', key as I18nKey);
+  /** « Ouvert / Open » : l'état se lit dans les deux langues. */
+  protected both(key: string): string {
+    return `${this.fr(key)} / ${this.en(key)}`;
+  }
+  protected lang(c: Call): 'fr' | 'en' {
+    return c.language === 'en' ? 'en' : 'fr';
+  }
+  protected say(c: Call, key: I18nKey): string {
+    return translate(this.lang(c), key);
+  }
   private pending?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {

@@ -287,4 +287,18 @@ export const EN: Record<I18nKey, string> = {
   'kiosk.voice.walkInPurpose': 'Why are you here? Touch a reason or type it, then touch: Continue.',
   'kiosk.voice.walkInConfirm': 'Check your details, then touch: Notify {host}.',
   'kiosk.voice.walkInSent': 'Thank you. We have told {host} about your visit. Please take a seat: the reception desk will give you the answer.',
+
+  // Grand écran d'appel et écran de guichet (langue du ticket appelé)
+  'call.voice': 'Number {n}, please go to {counter}',
+  'display.goTo': 'Please go to',
+  'display.previous': 'Previous calls',
+  'display.idle': 'No number called yet',
+  'display.waiting': 'Waiting',
+  'display.offline': 'Reconnecting to the server…',
+  'counter.status.OPEN': 'Open',
+  'counter.status.PAUSED': 'On a break',
+  'counter.status.CLOSED': 'Closed',
+  'counter.called': 'Number called',
+  'counter.next': 'Next number in a moment',
+  'counter.closedHelp': 'Please go to another counter',
 };

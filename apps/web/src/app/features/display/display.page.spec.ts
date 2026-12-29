@@ -103,6 +103,48 @@ describe("Grand écran d'appel (slides 6 et 12)", () => {
     expect(el.textContent).not.toContain('C-001');
   });
 
+  it('appel d’un ticket pris en anglais : service et consigne en anglais, lettre à la couleur du service', async () => {
+    const en = { ...call(7, 'Guichet 3'), serviceName: 'Cash desk', serviceColor: '#1f6feb', language: 'en' };
+    await setup({ current: en, recent: [en, call(6)] });
+    const current = el.querySelector<HTMLElement>('[data-testid="current"]')!;
+    expect(current.getAttribute('lang')).toBe('en');
+    expect(current.textContent).toContain('Cash desk');
+    expect(current.textContent).toContain('Please go to');
+    expect(current.querySelector('app-flaps')!.getAttribute('aria-label')).toBe('C-007');
+    const letter = current.querySelector<HTMLElement>('.letter')!;
+    expect(letter.textContent!.trim()).toBe('C');
+    expect(letter.style.getPropertyValue('--tile')).toBe('#1f6feb');
+    // l'appel suivant, en français
+    sockets[0].serverEmit('ticket.called', call(8, 'Guichet 2'));
+    await flush();
+    expect(el.querySelector('[data-testid="current"]')!.textContent).toContain('Rendez-vous au');
+    expect(el.querySelector('[data-testid="current"]')!.getAttribute('lang')).toBe('fr');
+  });
+
+  it('écran en français et en anglais : appels précédents, aucun appel', async () => {
+    await setup({ current: null, recent: [] });
+    expect(el.textContent).toContain('No number called yet');
+    expect(el.querySelector('.history h2')!.textContent).toContain('Previous calls');
+  });
+
+  it('bandeau : agence et personnes en attente par service, rechargé quand la file change', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await setup({ current: null, recent: [], agencyName: 'Agence de Kaloum', waiting: [{ prefix: 'C', color: '#1f6feb', count: 5 }, { prefix: 'K', color: '#bf8700', count: 0 }] });
+      expect(el.querySelector('.agency')!.textContent).toContain('Agence de Kaloum');
+      const chips = () => [...el.querySelectorAll('[data-testid="waiting"] .w')].map((w) => w.textContent!.replace(/\s+/g, ''));
+      expect(chips()).toEqual(['C5', 'K0']);
+      sockets[0].serverEmit('queue.changed', { agencyId: 'a1' });
+      sockets[0].serverEmit('queue.changed', { agencyId: 'a1' });
+      await vi.advanceTimersByTimeAsync(600);
+      http.expectOne('/api/agencies/a1/display').flush({ current: null, recent: [], agencyName: 'Agence de Kaloum', waiting: [{ prefix: 'C', color: '#1f6feb', count: 6 }, { prefix: 'K', color: '#bf8700', count: 1 }] });
+      await flush();
+      expect(chips()).toEqual(['C6', 'K1']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('connexion par jeton si l’écran est appairé, sinon par agence', async () => {
     await setup({ current: null, recent: [] }, 'tok-ecran');
     expect(sockets[0].auth).toEqual({ deviceToken: 'tok-ecran' });

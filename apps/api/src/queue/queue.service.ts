@@ -22,6 +22,8 @@ import {
   UI_LANGUAGES,
   TicketAction,
   estimateWaitMinutes,
+  type I18nText,
+  type Language,
   nextStatus,
   sortQueue,
   type SectorRules,
@@ -835,7 +837,10 @@ export class QueueService {
     };
   }
 
-  /** Derniers appels pour le grand écran : numéro, guichet, service. Jamais de nom. */
+  /**
+   * Grand écran : derniers appels (numéro, guichet, service, langue du ticket ; jamais de nom),
+   * nom de l'agence et personnes en attente par service pour le bandeau.
+   */
   async recentCalls(agencyId: string, limit = 5) {
     const rows = await this.db
       .select({
@@ -843,6 +848,8 @@ export class QueueService {
         number: tickets.number,
         counterLabel: counters.label,
         serviceName: services.name,
+        serviceColor: services.color,
+        language: tickets.language,
         calledAt: ticketEvents.at,
       })
       .from(ticketEvents)
@@ -857,8 +864,32 @@ export class QueueService {
       )
       .orderBy(desc(ticketEvents.id))
       .limit(limit);
-    const recent = rows.map((r) => ({ ...r, serviceName: r.serviceName.fr }));
-    return { current: recent[0] ?? null, recent };
+    const recent = rows.map((r) => ({ ...r, serviceName: localName(r.serviceName, r.language) }));
+    const [agency] = await this.db.select({ name: agencies.name }).from(agencies).where(eq(agencies.id, agencyId));
+    if (!agency) throw new NotFoundException('Agence introuvable');
+    const list = await this.db
+      .select({ id: services.id, prefix: services.prefix, color: services.color })
+      .from(services)
+      .where(and(eq(services.agencyId, agencyId), eq(services.active, true)))
+      .orderBy(asc(services.sortOrder));
+    const counts = list.length
+      ? await this.db
+          .select({ serviceId: tickets.serviceId, n: count() })
+          .from(tickets)
+          .where(
+            and(
+              inArray(tickets.serviceId, list.map((s) => s.id)),
+              inArray(tickets.status, ['WAITING', 'OFFERED']),
+            ),
+          )
+          .groupBy(tickets.serviceId)
+      : [];
+    const waiting = list.map((s) => ({
+      prefix: s.prefix,
+      color: s.color,
+      count: Number(counts.find((c) => c.serviceId === s.id)?.n ?? 0),
+    }));
+    return { current: recent[0] ?? null, recent, agencyName: agency.name, waiting };
   }
 
   /** Écran de guichet : libellé, ouvert ou fermé, numéro appelé ou en cours, agent présent (slide 6). */
@@ -875,6 +906,7 @@ export class QueueService {
         ticketId: tickets.id,
         number: tickets.number,
         serviceName: services.name,
+        language: tickets.language,
         calledAt: tickets.calledAt,
         callCount: tickets.callCount,
       })
@@ -895,7 +927,7 @@ export class QueueService {
         ? {
             ...cur,
             counterLabel: counter.label,
-            serviceName: cur.serviceName.fr,
+            serviceName: localName(cur.serviceName, cur.language),
           }
         : null,
       agent: await this.counterAgent(agencyId, counter, mode),
@@ -981,7 +1013,7 @@ export class QueueService {
       number: r.ticket.number,
       serviceId: r.ticket.serviceId,
       // Dans la langue choisie à la borne, en français si le service n'est pas traduit.
-      serviceName: (r.ticket.language !== 'fr' && s.name[r.ticket.language]) || s.name.fr,
+      serviceName: localName(s.name, r.ticket.language),
       priority: r.ticket.priority,
       peopleAhead: r.peopleAhead,
       estimatedWaitMinutes: r.estimatedWaitMinutes,
@@ -1237,7 +1269,7 @@ export class QueueService {
 
   private async emitCalled(t: TicketRow) {
     const [info] = await this.db
-      .select({ counterLabel: counters.label, serviceName: services.name })
+      .select({ counterLabel: counters.label, serviceName: services.name, serviceColor: services.color })
       .from(tickets)
       .innerJoin(services, eq(services.id, tickets.serviceId))
       .leftJoin(counters, eq(counters.id, tickets.counterId))
@@ -1248,10 +1280,16 @@ export class QueueService {
         agencyId: t.agencyId,
         ticket: t,
         counterLabel: info?.counterLabel ?? '',
-        serviceName: info?.serviceName.fr ?? '',
+        serviceName: info ? localName(info.serviceName, t.language) : '',
+        serviceColor: info?.serviceColor ?? '',
       },
     ]);
   }
+}
+
+/** Libellé dans la langue du ticket, en français si le client ne l'a pas traduit. */
+function localName(name: I18nText, language: Language): string {
+  return (language !== 'fr' && name[language]) || name.fr;
 }
 
 function toSnake(s: string): string {
