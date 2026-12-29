@@ -30,7 +30,7 @@ export function configureApp(app: INestApplication): INestApplication {
   app.enableShutdownHooks();
 
   const config = new DocumentBuilder()
-    .setTitle("QMS — API de gestion de file d'attente")
+    .setTitle("MonTour — API de gestion de file d'attente")
     .setDescription(
       [
         'API du serveur local (agence) et du cloud : borne, poste agent, affichages, administration.',
@@ -52,7 +52,7 @@ export function configureApp(app: INestApplication): INestApplication {
     SwaggerModule.createDocument(app, config),
     {
       jsonDocumentUrl: 'api/docs-json',
-      customSiteTitle: 'QMS — Documentation API',
+      customSiteTitle: 'MonTour — Documentation API',
     },
   );
   return app;

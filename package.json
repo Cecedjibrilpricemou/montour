@@ -1,5 +1,5 @@
 {
-  "name": "qms",
+  "name": "montour",
   "private": true,
   "workspaces": [
     "packages/*",

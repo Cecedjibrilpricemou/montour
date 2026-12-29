@@ -1,10 +1,8 @@
-# QMS — Gestion de file d'attente (banque, hôpital, clinique)
+# MonTour — Gestion de file d'attente (banque, hôpital, clinique)
 
 Système de gestion de file d'attente : borne à tickets, poste agent, grand écran d'appel,
 écrans de guichet, tableau de bord. Fonctionne **sans Internet** grâce à un serveur local
 dans chaque agence, synchronisé avec le cloud dès que la connexion revient.
-
-Cahier des charges : `Cahier des charges file attente (6).pptx`.
 
 ## Documentation
 

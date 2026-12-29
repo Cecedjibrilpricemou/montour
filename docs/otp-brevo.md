@@ -52,7 +52,7 @@ mot de passe généré par le serveur. Si l'envoi échoue, l'API répond `502` e
    MAIL_TRANSPORT=brevo
    BREVO_API_KEY=xkeysib-…
    MAIL_FROM=no-reply@votre-domaine.gn
-   MAIL_FROM_NAME=QMS — Banque de Kaloum
+   MAIL_FROM_NAME=MonTour — Banque de Kaloum
    ```
 
 4. Redémarrer l'API. Si la configuration est incomplète, l'API refuse de démarrer et nomme la

@@ -144,7 +144,7 @@ export class OtpService {
           to: { email: user.email, name: user.fullName },
           code,
           minutes: this.ttlMinutes,
-          sender: this.config.get<string>('MAIL_FROM_NAME', "QMS — File d'attente"),
+          sender: this.config.get<string>('MAIL_FROM_NAME', "MonTour — File d'attente"),
         }),
       );
     } catch (e) {

@@ -52,7 +52,7 @@ export const envSchema = z.object({
   BREVO_API_URL: z.string().url().default('https://api.brevo.com/v3'),
   /** Expéditeur (adresse vérifiée dans Brevo) et nom affiché. */
   MAIL_FROM: z.string().email().optional(),
-  MAIL_FROM_NAME: z.string().min(1).default("QMS — File d'attente"),
+  MAIL_FROM_NAME: z.string().min(1).default("MonTour — File d'attente"),
   /**
    * Adresse publique de la plateforme (https://qms.mondomaine.com), pour les liens envoyés par
    * e-mail. Sans elle : l'adresse par laquelle l'administrateur utilise la plateforme.

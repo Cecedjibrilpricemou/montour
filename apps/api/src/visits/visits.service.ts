@@ -63,7 +63,7 @@ export class VisitsService {
   ) {}
 
   private get sender(): string {
-    return this.config.get<string>('MAIL_FROM_NAME', "QMS — File d'attente");
+    return this.config.get<string>('MAIL_FROM_NAME', "MonTour — File d'attente");
   }
 
   // ── Lecture ──────────────────────────────────────────────────────────

@@ -71,7 +71,7 @@ export class PlatformController {
       mail: {
         service,
         ready: service !== 'none',
-        senderName: get<string>('MAIL_FROM_NAME') ?? "QMS — File d'attente",
+        senderName: get<string>('MAIL_FROM_NAME') ?? "MonTour — File d'attente",
         senderEmail: get<string>('MAIL_FROM') ?? null,
       },
       loginCode: get<string>('OTP_MODE') === 'email',
@@ -88,7 +88,7 @@ export class PlatformController {
   @ApiBadGatewayResponse({ description: 'E-mail impossible à envoyer' })
   async testEmail(@CurrentUser() u: AuthUser) {
     const [me] = await this.db.select({ email: users.email, fullName: users.fullName }).from(users).where(eq(users.id, u.sub));
-    const sender = this.config.get<string>('MAIL_FROM_NAME') ?? "QMS — File d'attente";
+    const sender = this.config.get<string>('MAIL_FROM_NAME') ?? "MonTour — File d'attente";
     try {
       await this.mailer.send(
         testEmail({ to: { email: me!.email, name: me!.fullName }, sender, publicUrl: this.config.get<string>('PUBLIC_URL') ?? null }),

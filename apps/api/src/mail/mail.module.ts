@@ -16,7 +16,7 @@ import { BrevoMailer, DisabledMailer, LogMailer } from './transports.js';
               apiKey: config.getOrThrow<string>('BREVO_API_KEY'),
               apiUrl: config.get<string>('BREVO_API_URL', 'https://api.brevo.com/v3'),
               from: config.getOrThrow<string>('MAIL_FROM'),
-              fromName: config.get<string>('MAIL_FROM_NAME', "QMS — File d'attente"),
+              fromName: config.get<string>('MAIL_FROM_NAME', "MonTour — File d'attente"),
             });
           case 'log':
             return new LogMailer();

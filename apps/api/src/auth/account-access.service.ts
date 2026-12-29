@@ -89,7 +89,7 @@ export class AccountAccessService {
           password,
           loginUrl,
           organizationName,
-          sender: this.config.get<string>('MAIL_FROM_NAME', "QMS — File d'attente"),
+          sender: this.config.get<string>('MAIL_FROM_NAME', "MonTour — File d'attente"),
         }),
       );
     } catch (e) {

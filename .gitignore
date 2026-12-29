@@ -22,3 +22,6 @@ deploy/agence/sauvegardes-copie/
 deploy/agence/tls/
 deploy/web/sauvegardes/
 deploy/web/sauvegardes-copie/
+
+# Documents de travail (cahier des charges) : restent sur le poste
+*.pptx
