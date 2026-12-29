@@ -1,20 +1,20 @@
 @if (sent(); as s) {
   <section class="sent" aria-live="assertive">
     <span class="sent-mark" aria-hidden="true"><app-icon name="check" [size]="72" [stroke]="2.25" /></span>
-    <h1>Merci, {{ s.visitorName }}</h1>
-    <p class="sent-lead">Nous avons prévenu {{ s.hostName }} de votre visite.</p>
-    <p class="sent-next">Installez-vous : l’accueil vous donnera sa réponse.</p>
-    <button type="button" class="done" (click)="done()"><app-icon name="check" [size]="32" /> Terminé</button>
+    <h1>{{ t('kiosk.walkin.thanks', { name: s.visitorName }) }}</h1>
+    <p class="sent-lead">{{ t('kiosk.walkin.told', { host: s.hostName }) }}</p>
+    <p class="sent-next">{{ t('kiosk.walkin.reply') }}</p>
+    <button type="button" class="done" (click)="done()"><app-icon name="check" [size]="32" /> {{ t('kiosk.done') }}</button>
   </section>
 } @else {
   <header class="head">
     <h1 class="question">
       @switch (step()) {
-        @case ('host') { Qui venez-vous voir ? }
-        @case ('name') { Votre prénom et votre nom }
-        @case ('phone') { Votre numéro de téléphone }
-        @case ('purpose') { Pourquoi venez-vous ? }
-        @case ('confirm') { Vérifiez avant de prévenir }
+        @case ('host') { {{ t('kiosk.walkin.q.host') }} }
+        @case ('name') { {{ t('kiosk.walkin.q.name') }} }
+        @case ('phone') { {{ t('kiosk.walkin.q.phone') }} }
+        @case ('purpose') { {{ t('kiosk.walkin.q.purpose') }} }
+        @case ('confirm') { {{ t('kiosk.walkin.q.confirm') }} }
       }
     </h1>
     @if (step() !== 'confirm') {
@@ -22,7 +22,7 @@
         <span class="dots" aria-hidden="true">
           @for (i of [1, 2, 3, 4]; track i) { <span class="pip" [class.on]="i <= index()"></span> }
         </span>
-        Étape {{ index() }} sur {{ inputSteps }}
+        {{ t('kiosk.walkin.progress', { n: index(), total: inputSteps }) }}
       </p>
     }
   </header>
@@ -30,15 +30,15 @@
   @switch (step()) {
     @case ('host') {
       <div class="host-step">
-        <section class="results" aria-label="Personnes de l’agence">
+        <section class="results" [attr.aria-label]="t('kiosk.walkin.people')">
           @if (loadError(); as message) {
             <p class="problem" role="alert"><app-icon name="alert" [size]="32" /> <span>{{ message }}</span></p>
           } @else if (hosts() === null) {
-            <p class="note">Chargement…</p>
+            <p class="note">{{ t('kiosk.loading') }}</p>
           } @else if (hosts()!.length === 0) {
-            <p class="note">Aucune personne à prévenir dans cette agence pour le moment. Adressez-vous à l’accueil.</p>
+            <p class="note">{{ t('kiosk.walkin.noHosts') }}</p>
           } @else if (found().length === 0) {
-            <p class="note">Personne ne porte ce nom dans cette agence. Vérifiez les lettres ou adressez-vous à l’accueil.</p>
+            <p class="note">{{ t('kiosk.walkin.notFound') }}</p>
           } @else {
             <div class="people">
               @for (h of shown(); track h.id) {
@@ -49,14 +49,14 @@
               }
             </div>
             @if (found().length > shown().length) {
-              <p class="note small">{{ found().length - shown().length }} autres noms : tapez les premières lettres pour trouver la bonne personne.</p>
+              <p class="note small">{{ t('kiosk.walkin.more', { n: found().length - shown().length }) }}</p>
             }
           }
         </section>
-        <section class="typing" aria-label="Rechercher un nom">
+        <section class="typing" [attr.aria-label]="t('kiosk.walkin.search')">
           <p class="field search">
             <app-icon name="search" [size]="32" />
-            <span data-testid="walkin-field" class="value" data-placeholder="Premières lettres du nom" aria-live="polite">{{ query() }}</span>
+            <span data-testid="walkin-field" class="value" [attr.data-placeholder]="t('kiosk.walkin.searchPlaceholder')" aria-live="polite">{{ query() }}</span>
           </p>
           <ng-container *ngTemplateOutlet="letters" />
         </section>
@@ -66,37 +66,37 @@
     @case ('confirm') {
       <dl class="summary" data-testid="summary">
         <div class="line">
-          <dt><app-icon name="user" [size]="28" /> Personne demandée</dt>
+          <dt><app-icon name="user" [size]="28" /> {{ t('kiosk.walkin.host') }}</dt>
           <dd>{{ host()?.fullName }}</dd>
-          <button type="button" class="edit" aria-label="Modifier la personne demandée" (click)="edit('host')">Modifier</button>
+          <button type="button" class="edit" [attr.aria-label]="t('kiosk.walkin.editHost')" (click)="edit('host')">{{ t('kiosk.walkin.edit') }}</button>
         </div>
         <div class="line">
-          <dt><app-icon name="id-card" [size]="28" /> Votre nom</dt>
+          <dt><app-icon name="id-card" [size]="28" /> {{ t('kiosk.walkin.yourName') }}</dt>
           <dd>{{ name() }}</dd>
-          <button type="button" class="edit" aria-label="Modifier le nom" (click)="edit('name')">Modifier</button>
+          <button type="button" class="edit" [attr.aria-label]="t('kiosk.walkin.editName')" (click)="edit('name')">{{ t('kiosk.walkin.edit') }}</button>
         </div>
         <div class="line">
-          <dt><app-icon name="smartphone" [size]="28" /> Téléphone</dt>
+          <dt><app-icon name="smartphone" [size]="28" /> {{ t('kiosk.walkin.phone') }}</dt>
           <dd>{{ phoneShown() }}</dd>
-          <button type="button" class="edit" aria-label="Modifier le téléphone" (click)="edit('phone')">Modifier</button>
+          <button type="button" class="edit" [attr.aria-label]="t('kiosk.walkin.editPhone')" (click)="edit('phone')">{{ t('kiosk.walkin.edit') }}</button>
         </div>
         <div class="line">
-          <dt><app-icon name="briefcase" [size]="28" /> Motif</dt>
+          <dt><app-icon name="briefcase" [size]="28" /> {{ t('kiosk.walkin.purpose') }}</dt>
           <dd>{{ purpose() }}</dd>
-          <button type="button" class="edit" aria-label="Modifier le motif" (click)="edit('purpose')">Modifier</button>
+          <button type="button" class="edit" [attr.aria-label]="t('kiosk.walkin.editPurpose')" (click)="edit('purpose')">{{ t('kiosk.walkin.edit') }}</button>
         </div>
       </dl>
       @if (error(); as message) {
         <p class="problem" role="alert">
           <app-icon name="alert" [size]="32" />
-          <span>{{ message }} <span class="problem-help">En cas de doute, adressez-vous à l’accueil.</span></span>
+          <span>{{ message }} <span class="problem-help">{{ t('kiosk.visit.doubt') }}</span></span>
         </p>
       } @else {
-        <p class="note">{{ host()?.fullName }} recevra votre demande et répondra : vous recevoir, vous faire patienter ou refuser la visite.</p>
+        <p class="note">{{ t('kiosk.walkin.willAnswer', { host: host()?.fullName ?? '' }) }}</p>
       }
       <button type="button" class="send" [disabled]="busy()" (click)="submit()">
         <app-icon name="bell" [size]="36" />
-        {{ busy() ? 'Envoi…' : 'Prévenir ' + host()?.fullName }}
+        {{ busy() ? t('kiosk.walkin.sending') : t('kiosk.walkin.notify', { host: host()?.fullName ?? '' }) }}
       </button>
     }
 
@@ -107,15 +107,15 @@
             <span data-testid="walkin-field" class="value" aria-live="polite"><span class="prefix">+224 </span>{{ phoneShown().slice(5) }}</span>
           } @else {
             <span data-testid="walkin-field" class="value" aria-live="polite"
-              [attr.data-placeholder]="step() === 'name' ? 'Par exemple : Mariama Diallo' : 'Touchez un motif ou tapez-le'">{{ step() === 'name' ? name() : purpose() }}</span>
+              [attr.data-placeholder]="step() === 'name' ? t('kiosk.walkin.namePlaceholder') : t('kiosk.walkin.purposePlaceholder')">{{ step() === 'name' ? name() : purpose() }}</span>
           }
         </p>
         @if (error(); as message) {
           <p class="problem" role="alert"><app-icon name="alert" [size]="32" /> <span>{{ message }}</span></p>
         }
         @if (step() === 'purpose') {
-          <div class="chips" role="group" aria-label="Motifs fréquents">
-            @for (p of purposes; track p) {
+          <div class="chips" role="group" [attr.aria-label]="t('kiosk.walkin.purposes')">
+            @for (p of purposes(); track p) {
               <button type="button" class="chip" [class.on]="purpose() === p" (click)="pickPurpose(p)">{{ p }}</button>
             }
           </div>
@@ -125,15 +125,15 @@
             @for (d of digits; track d) {
               <button type="button" class="key" [class.zero]="d === '0'" [disabled]="busy() || phone().length === 9" (click)="press(d)">{{ d }}</button>
             }
-            <button type="button" class="key erase" aria-label="Effacer" [disabled]="!phone()" (click)="erase()">
-              <app-icon name="back" [size]="28" /> Effacer
+            <button type="button" class="key erase" [attr.aria-label]="t('kiosk.erase')" [disabled]="!phone()" (click)="erase()">
+              <app-icon name="back" [size]="28" /> {{ t('kiosk.erase') }}
             </button>
           </div>
         } @else {
           <ng-container *ngTemplateOutlet="letters" />
         }
         <button type="button" class="continue" [disabled]="!canContinue()" (click)="next()">
-          Continuer <app-icon name="chevron-right" [size]="32" />
+          {{ t('kiosk.continue') }} <app-icon name="chevron-right" [size]="32" />
         </button>
       </div>
     }
@@ -147,9 +147,9 @@
         <button type="button" class="key" (click)="press(k)">{{ k }}</button>
       }
     }
-    <button type="button" class="key space" (click)="space()">Espace</button>
-    <button type="button" class="key erase" aria-label="Effacer" (click)="erase()">
-      <app-icon name="back" [size]="28" /> Effacer
+    <button type="button" class="key space" (click)="space()">{{ t('kiosk.space') }}</button>
+    <button type="button" class="key erase" [attr.aria-label]="t('kiosk.erase')" (click)="erase()">
+      <app-icon name="back" [size]="28" /> {{ t('kiosk.erase') }}
     </button>
   </div>
 </ng-template>

@@ -81,7 +81,7 @@ const PALETTE = ['#0f6e8c', '#2da44e', '#8250df', '#bf8700', '#cf222e', '#1f6feb
     <div class="panel">
       <table>
         <thead><tr>
-          <th scope="col">Lettre</th><th scope="col">Nom affiché</th><th scope="col" class="num">Durée moyenne (min)</th>
+          <th scope="col">Lettre</th><th scope="col">Nom affiché</th><th scope="col">Nom en anglais</th><th scope="col" class="num">Durée moyenne (min)</th>
           <th scope="col" class="num">Tickets par jour</th><th scope="col">Borne</th><th scope="col"><span class="visually-hidden">Actions</span></th>
         </tr></thead>
         <tbody>
@@ -91,6 +91,10 @@ const PALETTE = ['#0f6e8c', '#2da44e', '#8250df', '#bf8700', '#cf222e', '#1f6feb
               <td>
                 <label class="visually-hidden" [for]="'n-' + s.id">Nom du service {{ s.prefix }}</label>
                 <input class="cell text" [id]="'n-' + s.id" name="nameFr" [value]="s.name.fr" (change)="rename(s, $event)" />
+              </td>
+              <td>
+                <label class="visually-hidden" [for]="'e-' + s.id">Nom en anglais de {{ s.name.fr }}</label>
+                <input class="cell text" [id]="'e-' + s.id" name="nameEn" lang="en" [value]="s.name.en ?? ''" [placeholder]="s.name.fr" (change)="renameEn(s, $event)" />
               </td>
               <td class="num">
                 <label class="visually-hidden" [for]="'a-' + s.id">Durée moyenne de {{ s.name.fr }}</label>
@@ -292,6 +296,19 @@ export class AdminServices {
     if (fr === s.name.fr) return;
     if (fr.length < 2) return this.refuse(e, s.name.fr, 'Nom non enregistré', 'Le nom d’un service compte au moins 2 caractères.');
     void this.save(s, { name: { ...s.name, fr } }, `Service ${s.prefix} renommé`, `« ${fr} » s’affiche désormais sur la borne et les écrans.`);
+  }
+
+  /** Nom affiché à la borne aux visiteurs qui choisissent l'anglais ; vide, la borne garde le français. */
+  protected renameEn(s: ServiceAdmin, e: Event): void {
+    const en = (e.target as HTMLInputElement).value.trim().slice(0, 60);
+    if (en === (s.name.en ?? '')) return;
+    const name = { ...s.name };
+    delete name.en;
+    if (!en) {
+      void this.save(s, { name }, `Nom anglais de « ${s.name.fr} » retiré`, 'La borne affiche le nom français aux visiteurs anglophones.');
+      return;
+    }
+    void this.save(s, { name: { ...name, en } }, `Nom anglais de « ${s.name.fr} » : ${en}`, 'La borne l’affiche aux visiteurs qui choisissent l’anglais.');
   }
 
   protected setAvg(s: ServiceAdmin, e: Event): void {

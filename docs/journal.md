@@ -822,6 +822,29 @@ Demande : des toasts partout où il en faut, avec des messages clairs.
 - Vérifié : shared 67, borne 38, API 284, web 317 ; build ; rendu vérifié dans le navigateur
   (connexion en anglais, langue retrouvée dans le profil et en base).
 
+### Refonte, lot 2 : la borne en français et en anglais (29/12/2026)
+- Accueil de la borne en français et en anglais à la fois (« Bienvenue / Welcome »), deux grands
+  boutons Français et English ; ensuite tout suit la langue choisie : textes, voix, ticket. Retour
+  au français à l'accueil. Langue du visiteur distincte de celle du personnel (`core/kiosk-language.ts`).
+- La borne ne propose que fr et en (`kioskConfig` → `UI_LANGUAGES`) ; `Language` accepte `en`
+  (tickets et libellés). Un ancien serveur d'agence qui envoie encore les langues locales : seules
+  fr et en s'affichent.
+- Voix : la borne choisit une voix du poste dans la langue (en-GB, puis en-US, puis tout anglais) ;
+  sans voix installée dans cette langue, elle se tait. Toutes les consignes existent en anglais.
+- Étapes Langue, Service, Ticket en haut ; tuiles avec la lettre du ticket et l'attente du service
+  (personnes en attente, minutes estimées, renvoyées par `GET /api/agencies/:id/kiosk`,
+  rafraîchies chaque minute).
+- Ticket anglais : nom du service en anglais (français si le client ne l'a pas traduit), date au
+  format anglais, à l'écran, au navigateur et sur l'imprimante thermique (`PrintableTicket.language`).
+- Noms anglais des services des modèles (banque, hôpital, clinique) ; colonne « Nom en anglais »
+  dans l'administration des services (vide : la borne garde le nom français).
+- « J'ai un rendez-vous » et « Je viens voir quelqu'un » traduits, avec une bascule Français /
+  English en haut de l'écran ; motifs fréquents et erreurs de saisie en anglais.
+- Limite : les messages d'erreur du serveur sont en français ; en anglais, la borne affiche une
+  consigne générale (« adressez-vous à l'accueil »).
+- Vérifié : shared 67, borne 39, API 286, web 332 ; build ; rendu vérifié en portrait et paysage
+  (accueil, services, situations, ticket et visiteur en anglais).
+
 ## Prochaines étapes
 - Brevo branché et vérifié (code reçu). Pour la production : authentifier un domaine d'envoi dans
   Brevo plutôt qu'une adresse Gmail (sinon risque de courrier indésirable), voir [otp-brevo.md](otp-brevo.md).

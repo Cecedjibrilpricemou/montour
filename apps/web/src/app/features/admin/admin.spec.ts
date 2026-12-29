@@ -219,6 +219,21 @@ describe('Administration (slides 6 et 11)', () => {
       ]);
     });
 
+    it('nom en anglais : affiché à la borne aux visiteurs qui choisissent l’anglais ; vidé, la borne reprend le français', async () => {
+      const p = await setup();
+      await p.type('input[name=nameEn]', ' Loans ', p.row('Crédit'));
+      const req = http.expectOne('/api/services/s-k');
+      expect(req.request.body).toEqual({ name: { ...SERVICES[1].name, en: 'Loans' } });
+      req.flush({ ...SERVICES[1], name: { ...SERVICES[1].name, en: 'Loans' } });
+      await p.flush();
+      expect(p.toasts('success')).toEqual(['Nom anglais de « Crédit » : Loans — La borne l’affiche aux visiteurs qui choisissent l’anglais.']);
+      await p.type('input[name=nameEn]', '', p.row('Crédit'));
+      const cleared = http.expectOne('/api/services/s-k');
+      expect(cleared.request.body).toEqual({ name: SERVICES[1].name });
+      cleared.flush(SERVICES[1]);
+      await p.flush();
+    });
+
     it('valeur refusée : rien n’est envoyé, le champ reprend sa valeur, une notification dit quoi saisir', async () => {
       const p = await setup();
       const avg = p.row('Crédit')!.querySelector<HTMLInputElement>('input[name=avg]')!;

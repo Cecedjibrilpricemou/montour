@@ -7,7 +7,7 @@ export type { I18nKey } from './i18n/fr';
 export type Params = Record<string, string | number>;
 
 const DICTIONARIES: Record<UiLanguage, Record<I18nKey, string>> = { fr: FR, en: EN };
-const LOCALES: Record<UiLanguage, string> = { fr: 'fr-FR', en: 'en-GB' };
+export const LOCALES: Record<UiLanguage, string> = { fr: 'fr-FR', en: 'en-GB' };
 /** Dernière langue choisie sur ce poste (avant la connexion, et hors ligne). */
 export const LANGUAGE_KEY = 'montour.langue';
 
@@ -30,8 +30,22 @@ export function format(text: string, params?: Params): string {
 }
 
 export type Translate = (key: I18nKey, params?: Params) => string;
+
+/** Texte de la clé dans la langue donnée (le français à défaut). */
+export function translate(lang: UiLanguage, key: I18nKey, params?: Params): string {
+  return format(DICTIONARIES[lang]?.[key] ?? FR[key] ?? key, params);
+}
+
+/** Pluriel : `{base}.one` pour 1 (et 0 en français), `{base}.other` sinon ; `{n}` est fourni. */
+export function plural(lang: UiLanguage, base: string, n: number, params?: Params): string {
+  const one = lang === 'fr' ? n <= 1 : n === 1;
+  return translate(lang, `${base}.${one ? 'one' : 'other'}` as I18nKey, { n, ...params });
+}
+
 /** Traduction française, pour les fonctions appelées hors d'un écran (et leurs tests). */
 export const translateFr: Translate = (key, params) => format(FR[key], params);
+/** Traduction anglaise, pour les mêmes usages. */
+export const translateEn: Translate = (key, params) => translate('en', key, params);
 
 /**
  * Langue de l'interface (français ou anglais) : tout le texte passe par `t()`, qui lit la langue
@@ -60,13 +74,10 @@ export class I18n {
   }
 
   /** Texte de la clé dans la langue courante (le français à défaut). */
-  readonly t = (key: I18nKey, params?: Params): string => format(DICTIONARIES[this.lang()][key] ?? FR[key] ?? key, params);
+  readonly t = (key: I18nKey, params?: Params): string => translate(this.lang(), key, params);
 
   /** Pluriel : `{base}.one` pour 1 (et 0 en français), `{base}.other` sinon ; `{n}` est fourni. */
-  readonly tn = (base: string, n: number, params?: Params): string => {
-    const one = this.lang() === 'fr' ? n <= 1 : n === 1;
-    return this.t(`${base}.${one ? 'one' : 'other'}` as I18nKey, { n, ...params });
-  };
+  readonly tn = (base: string, n: number, params?: Params): string => plural(this.lang(), base, n, params);
 
   use(lang: UiLanguage): void {
     if (isUiLanguage(lang)) this.lang.set(lang);

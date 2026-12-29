@@ -7,6 +7,7 @@ import type { I18nText, Language, TicketPriority, TicketStatus } from '@qms/shar
  */
 export const LANGUAGE_NAMES: Record<Language, string> = {
   fr: 'Français',
+  en: 'English',
   sus: 'Sosoxui',
   emk: 'Maninkakan',
   fuf: 'Pular',

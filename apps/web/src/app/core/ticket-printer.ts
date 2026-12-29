@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import type { KioskBridge, PrintableTicket } from '@qms/shared';
+import type { KioskBridge, PrintableTicket, UiLanguage } from '@qms/shared';
 import type { TicketReceipt } from './models';
 
 export type { PrintableTicket };
@@ -17,8 +17,9 @@ declare global {
  */
 @Injectable({ providedIn: 'root' })
 export class TicketPrinter {
-  async print(r: TicketReceipt, agencyName: string): Promise<void> {
+  async print(r: TicketReceipt, agencyName: string, language: UiLanguage = 'fr'): Promise<void> {
     const t: PrintableTicket = {
+      language,
       agencyName,
       number: r.number,
       serviceName: r.serviceName,
@@ -37,7 +38,8 @@ export class TicketPrinter {
     const el = document.createElement('div');
     el.className = 'print-ticket';
     el.style.cssText = 'font-family:sans-serif;text-align:center;width:80mm;padding:3mm 2mm;box-sizing:border-box;line-height:1.15';
-    const time = new Date(t.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+    const locale = t.language === 'en' ? 'en-GB' : 'fr-FR';
+    const time = new Date(t.createdAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
     el.innerHTML = `
       <div style="font-size:10pt">${escape(t.agencyName)}</div>
       <div class="number" style="font-size:44pt;font-weight:800;margin:1mm 0">${escape(t.number)}</div>
